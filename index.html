@@ -53,6 +53,15 @@ body[data-mode="challenge"] .mode-badge{display:inline-block}
 #modeBest{text-align:center}
 body[data-state="title"] .boon-next,body[data-state="over"] .boon-next{display:none}
 .mode-panel-note{font-size:11px;line-height:1.4;color:#ffb06a;background:rgba(255,120,70,.09);border:1px solid rgba(255,140,90,.32);border-radius:12px;padding:8px 11px;text-align:left}
+#voidMeter{position:absolute;z-index:5;left:50%;bottom:max(44px,calc(env(safe-area-inset-bottom) + 38px));transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:4px 11px;border-radius:99px;background:rgba(10,7,32,.55);border:1px solid var(--line);font:700 9px var(--mono);letter-spacing:.12em;color:rgba(198,216,245,.8);pointer-events:none;transition:opacity .3s,border-color .25s,background-color .25s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+body[data-state="title"] #voidMeter,body[data-state="over"] #voidMeter{opacity:0;visibility:hidden}
+#voidMeter .void-ico{color:#b45cff;font-size:9px}
+#voidMeter .void-cap{color:rgba(212,172,255,.9)}
+#voidMeter .void-bar{width:clamp(70px,22vw,140px);height:5px;border-radius:99px;background:rgba(160,200,255,.14);overflow:hidden}
+#voidFill{display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#8ff7ff,#ffe27a,#ff4d58);border-radius:inherit}
+#voidMeter.warn{border-color:rgba(255,190,90,.6);color:#ffe1a6}
+#voidMeter.danger{border-color:rgba(255,90,100,.85);color:#ffb0b0;background:rgba(60,8,16,.62);animation:voidDanger .5s ease-in-out infinite}
+@keyframes voidDanger{50%{box-shadow:0 0 18px rgba(255,70,90,.55);border-color:#ff5a5a}}
 #comboFill{background:linear-gradient(90deg,#8ff7ff,#ffe27a,#ff6ad5)}
 #comboLabel{margin-top:3px;font-size:8px}
 .hud-right{justify-self:end;align-self:start;display:flex;flex-direction:column;align-items:flex-end;gap:7px}
@@ -264,7 +273,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       <div id="speedo"><span id="speedVal" class="num">0 km/h</span><div class="meter"><i id="speedFill"></i></div></div>
       <div id="dashPips" aria-label="Air dashes"></div>
       <div id="dashCd" aria-label="Dash cooldown"></div>
-      <span id="modeBadge" class="mode-badge">FREE MODE</span>
+      <span id="modeBadge" class="mode-badge">VOID MODE</span>
       <div id="boonNext" class="boon-next" aria-label="Next boon progress"></div>
     </div>
     <div class="hud-right">
@@ -277,12 +286,17 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   <div id="banner"><div class="label">Now entering</div><b id="bannerName"></b></div>
   <div id="toast" class="chip" role="status"></div>
   <div id="hint" class="hide">HOLD to tether · RELEASE to fling · QUICK-TAP to dash (tap left → darts right)</div>
+  <div id="voidMeter" aria-label="Void proximity">
+    <span class="void-ico">▼</span><span class="void-cap">VOID</span>
+    <div class="void-bar"><i id="voidFill"></i></div>
+    <span id="voidDist" class="num">0 m</span>
+  </div>
 
   <section id="titleScreen" class="screen" aria-label="Title screen">
     <div><div class="label">Orbital slingshot</div><h1><span>Solar</span><em>Drift</em></h1><p class="tagline">Hold to tether. Release to fly. Outrun the Void.</p></div>
     <div class="stack">
       <div class="rank chip" id="rankTitle"></div>
-      <div style="width:100%"><div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">FREE MODE</button></div><div id="modeDesc" class="mode-desc" style="margin-top:6px" aria-live="polite"></div><div id="modeBest" class="label" style="margin-top:5px;letter-spacing:.2em;color:rgba(255,226,122,.85)"></div></div>
+      <div style="width:100%"><div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">VOID MODE</button></div><div id="modeDesc" class="mode-desc" style="margin-top:6px" aria-live="polite"></div><div id="modeBest" class="label" style="margin-top:5px;letter-spacing:.2em;color:rgba(255,226,122,.85)"></div></div>
       <button type="button" class="cta" data-act="play">LAUNCH</button>
       <div class="nav"><button type="button" data-open="hangar">Hangar</button><button type="button" data-open="missions">Missions</button><button type="button" data-open="codex">Codex</button></div>
       <div class="keys">CLICK / SPACE to launch · P pause · M sound</div>
@@ -354,7 +368,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
   const MAX_ORBIT_SPEED = 48;
   const MAX_SPEED = 5000 / 72;           // Free-mode soft speed cap = 5,000 km/h (wu/s × 72)
-  const NORMAL_SOFT_CAP = 4000 / 72;     // Normal-mode soft cap = 4,000 km/h (below Free mode's 5,000)
+  const NORMAL_SOFT_CAP = 4000 / 72;     // Normal-mode soft cap = 4,000 km/h (below Void mode's 5,000)
   const SLING_BOOST = 1.42;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
@@ -373,7 +387,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const WOUND_PER_TIER = TAU;            // orbit angle (1 revolution) per charge tier — full charge at 3 revolutions
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
   const DOOM_BASE_SPEED = 2.05;          // wu/s at sea level, escalates with altitude (see doomSpeedNow)
-  const FREE_VOID_HEADSTART = 1.0;       // Free Mode: seconds at run start before the Void begins to rise
+  const FREE_VOID_HEADSTART = 1.0;       // Void Mode: seconds at run start before the Void begins to rise
   const UPG_COSTS = [30, 60, 110, 180, 280];
   const LS_BANK = 'solarDrift.bank.v1';
   const LS_UPG = 'solarDrift.upgrades.v1';
@@ -1113,7 +1127,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   let highScore = 0;
   let highScoreFree = 0;
   let bestAltFree = 0;
-  let bankCarry = 0;      // Free Mode 50% shard payout carries fractions between pickups
+  let bankCarry = 0;      // Void Mode 50% shard payout carries fractions between pickups
   let runBanked = 0;      // shards actually banked this run (shown on game over)
   let runBonus = 0;       // altitude bonus component of runBanked
 
@@ -1266,7 +1280,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     } catch (_) {}
   }
 
-  // Single gateway for every shard payout. Free Mode is a practice sandbox:
+  // Single gateway for every shard payout. Void Mode is a practice sandbox:
   // 50% shards (fractional carry so single-shard pickups average out exactly),
   // 50% XP, and no mission progress. Normal mode credits at face value.
   function creditBank(raw) {
@@ -1920,7 +1934,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (Math.abs(player.x) > B + VOID_MARGIN) {
       Sound.setHum(false);
       if (!challengeMode()) { die('LOST IN THE VOID'); return; }
-      bounceOffRail(); // Free mode: ricochet back in, launch continues
+      bounceOffRail(); // Void mode: ricochet back in, launch continues
     }
 
     const speed0 = Math.hypot(player.vx, player.vy) || 1e-6;
@@ -2038,7 +2052,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // Energy: drains only when untethered; falling drains faster. Free Mode has
+    // Energy: drains only when untethered; falling drains faster. Void Mode has
     // no energy system at all (only the Void can kill you), so skip it there.
     if (!challengeMode()) {
       const drain = ENERGY_DRAIN * (player.vy < -2 ? 1.45 : 1) * (1 - 0.09 * (upgrades.core || 0)) * (1 - 0.3 * pk('sails'));
@@ -2052,7 +2066,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (before > 0.1 && player.energy <= 0.1 && !energyWarn10) { energyWarn10 = true; Sound.warn(); }
     }
 
-    // Free-flying probes are lost once they drift past either rail (in Free mode the rails bounce you back).
+    // Free-flying probes are lost once they drift past either rail (in Void mode the rails bounce you back).
     if (Math.abs(player.x) > B + VOID_MARGIN) { if (challengeMode()) bounceOffRail(); else die('LOST IN THE VOID'); }
   }
 
@@ -2438,7 +2452,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // a brief grace window so gravity can't immediately re-stick you. The
   // lethal planet events are explosions: a latched cracked world shattering
   // under you, or a red giant's supernova blast.
-  // Free mode: the side Void bounces you back into the playfield and takes a
+  // Void mode: the side Void bounces you back into the playfield and takes a
   // 30% cut of your momentum (light slow — 6 wu/s floor, 48 wu/s cap).
   function bounceOffRail() {
     const side = player.x >= 0 ? 1 : -1;
@@ -2505,7 +2519,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
             if (breachCharges > 0 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y); return; }
             // Raw speed bursts straight through planets (no bounce, no charge spent).
             if (speedNow >= 65 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y, true); return; }
-            if (h.kind === 'blackhole') { // event horizons still kill (shield may save you) — except Free mode, where only the Void does
+            if (h.kind === 'blackhole') { // event horizons still kill (shield may save you) — except Void mode, where only the Void does
               if (challengeMode()) { bounceOffPlanet(h, p.x, p.y, d, effR); continue; }
               if (tryShieldSave(p.x, p.y)) return;
               die('CROSSED THE EVENT HORIZON', [150, 110, 255]);
@@ -2539,7 +2553,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           const ang = b.angle + a.a;
           const ax = h.x + Math.cos(ang) * b.radius, ay = h.y + Math.sin(ang) * b.radius;
           if (Math.hypot(ax - player.x, ay - player.y) < a.r * 0.9 + PLAYER_R * 0.85) {
-            if (supernovaTimer > 0 || speedNow >= 24 || challengeMode()) { smashAsteroid(h, a, ax, ay); continue; } // at speed (or Free mode), belt rocks burst instead of hurting
+            if (supernovaTimer > 0 || speedNow >= 24 || challengeMode()) { smashAsteroid(h, a, ax, ay); continue; } // at speed (or Void mode), belt rocks burst instead of hurting
             if (tryShieldSave(ax, ay)) return;
             die('SHATTERED BY ASTEROIDS', [255, 180, 95]);
             return;
@@ -2564,7 +2578,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       + clamp(altM / 18000, 0, 1) * 3.2
       + clamp(simTime / 240, 0, 1) * 1.6;
     const ward = (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (opOn('voidward') ? (upgrades.voidward || 0) : 0));
-    // Free Mode: the Void is the only killer and never plateaus — on top of
+    // Void Mode: the Void is the only killer and never plateaus — on top of
     // its ×7 base it keeps accelerating with run time (doubling every ~45s),
     // so free runs always come to a head fast.
     if (challengeMode()) return raw * 7 * (1 + simTime / 45) * ward;
@@ -2578,7 +2592,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const giantFuseRate = () => 1 / (1 - 0.3 * breakAltFrac());
 
   function updateDoom(dt) {
-    // Free Mode gives a 1 s headstart: the wall holds perfectly still (no rise,
+    // Void Mode gives a 1 s headstart: the wall holds perfectly still (no rise,
     // no catch-up floor) while you get moving.
     if (challengeMode() && simTime < FREE_VOID_HEADSTART) return;
     // Never let the Void fall hopelessly far behind: the pressure stays on.
@@ -2765,7 +2779,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function die(reason, rgb) {
     if (gameState !== 'playing') return;
-    // Free mode: only the rising Void from below can kill you (the rails just bounce you back).
+    // Void mode: only the rising Void from below can kill you (the rails just bounce you back).
     if (challengeMode() && reason !== 'CONSUMED BY THE RISING VOID') return;
     // Phoenix Core: death isn't final — rebirth once per level, per run.
     if (opOn('phoenix') && (upgrades.phoenix || 0) > phoenixUsed) {
@@ -2850,7 +2864,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (altM > modeBestAlt()) { if (challengeMode()) bestAltFree = altM; else bestAltMeters = altM; }
     checkSkinUnlocks(true);
     // End-of-run altitude bonus (the main income fix): 1 shard per 200 m.
-    // creditBank applies the Free Mode 50% practice rate.
+    // creditBank applies the Void Mode 50% practice rate.
     runBonus = creditBank(Math.floor(altM / 200));
     persistMeta();
     renderHangars();
@@ -2874,7 +2888,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const noteEl = $('modeNote');
     if (noteEl) {
       noteEl.classList.toggle('show', challengeMode());
-      noteEl.textContent = challengeMode() ? 'FREE MODE · 50% shards & XP · no mission progress' : '';
+      noteEl.textContent = challengeMode() ? 'VOID MODE · 50% shards & XP · no mission progress' : '';
     }
     const shown = [...runDone, ...meta.missions.filter(m => m.have < m.goal)].slice(0, 3);
     $('overMissions').innerHTML = shown.map(missionHtml).join('');
@@ -2982,6 +2996,15 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const boonRemain = Math.max(0, Math.ceil(nextDraftAlt - maxAlt * METERS_PER_UNIT));
     const noBoonsLeft = !PERKS.some(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
     setText(boonNextEl ||= $('boonNext'), noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m');
+    // Bottom Void-proximity meter: fills and turns amber → red as the wall closes.
+    const gapVoid = Math.max(0, player.y - doomY);
+    const vm = voidMeterEl ||= $('voidMeter');
+    if (vm) {
+      (voidFillEl ||= $('voidFill')).style.transform = 'scaleX(' + (1 - clamp(gapVoid / 36, 0, 1)).toFixed(3) + ')';
+      setText(voidDistEl ||= $('voidDist'), Math.round(gapVoid * METERS_PER_UNIT).toLocaleString('en-US') + ' m');
+      vm.classList.toggle('warn', gapVoid < 15 && gapVoid >= 7.5);
+      vm.classList.toggle('danger', gapVoid < 7.5);
+    }
   }
 
   function updateHint() {
@@ -4011,7 +4034,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
 
     // Energy ring: clockwise arc from 12 o'clock, fraction = energy remaining.
-    // Free Mode has no energy system, so the ring is hidden there.
+    // Void Mode has no energy system, so the ring is hidden there.
     if (!challengeMode()) {
       c.lineCap = 'round';
       c.strokeStyle = 'rgba(150,200,255,0.13)'; c.lineWidth = lw(2.2);
@@ -4402,7 +4425,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // while latched to a cracked world / lit giant, or inside a lit giant's blast.
   function drawDangerFlash(c) {
     if (gameState !== 'playing') return;
-    // In Free Mode nothing but the Void can kill you, so planet breaks are
+    // In Void Mode nothing but the Void can kill you, so planet breaks are
     // reworded as information (world lost) and the red wash is halved.
     const free = challengeMode();
     const lblBreak = free ? 'WORLD BREAKING UP' : 'BREAKING UP — RELEASE!';
@@ -4648,13 +4671,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (c) c.classList.toggle('sel', !!meta.challenge);
     const desc = $('modeDesc');
     if (desc) desc.textContent = meta.challenge
-      ? 'FREE MODE: only the Void kills · 0.5s dash · every planet breaks · 50% rewards'
+      ? 'VOID MODE: only the Void kills · 0.5s dash · every planet breaks · 50% rewards'
       : 'NORMAL: full hazards · energy, shields & rebounds matter · 2s dash';
     const mbest = $('modeBest');
     if (mbest) mbest.textContent = 'BEST ' + padScore(modeHighScore()) + ' · ' + Math.floor(modeBestAlt()).toLocaleString('en-US') + ' m';
     const hint = $('hint');
     if (hint) hint.textContent = meta.challenge
-      ? 'HOLD tether · RELEASE fling · QUICK-TAP to dash (0.5s) · FREE MODE: only the Void kills'
+      ? 'HOLD tether · RELEASE fling · QUICK-TAP to dash (0.5s) · VOID MODE: only the Void kills'
       : 'HOLD tether · RELEASE fling · QUICK-TAP to dash (2s) · tap left → darts right';
     prevHud.best = -1; // force HUD BEST to repaint for the new mode's record
   }
@@ -5079,7 +5102,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   let runDone = [];
   function track(type, value = 1) {
-    if (gameState === 'title' || challengeMode()) return; // Free Mode never progresses missions
+    if (gameState === 'title' || challengeMode()) return; // Void Mode never progresses missions
     for (const m of meta.missions) {
       if (m.type !== type || m.have >= m.goal) continue;
       m.have = Math.min(m.goal, MISSIONS[type].single ? Math.max(m.have, value) : m.have + value);
@@ -5127,11 +5150,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const body = $('modalBody');
     $('modalTitle').textContent = modalKind;
     $('modalBank').textContent = '◆ ' + bank;
-    const modeNote = challengeMode() ? '<div class="mode-panel-note">Free Mode is active — it is a practice sandbox: energy and shield systems are off there, and its upgrades only apply in Normal.</div>' : '';
+    const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — it is a practice sandbox: energy and shield systems are off there, and its upgrades only apply in Normal.</div>' : '';
     if (modalKind === 'hangar') {
       body.innerHTML = modeNote + hangarHtml();
     } else if (modalKind === 'missions') {
-      body.innerHTML = (challengeMode() ? '<div class="mode-panel-note">Missions advance in Normal mode only. Free Mode is practice.</div>' : '') + meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
+      body.innerHTML = (challengeMode() ? '<div class="mode-panel-note">Missions advance in Normal mode only. Void Mode is practice.</div>' : '') + meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
     } else if (modalKind === 'settings') {
       const row = (id, name, on) => `<button type="button" class="ghost toggle" style="width:100%" data-set="${id}"><span>${name}</span><span>${on ? 'ON' : 'OFF'}</span></button>`;
       body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + `<div class="ghost toggle slider-row"><span>Master volume</span><input type="range" min="0" max="100" step="1" value="${meta.masterVol ?? 80}" data-vol="master" aria-label="Master volume"><b>${meta.masterVol ?? 80}%</b></div>` + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span>${meta.quality.toUpperCase()}</span></button>`;
@@ -5229,7 +5252,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const x = clamp((prev.x + h.x) / 2 + (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2), -B + 1.4, B - 1.4);
     const y = prev.y + (h.y - prev.y) * (0.4 + Math.random() * 0.2);
     if (!shardSpotFree(x, y, null)) return;
-    // Free Mode has no shields, so never offer a dead Shield pickup there.
+    // Void Mode has no shields, so never offer a dead Shield pickup there.
     const ids = Object.keys(PICKUPS).filter(id => !(challengeMode() && id === 'shield'));
     pickups.push({ x, y, type: ids[Math.floor(Math.random() * ids.length)] });
   }
@@ -5248,7 +5271,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function hitHazardObject(x, y, reason) {
     if (invulnTimer > 0 || supernovaTimer > 0) return;
-    if (challengeMode()) { burst(x, y, 14, ['#ff6a5e', '#ffffff'], 3, 10, 0.5, 'comet'); Sound.thump(0.5); return; } // Free mode: enemies burst harmlessly on contact
+    if (challengeMode()) { burst(x, y, 14, ['#ff6a5e', '#ffffff'], 3, 10, 0.5, 'comet'); Sound.thump(0.5); return; } // Void mode: enemies burst harmlessly on contact
     if (tryShieldSave(x, y)) { tethered = null; skimming = false; Sound.setHum(false); return; }
     die(reason, [255, 150, 90]);
   }
@@ -5475,7 +5498,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       invulnTimer = 1;
       if (shieldCharges > 0) { shieldCharges--; addPopup(player.x, player.y + 1.8, 'SHIELD HIT', '#5ff3ff', 1, true); }
       else if (!challengeMode()) { player.energy = Math.max(0.02, player.energy - 0.28); comboTimer = Math.min(comboTimer, 0.5); addPopup(player.x, player.y + 1.8, 'ZAPPED!', '#ff6a8a', 1, true); }
-      else continue; // Free mode: pulsar beams have nothing to sap or break
+      else continue; // Void mode: pulsar beams have nothing to sap or break
       shake = Math.min(1, shake + 0.4); flashRGB = '190,160,255'; flash = Math.max(flash, 0.18);
       Sound.shatter();
     }
@@ -5713,6 +5736,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   let lastRail = '', lastPips = '', lastDashCd = '';
   let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null, boonNextEl = null;
+  let voidMeterEl = null, voidFillEl = null, voidDistEl = null;
   function updateRail() {
     const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : (i === dashes ? 'charging' : '')}"></i>`).join('');
     if (pips !== lastPips) { lastPips = pips; (dashPipsEl ||= $('dashPips')).innerHTML = pips; }
@@ -5910,7 +5934,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     track('dash');
   }
 
-  // Free Mode: Solar Sails (energy drain) and Plating (shields) do nothing
+  // Void Mode: Solar Sails (energy drain) and Plating (shields) do nothing
   // there, so they're kept out of the boon pool. When the whole pool is
   // maxed, a boon milestone pays an Overflow Bonus instead of a dead roll.
   const boonDeadInFree = id => id === 'sails' || id === 'plate';
