@@ -44,6 +44,15 @@ body[data-state="title"] #hud,body[data-state="over"] #hud{opacity:0;visibility:
 #speedVal{font:800 11px var(--mono);letter-spacing:.08em;color:rgba(190,216,245,.85);text-shadow:0 1px 6px #000}
 #speedo.hi #speedVal{color:#ffb45c;text-shadow:0 0 10px rgba(255,150,60,.7)}
 #speedo.max #speedVal{color:#fff;text-shadow:0 0 14px rgba(255,110,220,.9);animation:selPulse 1s ease-in-out infinite}
+.mode-badge{display:none;margin-top:2px;font:800 8px var(--mono);letter-spacing:.24em;color:#ffb06a;border:1px solid rgba(255,140,90,.45);border-radius:99px;padding:2px 9px;background:rgba(255,80,60,.12);text-shadow:0 0 10px rgba(255,110,60,.5)}
+body[data-mode="challenge"] .mode-badge{display:inline-block}
+.mode-note{display:none;font:700 10px var(--mono);letter-spacing:.14em;color:#ffb06a;text-align:center}
+.mode-note.show{display:block}
+.boon-next{margin-top:1px;font:700 8px var(--mono);letter-spacing:.14em;color:rgba(255,226,122,.78);text-shadow:0 1px 6px #000;white-space:nowrap}
+.mode-desc{font:600 9.5px var(--mono);letter-spacing:.1em;color:var(--dim);text-align:center;line-height:1.35}
+#modeBest{text-align:center}
+body[data-state="title"] .boon-next,body[data-state="over"] .boon-next{display:none}
+.mode-panel-note{font-size:11px;line-height:1.4;color:#ffb06a;background:rgba(255,120,70,.09);border:1px solid rgba(255,140,90,.32);border-radius:12px;padding:8px 11px;text-align:left}
 #comboFill{background:linear-gradient(90deg,#8ff7ff,#ffe27a,#ff6ad5)}
 #comboLabel{margin-top:3px;font-size:8px}
 .hud-right{justify-self:end;align-self:start;display:flex;flex-direction:column;align-items:flex-end;gap:7px}
@@ -81,7 +90,7 @@ body[data-state="playing"] #hint:not(.hide){opacity:.85}
 
 /* Screens */
 .screen{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;text-align:center;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
-body[data-state="title"] #titleScreen,body[data-state="over"] #overScreen,body[data-state="paused"] #pauseScreen,body[data-state="draft"] #draftScreen,body[data-state="ready"] #readyScreen{opacity:1;visibility:visible}
+body[data-state="title"] #titleScreen,body[data-state="over"] #overScreen,body[data-state="paused"] #pauseScreen,body[data-state="ready"] #readyScreen{opacity:1;visibility:visible}
 #titleScreen{justify-content:space-between;padding:max(56px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(3,1,12,.7),transparent 42%,transparent 60%,rgba(3,1,12,.75))}
 h1{margin:0;font-weight:900;font-style:italic;text-transform:uppercase;line-height:.84}
 h1 span,h1 em{display:block;font-size:clamp(52px,min(15vw,13vh),132px);padding:0 .12em}
@@ -112,7 +121,6 @@ body[data-mode="challenge"] #vignette{background:radial-gradient(ellipse at 50% 
 @keyframes cardIn{0%{opacity:0;transform:translateY(28px) scale(.93)}60%{opacity:1;transform:translateY(-4px) scale(1.012)}100%{opacity:1;transform:none}}
 body[data-state="over"] #overScreen .card{animation:cardIn .55s cubic-bezier(.2,1.3,.3,1) both}
 body[data-state="paused"] #pauseScreen .card{animation:cardIn .4s cubic-bezier(.2,1.3,.3,1) both}
-body[data-state="draft"] #draftScreen .card{animation:cardIn .45s cubic-bezier(.2,1.3,.3,1) both}
 #modal.open .card{animation:cardIn .35s cubic-bezier(.2,1.4,.3,1) both}
 .upg-btn{transition:transform .16s,border-color .2s,box-shadow .2s}
 .upg-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 0 22px rgba(255,210,110,.35)}
@@ -127,10 +135,6 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 @keyframes titleGlow{from{filter:drop-shadow(0 0 20px rgba(255,94,214,.4))}to{filter:drop-shadow(0 0 38px rgba(255,94,214,.65))}}
 #perkRail span.fresh{border-color:var(--gold);color:var(--gold);animation:chipPop .55s cubic-bezier(.2,1.8,.35,1)}
 @keyframes chipPop{0%{transform:scale(.5) translateX(-14px);opacity:0}60%{transform:scale(1.14) translateX(2px);opacity:1}100%{transform:none;opacity:1}}
-.perk{position:relative;overflow:hidden}
-.perk::after{content:"UPGRADE";position:absolute;top:11px;right:-25px;transform:rotate(35deg);background:linear-gradient(90deg,#8ff7ff,#ffe27a);color:#0b0724;font:900 8px var(--mono);letter-spacing:.2em;padding:3px 26px;pointer-events:none}
-.perk:hover i{animation:perkBounce .5s cubic-bezier(.2,1.6,.35,1)}
-@keyframes perkBounce{40%{transform:scale(1.3) rotate(-6deg)}}
 #finalScore{font:900 clamp(44px,10vw,64px)/1 var(--mono);background:linear-gradient(180deg,#fff 20%,#ffc15e);-webkit-background-clip:text;background-clip:text;color:transparent}
 #nearBest{font-size:13px;font-weight:700;color:var(--ice)}
 #nearBest.record{color:var(--gold);animation:glow 1.2s ease-in-out infinite}
@@ -147,14 +151,6 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .mission .meter>i{transition:transform .8s}
 .mission small{display:block;margin-top:3px;color:var(--dim);font:600 9.5px var(--mono)}
 
-/* Perk draft */
-.perks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(620px,100%)}
-.perk{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:18px;background:var(--glass);border:1px solid rgba(143,247,255,.35);animation:rise .35s backwards}
-.perk:nth-child(2){animation-delay:.07s}.perk:nth-child(3){animation-delay:.14s}
-.perk:hover{border-color:var(--gold);box-shadow:0 0 28px rgba(255,226,122,.35);transform:translateY(-3px)}
-.perk i{font-style:normal;font-size:32px;color:var(--gold);line-height:1}
-.perk b{font-size:14px}.perk span{font-size:11.5px;color:var(--dim);line-height:1.4}
-@keyframes rise{from{opacity:0;transform:translateY(26px)}}
 #readyScreen{justify-content:flex-end;padding-bottom:16vh;pointer-events:none}
 #readyScreen b{font-size:22px;letter-spacing:.18em;text-shadow:0 0 20px var(--ice),0 2px 8px #000}
 
@@ -190,7 +186,7 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .slider-row input[type=range]{flex:1;min-width:90px;accent-color:#8ff7ff;height:22px}
 .slider-row b{font:800 11px var(--mono);color:var(--gold);min-width:34px;text-align:right}
 .noscript{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:#04020d}
-@media (max-width:520px){.perks{grid-template-columns:1fr}.perk{display:grid;grid-template-columns:40px 1fr;text-align:left;padding:12px;column-gap:10px;row-gap:2px}.perk i{grid-row:span 2;align-self:center;text-align:center}.upg-grid,.codex{grid-template-columns:1fr}.chip{padding:6px 8px}.hud-mult{min-width:78px}.hud-right .chip{min-width:74px}}
+@media (max-width:520px){.upg-grid,.codex{grid-template-columns:1fr}.chip{padding:6px 8px}.hud-mult{min-width:78px}.hud-right .chip{min-width:74px}}
 @media (max-height:620px){#titleScreen{padding-top:14px}h1 span,h1 em{font-size:clamp(38px,11vh,80px)}.tagline,.keys{display:none}.cta{padding:11px}.rank-badge{height:32px;flex-basis:32px}.stack{gap:8px}.card{gap:7px;padding:13px}#finalScore{font-size:38px}.mission{padding:5px 10px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important}#banner.show{animation-duration:2.8s!important}}
 body:not([data-state="playing"]) #banner{display:none}.card .stack>.mission,.mission{width:100%;flex-shrink:0}#altitude{white-space:pre-line;line-height:1.5}.card>*{flex-shrink:0}
@@ -268,6 +264,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       <div id="speedo"><span id="speedVal" class="num">0 km/h</span><div class="meter"><i id="speedFill"></i></div></div>
       <div id="dashPips" aria-label="Air dashes"></div>
       <div id="dashCd" aria-label="Dash cooldown"></div>
+      <span id="modeBadge" class="mode-badge">FREE MODE</span>
+      <div id="boonNext" class="boon-next" aria-label="Next boon progress"></div>
     </div>
     <div class="hud-right">
       <div class="btn-row"><button type="button" class="icon-btn mute-btn" aria-label="Toggle sound" title="Sound (M)">♪</button><button type="button" class="icon-btn" id="pauseBtn" aria-label="Pause" title="Pause (P)">II</button></div>
@@ -278,13 +276,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   <div id="perkRail"></div>
   <div id="banner"><div class="label">Now entering</div><b id="bannerName"></b></div>
   <div id="toast" class="chip" role="status"></div>
-  <div id="hint" class="hide">HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (15s cooldown)</div>
+  <div id="hint" class="hide">HOLD to tether · RELEASE to fling · QUICK-TAP to dash (tap left → darts right)</div>
 
   <section id="titleScreen" class="screen" aria-label="Title screen">
     <div><div class="label">Orbital slingshot</div><h1><span>Solar</span><em>Drift</em></h1><p class="tagline">Hold to tether. Release to fly. Outrun the Void.</p></div>
     <div class="stack">
       <div class="rank chip" id="rankTitle"></div>
-      <div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">FREE MODE</button></div>
+      <div style="width:100%"><div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">FREE MODE</button></div><div id="modeDesc" class="mode-desc" style="margin-top:6px" aria-live="polite"></div><div id="modeBest" class="label" style="margin-top:5px;letter-spacing:.2em;color:rgba(255,226,122,.85)"></div></div>
       <button type="button" class="cta" data-act="play">LAUNCH</button>
       <div class="nav"><button type="button" data-open="hangar">Hangar</button><button type="button" data-open="missions">Missions</button><button type="button" data-open="codex">Codex</button></div>
       <div class="keys">CLICK / SPACE to launch · P pause · M sound</div>
@@ -300,6 +298,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         <div><span>ALTITUDE</span><b id="finalAlt">0 m</b></div><div><span>CHAIN</span><b id="finalMult">×1</b></div>
         <div><span>SHARDS</span><b id="finalShards">0</b></div><div><span>BEST</span><b id="finalBest">0</b></div>
       </div>
+      <div id="runBonus" class="keys" style="letter-spacing:.1em"></div>
+      <div id="modeNote" class="mode-note"></div>
       <div class="rank" id="rankOver"></div>
       <div id="overMissions" class="stack" style="width:100%;gap:6px"></div>
       <button type="button" class="cta" data-act="play">RETRY</button>
@@ -377,6 +377,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const LS_BANK = 'solarDrift.bank.v1';
   const LS_UPG = 'solarDrift.upgrades.v1';
   const LS_BEST_ALT = 'solarDrift.bestAlt.v1';
+  const LS_HIGH_FREE = 'solarDrift.highScoreFree.v1';
+  const LS_BEST_ALT_FREE = 'solarDrift.bestAltFree.v1';
   const LS_SKINS = 'solarDrift.skins.v1';
   const LS_SKIN_SEL = 'solarDrift.skinSel.v1';
   const GIANT_FUSE = 4.5;                // seconds from ignition to supernova (keeps tickling if released)
@@ -1072,12 +1074,12 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     { id: 'magnet', name: 'Tether Magnet', desc: '+grapple range per level' },
     { id: 'vacuum', name: 'Shard Vacuum', desc: 'pulls nearby shards in' },
     { id: 'core', name: 'Supernova Core', desc: 'slower drain, faster Fever' },
-    { id: 'shield', name: 'Hull Shield', desc: 'absorbs a crash, recharges on new worlds' },
+    { id: 'shield', name: 'Hull Shield', desc: 'absorbs one black hole, asteroid or enemy hit; recharges on new worlds' },
     { id: 'phoenix', name: 'Phoenix Core', desc: '✦ OP: rebirth on death, once per level per run', max: 3, costs: [1250, 2500, 4500] },
-    { id: 'ward', name: 'Point Defense', desc: '✦ OP: auto-destroys nearby meteors, mines & seekers', max: 3, costs: [1000, 2000, 3500] },
+    { id: 'ward', name: 'Point Defense', desc: '✦ OP: auto-destroys nearby meteors, mines, seekers, darters, snipers & bolts', max: 3, costs: [1000, 2000, 3500] },
     { id: 'voidward', name: 'Doomward Plating', desc: '✦ OP: the Rising Void climbs 12% slower per level', max: 3, costs: [900, 1800, 3200] },
-    { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases supercharge dash recharge', max: 3, costs: [1100, 2200, 4000] },
-    { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash recharges 2s faster per level', max: 3, costs: [1000, 2100, 3750] },
+    { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases add 2.5s of dash recharge', max: 3, costs: [1100, 2200, 4000] },
+    { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash recharges 0.4s faster per level (0.8s min)', max: 3, costs: [1000, 2100, 3750] },
   ];
   // OP upgrades (defs with their own costs arrays) can be individually
   // disabled in the Hangar — effects check opOn() before applying.
@@ -1108,6 +1110,16 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   let muted = false;
   let highScore = 0;
+  let highScoreFree = 0;
+  let bestAltFree = 0;
+  let bankCarry = 0;      // Free Mode 50% shard payout carries fractions between pickups
+  let runBanked = 0;      // shards actually banked this run (shown on game over)
+  let runBonus = 0;       // altitude bonus component of runBanked
+
+  // Per-mode records: Normal and Free each keep their own best score/altitude.
+  const modeHighScore = () => challengeMode() ? highScoreFree : highScore;
+  const modeBestAlt = () => challengeMode() ? bestAltFree : bestAltMeters;
+  const skinBestAlt = () => Math.max(bestAltMeters, bestAltFree);
 
   let activePointers = new Set();
   let heldPrimary = new Set();
@@ -1219,9 +1231,12 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     try {
       const hs = parseInt(localStorage.getItem(LS_HIGH) || '0', 10);
       highScore = Number.isFinite(hs) && hs > 0 ? Math.floor(hs) : 0;
+      const hsf = parseInt(localStorage.getItem(LS_HIGH_FREE) || '0', 10);
+      highScoreFree = Number.isFinite(hsf) && hsf > 0 ? Math.floor(hsf) : 0;
       muted = localStorage.getItem(LS_MUTE) === '1';
       bank = Math.max(0, parseInt(localStorage.getItem(LS_BANK) || '0', 10) || 0);
       bestAltMeters = Math.max(0, parseInt(localStorage.getItem(LS_BEST_ALT) || '0', 10) || 0);
+      bestAltFree = Math.max(0, parseInt(localStorage.getItem(LS_BEST_ALT_FREE) || '0', 10) || 0);
       const up = JSON.parse(localStorage.getItem(LS_UPG) || '{}');
       for (const d of UPG_DEFS) upgrades[d.id] = clamp(parseInt(up[d.id], 10) || 0, 0, 5);
       const sk = JSON.parse(localStorage.getItem(LS_SKINS) || '["gold"]');
@@ -1244,15 +1259,31 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       localStorage.setItem(LS_BANK, String(bank));
       localStorage.setItem(LS_UPG, JSON.stringify(upgrades));
       localStorage.setItem(LS_BEST_ALT, String(Math.floor(bestAltMeters)));
+      localStorage.setItem(LS_BEST_ALT_FREE, String(Math.floor(bestAltFree)));
       localStorage.setItem(LS_SKINS, JSON.stringify(skinsOwned));
       localStorage.setItem(LS_SKIN_SEL, selectedSkin);
     } catch (_) {}
   }
 
+  // Single gateway for every shard payout. Free Mode is a practice sandbox:
+  // 50% shards (fractional carry so single-shard pickups average out exactly),
+  // 50% XP, and no mission progress. Normal mode credits at face value.
+  function creditBank(raw) {
+    if (!(raw > 0)) return 0;
+    let scaled;
+    if (challengeMode()) {
+      bankCarry += raw * 0.5;
+      scaled = Math.floor(bankCarry + 1e-9);
+      bankCarry -= scaled;
+    } else scaled = Math.floor(raw);
+    if (scaled > 0) { bank += scaled; runBanked += scaled; persistMeta(); }
+    return scaled;
+  }
+
   function checkSkinUnlocks(silent = false) {
     let changed = false;
     for (const s of SKIN_DEFS) {
-      if (s.reqAlt < 999999 && bestAltMeters >= s.reqAlt && !skinsOwned.includes(s.id)) {
+      if (s.reqAlt < 999999 && skinBestAlt() >= s.reqAlt && !skinsOwned.includes(s.id)) {
         skinsOwned.push(s.id); changed = true;
         if (!silent) addPopup(player.x, player.y + 2.2, 'SKIN UNLOCKED: ' + s.name.toUpperCase(), '#8ff7ff', 1.4, true);
       }
@@ -1317,7 +1348,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   function saveHighScore(v) {
-    try { localStorage.setItem(LS_HIGH, String(Math.max(0, Math.floor(v)))); } catch (_) {}
+    try { localStorage.setItem(challengeMode() ? LS_HIGH_FREE : LS_HIGH, String(Math.max(0, Math.floor(v)))); } catch (_) {}
   }
 
   function paintMuteUi() {
@@ -1702,7 +1733,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       energyWarn25 = false; energyWarn10 = false;
       ringPulse = 1;
       score += LATCH_SCORE * mult;
-      if (upgrades.shield > 0 && shieldCharges < shieldMaxNow()) shieldCharges++;
+      if (!challengeMode() && upgrades.shield > 0 && shieldCharges < shieldMaxNow()) shieldCharges++;
     }
     if (h.kind === 'giant' && !h.lit) {
       h.lit = true; h.fuse = GIANT_FUSE; h.lastBeepSec = 4; h.shrink = 1;
@@ -2006,16 +2037,19 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // Energy: drains only when untethered; falling drains faster.
-    const drain = ENERGY_DRAIN * (player.vy < -2 ? 1.45 : 1) * (1 - 0.09 * (upgrades.core || 0)) * (1 - 0.3 * pk('sails'));
-    const before = player.energy;
-    player.energy = Math.max(0, before - drain * dt);
-    if (before > 0.28 && player.energy <= 0.28 && !energyWarn25) {
-      energyWarn25 = true;
-      addPopup(player.x, player.y + 1.9, 'LOW ENERGY', '#ff6a8a', 0.95);
-      Sound.warn();
+    // Energy: drains only when untethered; falling drains faster. Free Mode has
+    // no energy system at all (only the Void can kill you), so skip it there.
+    if (!challengeMode()) {
+      const drain = ENERGY_DRAIN * (player.vy < -2 ? 1.45 : 1) * (1 - 0.09 * (upgrades.core || 0)) * (1 - 0.3 * pk('sails'));
+      const before = player.energy;
+      player.energy = Math.max(0, before - drain * dt);
+      if (before > 0.28 && player.energy <= 0.28 && !energyWarn25) {
+        energyWarn25 = true;
+        addPopup(player.x, player.y + 1.9, 'LOW ENERGY', '#ff6a8a', 0.95);
+        Sound.warn();
+      }
+      if (before > 0.1 && player.energy <= 0.1 && !energyWarn10) { energyWarn10 = true; Sound.warn(); }
     }
-    if (before > 0.1 && player.energy <= 0.1 && !energyWarn10) { energyWarn10 = true; Sound.warn(); }
 
     // Free-flying probes are lost once they drift past either rail (in Free mode the rails bounce you back).
     if (Math.abs(player.x) > B + VOID_MARGIN) { if (challengeMode()) bounceOffRail(); else die('LOST IN THE VOID'); }
@@ -2264,7 +2298,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         player.vx *= 1.08;
         hyperTimer = 1.1; goldTimer = Math.max(goldTimer, 0.7);
         chroma = Math.max(chroma, 0.55);
-        addPopup(g.x, g.y + 1.4, 'BOOST GATE +' + pts, '#5ff3ff', 1.2, true);
+        creditBank(2);
+        addPopup(g.x, g.y + 1.4, 'BOOST GATE +' + pts + ' · +2◆', '#5ff3ff', 1.2, true);
         waves.push({ x: g.x, y: g.y, r0: 0.5, r1: 4.5, life: 0.4, max: 0.4, color: '#5ff3ff', w: 0.13 });
         burst(g.x, g.y, 22, ['#5ff3ff', '#ffffff', '#7df4ff'], 3, 12, 0.6, 'spark');
         shake = Math.min(1, shake + 0.3);
@@ -2279,9 +2314,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const got = (1 + pk('double')) * (buffOn('frenzy') ? 3 : 1);
     const pts = SHARD_SCORE * mult * (buffOn('frenzy') ? 3 : 1);
     score += pts;
-    bank += got; shardsRun += got;
+    creditBank(got);
+    shardsRun += got;
     track('shards', got);
-    persistMeta();
     addComboEvent(0.22);
     player.energy = Math.min(1, player.energy + SHARD_ENERGY);
     if (player.energy > 0.28) energyWarn25 = false;
@@ -2402,14 +2437,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // a brief grace window so gravity can't immediately re-stick you. The
   // lethal planet events are explosions: a latched cracked world shattering
   // under you, or a red giant's supernova blast.
-  // Free mode: the side Void bounces you back into the playfield, but the
-  // wall eats your momentum — you keep only a fraction of your entry speed.
+  // Free mode: the side Void bounces you back into the playfield and takes a
+  // 30% cut of your momentum (light slow — 6 wu/s floor, 48 wu/s cap).
   function bounceOffRail() {
     const side = player.x >= 0 ? 1 : -1;
     const entrySp = Math.hypot(player.vx, player.vy);
     player.x = side * (B - 0.15);
     if (Math.sign(player.vx) === side || player.vx === 0) player.vx = -side * Math.max(Math.abs(player.vx), 8);
-    const keepSp = clamp(entrySp * 0.22, 3.5, 9);
+    const keepSp = clamp(entrySp * 0.7, 6, 48);
     const spNow = Math.hypot(player.vx, player.vy);
     if (spNow > 0) { player.vx *= keepSp / spNow; player.vy *= keepSp / spNow; }
     impactFx(side * B, player.y, '#b45cff', clamp(entrySp / 34, 0.45, 1.15));
@@ -2514,7 +2549,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     // Only a FREE-flying probe is lost past the rails. A tethered probe may
     // safely swing beyond them (releaseTether enforces the rule on let-go).
     if (!tethered && Math.abs(player.x) > B + VOID_MARGIN) { if (challengeMode()) { bounceOffRail(); return; } die('LOST IN THE VOID'); return; }
-    if (player.energy <= 0) { die('OUT OF ENERGY', [255, 100, 140]); return; }
+    if (!challengeMode() && player.energy <= 0) { die('OUT OF ENERGY', [255, 100, 140]); return; }
   }
 
   // ── The Rising Void ──────────────────────────────────────────────────
@@ -2605,8 +2640,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       maxAlt = player.y;
       score += climbed * SCORE_PER_UNIT * mult;
       const altM = maxAlt * METERS_PER_UNIT;
-      if (altM > bestAltMeters) {
-        bestAltMeters = altM;
+      if (altM > modeBestAlt()) {
+        if (challengeMode()) bestAltFree = altM; else bestAltMeters = altM;
         checkSkinUnlocks();
       }
     }
@@ -2795,27 +2830,43 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (power > 1.7) waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 10 + power * 5, life: 0.85, max: 0.85, color: '#ffe27a', w: 0.2 });
     if (power > 1.15) addPopup(player.x, player.y + 2.2, (power > 2 ? 'MEGA DETONATION! ' : 'BIG DETONATION! ') + final.toLocaleString('en-US') + ' PTS', '#ffe27a', 1.5, true);
 
-    if (final > highScore) { highScore = final; newBest = true; saveHighScore(highScore); }
-    else newBest = false;
+    const bestBefore = modeHighScore();
+    if (final > bestBefore) {
+      if (challengeMode()) highScoreFree = final; else highScore = final;
+      newBest = true; saveHighScore(final);
+    } else newBest = false;
 
     chroma = Math.max(chroma, 0.9);
     const altM = Math.floor(maxAlt * METERS_PER_UNIT);
-    if (altM > bestAltMeters) bestAltMeters = altM;
+    if (altM > modeBestAlt()) { if (challengeMode()) bestAltFree = altM; else bestAltMeters = altM; }
     checkSkinUnlocks(true);
+    // End-of-run altitude bonus (the main income fix): 1 shard per 200 m.
+    // creditBank applies the Free Mode 50% practice rate.
+    runBonus = creditBank(Math.floor(altM / 200));
     persistMeta();
     renderHangars();
     Sound.setMusic(0, false);
     Sound.death();
     if (power > 1.3) Sound.explosion(clamp(0.6 + power * 0.45, 0.8, 2));
     vibrate([Math.round(60 * power), 40, Math.round(90 * power)]);
-    const gained = Math.round(altM / 20 + final / 400);
+    const gained = Math.round((altM / 20 + final / 400) * (challengeMode() ? 0.5 : 1));
     const before = rankInfo(meta.xp).lvl;
     meta.xp += gained;
     const after = rankInfo(meta.xp).lvl;
-    if (after > before) { bank += 20 * (after - before); persistMeta(); toast('', { kind: 'gold', icon: '★', ms: 3200, title: `Rank ${after}!`, sub: `+${20 * (after - before)} ◆ banked` }); vibrate([20, 40, 20, 40, 44]); }
-    fillOverScreen(reason, final, maxAlt * METERS_PER_UNIT, maxMult, highScore, newBest);
+    if (after > before) {
+      const rb = creditBank(40 * (after - before));
+      toast('', { kind: 'gold', icon: '★', ms: 3200, title: `Rank ${after}!`, sub: `+${rb} ◆ banked` });
+      vibrate([20, 40, 20, 40, 44]);
+    }
+    fillOverScreen(reason, final, maxAlt * METERS_PER_UNIT, maxMult, modeHighScore(), newBest);
     paintRank($('rankOver'), gained);
-    $('finalShards').textContent = shardsRun;
+    $('finalShards').textContent = runBanked;
+    $('runBonus').textContent = runBonus > 0 ? `RUN BONUS +${runBonus} ◆ (altitude)` : '';
+    const noteEl = $('modeNote');
+    if (noteEl) {
+      noteEl.classList.toggle('show', challengeMode());
+      noteEl.textContent = challengeMode() ? 'FREE MODE · 50% shards & XP · no mission progress' : '';
+    }
     const shown = [...runDone, ...meta.missions.filter(m => m.have < m.goal)].slice(0, 3);
     $('overMissions').innerHTML = shown.map(missionHtml).join('');
     const short = Math.ceil(runStartBest - altM), nb = $('nearBest');
@@ -2834,7 +2885,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     slowmoTimer = 0; invulnTimer = 0; chroma = 0; latchSnap = 0; shardsRun = 0;
     phoenixUsed = 0; pdTimer = 0;
     nearCooldown.clear();
-    shieldCharges = upgrades.shield > 0 ? 1 : 0;
+    shieldCharges = (!challengeMode() && upgrades.shield > 0) ? 1 : 0;
+    bankCarry = 0; runBanked = 0; runBonus = 0;
     doomY = DOOM_START_Y; doomWarned = false;
     genLast = null; genCount = 0;
     runFirstX = (Math.random() * 2 - 1) * 2.6;
@@ -2843,7 +2895,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
     bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999; dashChargeT = 0; breachCharges = 0; perfGrace = 0; slowTime = 0;
     if (challengeMode()) autoScale = Math.min(autoScale, 0.8); // challenge starts lean (no bloom/blur), earns quality back if frames allow
-    eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = bestAltMeters;
+    eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = modeBestAlt();
     seekerTimer = 6; darterTimer = 5; sniperTimer = 9; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
     $('banner').classList.remove('show');
 
@@ -2893,7 +2945,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const alt = Math.max(0, Math.floor(maxAlt * METERS_PER_UNIT));
     if (alt !== prevHud.alt) { el.altitude.textContent = alt.toLocaleString('en-US') + ' m' + (innerWidth < 560 ? '\n' : ' · ') + BIOMES[biomeIndex(alt)].name.toUpperCase(); prevHud.alt = alt; }
     // Score always reflects the stored all-time best; it updates on game over.
-    const best = highScore;
+    const best = modeHighScore();
     if (best !== prevHud.best) { el.best.textContent = padScore(best); prevHud.best = best; }
     if (mult !== prevHud.mult) {
       el.mult.textContent = '×' + mult;
@@ -2912,9 +2964,15 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const spdNow = Math.hypot(player.vx, player.vy);
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
     setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
-    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / (challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP), 0, 1).toFixed(3) + ')';
-    el.speedo.classList.toggle('hi', kmh >= 3600);
-    el.speedo.classList.toggle('max', kmh >= 5000);
+    const capSp = challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP;
+    const capKmh = capSp * METERS_PER_UNIT * 3.6; // mode-relative speedo: 4,000 Normal / 5,000 Free
+    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / capSp, 0, 1).toFixed(3) + ')';
+    el.speedo.classList.toggle('hi', kmh >= capKmh * 0.9);
+    el.speedo.classList.toggle('max', kmh >= capKmh - 0.5);
+    // Next-boon altitude countdown (or overflow bonus once the pool is maxed).
+    const boonRemain = Math.max(0, Math.ceil(nextDraftAlt - maxAlt * METERS_PER_UNIT));
+    const noBoonsLeft = !PERKS.some(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
+    setText(boonNextEl ||= $('boonNext'), noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m');
   }
 
   function updateHint() {
@@ -3925,7 +3983,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     c.globalCompositeOperation = 'source-over';
 
     // Hull shield bubble (one per charge) + supernova aura.
-    if ((shieldCharges > 0 || invulnTimer > 0) && gameState === 'playing') {
+    if ((invulnTimer > 0 || (shieldCharges > 0 && !challengeMode())) && gameState === 'playing') {
       const shPulse = 0.75 + 0.25 * Math.sin(time * 6);
       c.save();
       c.globalCompositeOperation = 'lighter';
@@ -3944,27 +4002,30 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
 
     // Energy ring: clockwise arc from 12 o'clock, fraction = energy remaining.
-    c.lineCap = 'round';
-    c.strokeStyle = 'rgba(150,200,255,0.13)'; c.lineWidth = lw(2.2);
-    c.beginPath(); c.arc(0, 0, ER, 0, TAU); c.stroke();
-    const low = e < 0.28;
-    const pulse = low ? 0.62 + 0.38 * Math.sin(time * 13) : 1;
-    const ecol = energyRgb(e);
-    const start = -Math.PI / 2, end = start + TAU * Math.max(0.002, e);
-    c.save();
-    c.globalCompositeOperation = 'lighter';
-    c.strokeStyle = rgbaArr(ecol, 0.24 * pulse); c.lineWidth = lw(6.5);
-    c.beginPath(); c.arc(0, 0, ER, start, end); c.stroke();
-    c.strokeStyle = rgbaArr(ecol, 0.95 * pulse); c.lineWidth = lw(2.4);
-    c.beginPath(); c.arc(0, 0, ER, start, end); c.stroke();
-    // Bright bead at the arc head.
-    c.fillStyle = `rgba(255,255,255,${0.88 * pulse})`;
-    c.beginPath(); c.arc(Math.cos(end) * ER, Math.sin(end) * ER, lw(1.55), 0, TAU); c.fill();
-    if (ringPulse > 0) {
-      c.strokeStyle = rgbaArr(ecol, 0.55 * ringPulse); c.lineWidth = lw(2.4);
-      c.beginPath(); c.arc(0, 0, ER + (1 - ringPulse) * 1.3, 0, TAU); c.stroke();
+    // Free Mode has no energy system, so the ring is hidden there.
+    if (!challengeMode()) {
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(150,200,255,0.13)'; c.lineWidth = lw(2.2);
+      c.beginPath(); c.arc(0, 0, ER, 0, TAU); c.stroke();
+      const low = e < 0.28;
+      const pulse = low ? 0.62 + 0.38 * Math.sin(time * 13) : 1;
+      const ecol = energyRgb(e);
+      const start = -Math.PI / 2, end = start + TAU * Math.max(0.002, e);
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = rgbaArr(ecol, 0.24 * pulse); c.lineWidth = lw(6.5);
+      c.beginPath(); c.arc(0, 0, ER, start, end); c.stroke();
+      c.strokeStyle = rgbaArr(ecol, 0.95 * pulse); c.lineWidth = lw(2.4);
+      c.beginPath(); c.arc(0, 0, ER, start, end); c.stroke();
+      // Bright bead at the arc head.
+      c.fillStyle = `rgba(255,255,255,${0.88 * pulse})`;
+      c.beginPath(); c.arc(Math.cos(end) * ER, Math.sin(end) * ER, lw(1.55), 0, TAU); c.fill();
+      if (ringPulse > 0) {
+        c.strokeStyle = rgbaArr(ecol, 0.55 * ringPulse); c.lineWidth = lw(2.4);
+        c.beginPath(); c.arc(0, 0, ER + (1 - ringPulse) * 1.3, 0, TAU); c.stroke();
+      }
+      c.restore();
     }
-    c.restore();
 
     // Breach-charge aura: rotating gold diamond ring while a burst-through is banked.
     if (breachCharges > 0) {
@@ -4332,25 +4393,30 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // while latched to a cracked world / lit giant, or inside a lit giant's blast.
   function drawDangerFlash(c) {
     if (gameState !== 'playing') return;
+    // In Free Mode nothing but the Void can kill you, so planet breaks are
+    // reworded as information (world lost) and the red wash is halved.
+    const free = challengeMode();
+    const lblBreak = free ? 'WORLD BREAKING UP' : 'BREAKING UP — RELEASE!';
+    const lblGiant = free ? 'SUPERNOVA BUILDING' : 'SUPERNOVA IMMINENT — RELEASE!';
     let danger = 0, label = '';
-    if (challengeMode() && tethered && tethered.kind !== 'cracked' && tethered.kind !== 'giant' && tethered.kind !== 'blackhole' && (tethered.breakFuse || 0) > 0) { danger = clamp(tethered.breakFuse / CHALLENGE_BREAK_TIME, 0, 1); label = 'BREAKING UP — RELEASE!'; }
-    else if (tethered && tethered.kind === 'cracked') { danger = clamp(tethered.crackedFuse / crackedFuseNow(), 0, 1); label = 'BREAKING UP — RELEASE!'; }
-    else if (tethered && tethered.kind === 'giant' && tethered.lit) { danger = 1 - clamp(tethered.fuse / GIANT_FUSE, 0, 1); label = 'SUPERNOVA IMMINENT — RELEASE!'; }
+    if (free && tethered && tethered.kind !== 'cracked' && tethered.kind !== 'giant' && tethered.kind !== 'blackhole' && (tethered.breakFuse || 0) > 0) { danger = clamp(tethered.breakFuse / CHALLENGE_BREAK_TIME, 0, 1); label = lblBreak; }
+    else if (tethered && tethered.kind === 'cracked') { danger = clamp(tethered.crackedFuse / crackedFuseNow(), 0, 1); label = lblBreak; }
+    else if (tethered && tethered.kind === 'giant' && tethered.lit) { danger = 1 - clamp(tethered.fuse / GIANT_FUSE, 0, 1); label = lblGiant; }
     else {
       for (const h of hazards) {
-        if (h.kind === 'giant' && h.lit && !h.dead && Math.hypot(h.x - player.x, h.y - player.y) < blastRadiusOf(h) + 3) { danger = Math.max(danger, 1 - clamp(h.fuse / GIANT_FUSE, 0, 1)); label = 'SUPERNOVA IMMINENT — RELEASE!'; }
+        if (h.kind === 'giant' && h.lit && !h.dead && Math.hypot(h.x - player.x, h.y - player.y) < blastRadiusOf(h) + 3) { danger = Math.max(danger, 1 - clamp(h.fuse / GIANT_FUSE, 0, 1)); label = lblGiant; }
       }
     }
     if (danger <= 0) return;
     const pulse = 0.5 + 0.5 * Math.sin(time * (5 + 15 * danger));
-    const a = danger * (0.12 + 0.3 * pulse);
+    const a = danger * (0.12 + 0.3 * pulse) * (free ? 0.5 : 1);
     const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.74);
     g.addColorStop(0, 'rgba(255,20,30,0)');
     g.addColorStop(1, `rgba(255,20,30,${a.toFixed(3)})`);
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
     if (danger > 0.55) { // hard edge strobe in the final stretch
-      const ea = (danger - 0.55) * 0.55 * (0.5 + 0.5 * Math.sin(time * 18));
+      const ea = (danger - 0.55) * 0.55 * (0.5 + 0.5 * Math.sin(time * 18)) * (free ? 0.5 : 1);
       c.strokeStyle = `rgba(255,60,50,${ea.toFixed(3)})`;
       c.lineWidth = Math.max(6, W * 0.012);
       c.strokeRect(c.lineWidth / 2, c.lineWidth / 2, W - c.lineWidth, H - c.lineWidth);
@@ -4571,18 +4637,25 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const n = $('modeNormal'), c = $('modeChallenge');
     if (n) n.classList.toggle('sel', !meta.challenge);
     if (c) c.classList.toggle('sel', !!meta.challenge);
+    const desc = $('modeDesc');
+    if (desc) desc.textContent = meta.challenge
+      ? 'FREE MODE: only the Void kills · 0.5s dash · every planet breaks · 50% rewards'
+      : 'NORMAL: full hazards · energy, shields & rebounds matter · 2s dash';
+    const mbest = $('modeBest');
+    if (mbest) mbest.textContent = 'BEST ' + padScore(modeHighScore()) + ' · ' + Math.floor(modeBestAlt()).toLocaleString('en-US') + ' m';
     const hint = $('hint');
     if (hint) hint.textContent = meta.challenge
-      ? 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (0.5s cooldown) · FREE MODE: every planet breaks — only the Void can kill you. Keep moving!'
-      : 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (2s cooldown)';
+      ? 'HOLD tether · RELEASE fling · QUICK-TAP to dash (0.5s) · FREE MODE: only the Void kills'
+      : 'HOLD tether · RELEASE fling · QUICK-TAP to dash (2s) · tap left → darts right';
+    prevHud.best = -1; // force HUD BEST to repaint for the new mode's record
   }
 
   function boot() {
     reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     buildBackdrop();
     loadMeta();
-    paintMode();
     loadPreferences();
+    paintMode(); // after records load, so the per-mode best line shows real values
     applyLayout(false);
     resetRun();
 
@@ -4614,7 +4687,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           tethered: tethered ? hazards.indexOf(tethered) : -1, tetherKind: tethered ? tethered.kind : null,
           orbitR: +orbitR.toFixed(2), orbitSpeed: +orbitSpeed.toFixed(2), skimming,
           launches, zoom: +cam.zoom.toFixed(3), camY: +cam.y.toFixed(2), B: +B.toFixed(2), W, H, dpr,
-          hitstop: +hitstop.toFixed(3), highScore, newBest, cause, inputDown, deadTime: +deadTime.toFixed(2),
+          hitstop: +hitstop.toFixed(3), highScore: modeHighScore(), highScoreNormal: highScore, highScoreFree, newBest, cause, inputDown, deadTime: +deadTime.toFixed(2),
           hazards: hazards.map(h => ({
             kind: h.kind, x: +h.x.toFixed(2), y: +h.y.toFixed(2), r: h.r, latched: h.latched, lit: h.lit,
             fuse: +h.fuse.toFixed(2), shrink: +h.shrink.toFixed(2), dead: h.dead, fluxLeft: +h.fluxLeft.toFixed(3),
@@ -4625,7 +4698,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           shardList: shards.map(s => ({ x: +s.x.toFixed(2), y: +s.y.toFixed(2) })),
           particleCount: particles.length, popups: popups.map(p => p.text),
           trailCount: trail.length, metersPerUnit: METERS_PER_UNIT,
-          bank, upgrades: { ...upgrades }, shardsRun, shieldCharges,
+          bank, upgrades: { ...upgrades }, shardsRun, shieldCharges, runBanked, runBonus, bankCarry: +bankCarry.toFixed(2), bestAlt: Math.floor(modeBestAlt()), bestAltFree: Math.floor(bestAltFree),
           comboTimer: +comboTimer.toFixed(2), comboCount, supernovaTimer: +supernovaTimer.toFixed(2),
           hyperTimer: +hyperTimer.toFixed(2), goldTimer: +goldTimer.toFixed(2), chroma: +chroma.toFixed(2),
           multTier, tetherRange: +tetherRangeNow().toFixed(2), gates: gates.map(g => ({ x: +g.x.toFixed(2), y: +g.y.toFixed(2), used: g.used })),
@@ -4636,7 +4709,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         };
       },
       start() { startGame(); },
-      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, warpList: warps.map(w => ({ x: w.x, y: w.y })), dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10, opOff: meta.opOff || {} }; },
+      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, warpList: warps.map(w => ({ x: w.x, y: w.y })), dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10, opOff: meta.opOff || {}, highScoreNormal: highScore, highScoreFree, bestAltMeters: Math.floor(bestAltMeters), bestAltFree: Math.floor(bestAltFree), runBanked, runBonus, bankCarry: +bankCarry.toFixed(2), done: meta.done }; },
       place(x, y, vx = 0, vy = 0) {
         tethered = null; skimming = false; orbitR = 0; orbitSpeed = 0; latchCooldown = 0;
         player.x = x; player.y = y; player.vx = vx; player.vy = vy;
@@ -4969,7 +5042,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const type = pool[Math.floor(Math.random() * pool.length)];
     const tier = Math.floor(meta.done / 4), d = MISSIONS[type];
     const goal = type === 'chain' ? [5, 10, 25][Math.min(2, tier)] : d.base + d.step * tier;
-    return { type, goal, have: 0, reward: 12 + tier * 6 };
+    return { type, goal, have: 0, reward: 20 + tier * 10 };
   }
   function saveMeta() { try { localStorage.setItem(LS_META, JSON.stringify(meta)); } catch (_) {} }
   function loadMeta() {
@@ -4997,7 +5070,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   let runDone = [];
   function track(type, value = 1) {
-    if (gameState === 'title') return;
+    if (gameState === 'title' || challengeMode()) return; // Free Mode never progresses missions
     for (const m of meta.missions) {
       if (m.type !== type || m.have >= m.goal) continue;
       m.have = Math.min(m.goal, MISSIONS[type].single ? Math.max(m.have, value) : m.have + value);
@@ -5045,10 +5118,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const body = $('modalBody');
     $('modalTitle').textContent = modalKind;
     $('modalBank').textContent = '◆ ' + bank;
+    const modeNote = challengeMode() ? '<div class="mode-panel-note">Free Mode is active — it is a practice sandbox: energy and shield systems are off there, and its upgrades only apply in Normal.</div>' : '';
     if (modalKind === 'hangar') {
-      body.innerHTML = hangarHtml();
+      body.innerHTML = modeNote + hangarHtml();
     } else if (modalKind === 'missions') {
-      body.innerHTML = meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
+      body.innerHTML = (challengeMode() ? '<div class="mode-panel-note">Missions advance in Normal mode only. Free Mode is practice.</div>' : '') + meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
     } else if (modalKind === 'settings') {
       const row = (id, name, on) => `<button type="button" class="ghost toggle" style="width:100%" data-set="${id}"><span>${name}</span><span>${on ? 'ON' : 'OFF'}</span></button>`;
       body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + `<div class="ghost toggle slider-row"><span>Master volume</span><input type="range" min="0" max="100" step="1" value="${meta.masterVol ?? 80}" data-vol="master" aria-label="Master volume"><b>${meta.masterVol ?? 80}%</b></div>` + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span>${meta.quality.toUpperCase()}</span></button>`;
@@ -5082,6 +5156,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     el.overScreen.setAttribute('aria-hidden', 'true');
     el.titleScreen.setAttribute('aria-hidden', 'false');
     paintRank($('rankTitle'));
+    paintMode(); // refresh the per-mode best line after the run
   }
 
   let nextDraftAlt = 900;
@@ -5145,13 +5220,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const x = clamp((prev.x + h.x) / 2 + (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2), -B + 1.4, B - 1.4);
     const y = prev.y + (h.y - prev.y) * (0.4 + Math.random() * 0.2);
     if (!shardSpotFree(x, y, null)) return;
-    const ids = Object.keys(PICKUPS);
+    // Free Mode has no shields, so never offer a dead Shield pickup there.
+    const ids = Object.keys(PICKUPS).filter(id => !(challengeMode() && id === 'shield'));
     pickups.push({ x, y, type: ids[Math.floor(Math.random() * ids.length)] });
   }
 
   function grabPickup(p) {
     const d = PICKUPS[p.type];
-    if (p.type === 'shield') shieldCharges = Math.min(shieldCharges + 1, 4);
+    if (p.type === 'shield') { if (!challengeMode()) shieldCharges = Math.min(shieldCharges + 1, 4); }
     else if (p.type === 'repel') doomY -= 12;
     else buffs[p.type] = d.time;
     track('pickup');
@@ -5371,9 +5447,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (Math.random() < dt * 40) particles.push({ x: m.x, y: m.y + (Math.random() - 0.5) * 0.6, vx: -m.vx * 0.2, vy: 0, life: 0.6, max: 0.6, size: 0.1, color: '#ffe27a', kind: 'ember', drag: 1 });
       if (Math.hypot(m.x - player.x, m.y - player.y) < 2) {
         comets.splice(i, 1);
-        const n = 10 * (1 + pk('double'));
-        bank += n; shardsRun += n; score += 750 * mult; persistMeta(); track('shards', n);
-        addPopup(player.x, player.y + 2, `COMET CAUGHT +${n} ◆`, '#ffe27a', 1.4, true);
+        const n = 15 * (1 + pk('double'));
+        const banked = creditBank(n); shardsRun += n; score += 750 * mult; track('shards', n);
+        addPopup(player.x, player.y + 2, `COMET CAUGHT +${banked} ◆`, '#ffe27a', 1.4, true);
         burst(player.x, player.y, 40, ['#ffe27a', '#ffffff'], 4, 16, 0.9, 'comet');
         addComboEvent(0.4);
       } else if (Math.abs(m.x) > B + 3) comets.splice(i, 1);
@@ -5389,7 +5465,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (off * d > 0.45) continue;
       invulnTimer = 1;
       if (shieldCharges > 0) { shieldCharges--; addPopup(player.x, player.y + 1.8, 'SHIELD HIT', '#5ff3ff', 1, true); }
-      else { player.energy = Math.max(0.02, player.energy - 0.28); comboTimer = Math.min(comboTimer, 0.5); addPopup(player.x, player.y + 1.8, 'ZAPPED!', '#ff6a8a', 1, true); }
+      else if (!challengeMode()) { player.energy = Math.max(0.02, player.energy - 0.28); comboTimer = Math.min(comboTimer, 0.5); addPopup(player.x, player.y + 1.8, 'ZAPPED!', '#ff6a8a', 1, true); }
+      else continue; // Free mode: pulsar beams have nothing to sap or break
       shake = Math.min(1, shake + 0.4); flashRGB = '190,160,255'; flash = Math.max(flash, 0.18);
       Sound.shatter();
     }
@@ -5626,7 +5703,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   let lastRail = '', lastPips = '', lastDashCd = '';
-  let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null;
+  let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null, boonNextEl = null;
   function updateRail() {
     const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : (i === dashes ? 'charging' : '')}"></i>`).join('');
     if (pips !== lastPips) { lastPips = pips; (dashPipsEl ||= $('dashPips')).innerHTML = pips; }
@@ -5824,10 +5901,30 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     track('dash');
   }
 
+  // Free Mode: Solar Sails (energy drain) and Plating (shields) do nothing
+  // there, so they're kept out of the boon pool. When the whole pool is
+  // maxed, a boon milestone pays an Overflow Bonus instead of a dead roll.
+  const boonDeadInFree = id => id === 'sails' || id === 'plate';
+  function boonOverflow() {
+    const pts = 2500 * mult;
+    score += pts;
+    dashes = dashMax(); dashChargeT = 0;
+    supernovaTimer = Math.max(supernovaTimer, 2.5);
+    hyperTimer = Math.max(hyperTimer, 0.9); goldTimer = Math.max(goldTimer, 0.9);
+    addPopup(player.x, player.y + 2.4, 'BOONS MAXED +' + pts, '#ffe27a', 1.6, true);
+    toast('', { kind: 'gold', icon: '✦', ms: 3200, title: 'ALL BOONS MAXED', sub: `Overflow bonus +${pts.toLocaleString('en-US')} pts · dash refilled · brief Supernova` });
+    burst(player.x, player.y, 26, ['#ffe27a', '#fff4c4', '#ffb347', '#ffffff'], 3.5, 13, 0.8, 'spark');
+    waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 5.2, life: 0.5, max: 0.5, color: '#ffe27a', w: 0.15 });
+    flashRGB = '255,220,140'; flash = Math.max(flash, 0.12);
+    shake = Math.min(1, shake + 0.18);
+    Sound.riser(); Sound.chime('mult', 10); Sound.thump(0.35);
+    vibrate([18, 30, 18, 30, 36]);
+  }
+
   function grantBoon() {
-    const pool = PERKS.filter(p => pk(p.id) < p.max);
+    const pool = PERKS.filter(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
     nextDraftAlt += 1500;
-    if (!pool.length) return;
+    if (!pool.length) { boonOverflow(); return; }
     const p = pool[Math.floor(Math.random() * pool.length)];
     perks[p.id] = pk(p.id) + 1;
     if (p.id === 'plate') shieldCharges++;
