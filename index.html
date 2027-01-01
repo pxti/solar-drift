@@ -1829,7 +1829,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         score += 120 * chargedTier * mult; track('charged');
         addPopup(player.x, player.y + 3, chargedTier >= 3 ? 'SUPERCHARGED LAUNCH!!' : chargedTier === 2 ? 'OVERCHARGED LAUNCH!' : 'CHARGED LAUNCH', chargedTier >= 3 ? '#ffe27a' : '#8dffb0', 1.15, true);
         if (chargedTier === 2) Sound.riser();
-        if (chargedTier === 3) { Sound.perfect(4); vibrate([20, 30, 20, 30, 50]); }
+        if (chargedTier === 3) {
+          breachCharges = Math.min(2, breachCharges + 1);
+          addPopup(player.x, player.y + 1.5, 'BREACH READY — NEXT PLANET WON\u2019T STOP YOU', '#ffe27a', 1.3, true);
+          Sound.perfect(4); vibrate([20, 30, 20, 30, 50]);
+        }
       }
     }
     const CHARGED_MULT = [1, 1.3, 1.55, 1.85];
@@ -2228,6 +2232,46 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     addComboEvent(0.2);
   }
 
+  // Fully-charged breach: smash clean through a planet instead of dying.
+  // The planet is destroyed, you emerge on the far side still flying fast,
+  // briefly invulnerable — and the banked charge is spent.
+  function burstThrough(h, px, py) {
+    breachCharges--;
+    h.dead = true;
+    const effR = hazardEffR(h);
+    const sp0 = Math.hypot(player.vx, player.vy);
+    let dxn, dyn;
+    if (sp0 > 3) { dxn = player.vx / sp0; dyn = player.vy / sp0; }
+    else { const ix = player.x - px, iy = player.y - py, id = Math.hypot(ix, iy) || 1; dxn = ix / id; dyn = iy / id; }
+    player.x = px + dxn * (effR + PLAYER_R + 0.9);
+    player.y = py + dyn * (effR + PLAYER_R + 0.9);
+    const nsp = Math.min(HYPER_CAP, Math.max(sp0 * 1.12, 27));
+    player.vx = dxn * nsp; player.vy = dyn * nsp;
+    prevPlayer.x = player.x; prevPlayer.y = player.y;
+    invulnTimer = Math.max(invulnTimer, 0.85);
+    hyperTimer = Math.max(hyperTimer, 0.7);
+    goldTimer = Math.max(goldTimer, 0.7);
+    const pts = 1000 * mult;
+    score += pts;
+    addPopup(px, py + effR + 1.6, 'PLANET BREACHED! +' + pts, '#ffe27a', 1.4, true);
+    burst(px, py, 60, ['#ffe27a', '#ffb45c', '#ff5040', '#ffffff'], 5, 22, 1.1, 'comet');
+    burst(px, py, 26, ['#ffb45c', '#ff8a5c'], 2, 9, 1.3, 'ember');
+    waves.push({ x: px, y: py, r0: effR * 0.5, r1: effR + 4.5, life: 0.55, max: 0.55, color: '#ffb45c', w: 0.22 });
+    waves.push({ x: px, y: py, r0: effR * 0.2, r1: effR + 6, life: 0.7, max: 0.7, color: '#ffe27a', w: 0.1 });
+    shake = Math.min(1, shake + 0.75);
+    flashRGB = '255,190,110'; flash = Math.max(flash, 0.28);
+    hitstop = Math.max(hitstop, 0.055);
+    zoomKick = Math.min(zoomKick, -0.06);
+    chroma = Math.max(chroma, 0.7);
+    Sound.crunch();
+    Sound.explosion(1.2);
+    Sound.perfect(4);
+    vibrate([40, 30, 60]);
+    addComboEvent(0.4);
+    impactFx(px, py, '#ffb45c', 1.3);
+    hazards = hazards.filter(o => !o.dead);
+  }
+
   // Circle-vs-circle collision at a fixed 120 Hz step: at MAX_SPEED the probe
   // moves at most 38/120 ≈ 0.32 wu per step, far smaller than any solid's
   // collision diameter, so no tunnelling is possible.
@@ -2250,6 +2294,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
               shake = Math.min(1, shake + 0.35);
               continue;
             }
+            if (breachCharges > 0 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y); return; }
             if (tryShieldSave(p.x, p.y)) return;
             if (h.kind === 'giant') die('BURNED BY A RED GIANT', [255, 130, 70]);
             else if (h.kind === 'blackhole') die('CROSSED THE EVENT HORIZON', [150, 110, 255]);
@@ -2619,7 +2664,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
     pickups = []; meteors = []; comets = []; seekers = []; darters = []; snipers = []; bolts = []; buffs = {}; perks = {}; runDone = [];
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
-    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999; dashChargeT = 0; perfGrace = 0; slowTime = 0;
+    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999; dashChargeT = 0; breachCharges = 0; perfGrace = 0; slowTime = 0;
     eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = bestAltMeters;
     seekerTimer = 6; darterTimer = 5; sniperTimer = 9; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
     $('banner').classList.remove('show');
@@ -3539,6 +3584,25 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     c.restore();
 
+    // Breach-charge aura: rotating gold diamond ring while a burst-through is banked.
+    if (breachCharges > 0) {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.rotate(time * 2.4);
+      c.strokeStyle = 'rgba(255,214,120,0.85)'; c.lineWidth = lw(2);
+      c.setLineDash([lw(7), lw(5)]);
+      c.beginPath(); c.arc(0, 0, ER + 0.55, 0, TAU); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = '#ffe9b0';
+      for (let bi = 0; bi < 4; bi++) {
+        const ba = bi * Math.PI / 2;
+        c.save(); c.translate(Math.cos(ba) * (ER + 0.55), Math.sin(ba) * (ER + 0.55)); c.rotate(ba + Math.PI / 4);
+        c.fillRect(-0.11, -0.11, 0.22, 0.22);
+        c.restore();
+      }
+      c.restore();
+    }
+
     // Sleek comet-probe hull, oriented along velocity.
     c.rotate(Math.atan2(rp.vy, rp.vx));
     // Speed stretch + orbit banking: the hull elongates and rolls into turns.
@@ -4128,7 +4192,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
+          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
         };
       },
       start() { startGame(); },
@@ -5231,6 +5295,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   /* ═══════════════ v3: dash, bumpers, mines, warps ═══════════════ */
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
   let pressAt = 0, holdDashPending = false, dashDir = 0, dashChargeT = 0;
+  let breachCharges = 0; // banked by fully-charged launches; next planet impact bursts through it
   let calmT = 0, calmTier = 0, calmBeepT = 0; // uninterrupted-rising tension clock
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
   const DASH_COOLDOWN = 15; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
