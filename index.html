@@ -190,9 +190,12 @@ background:linear-gradient(110deg,rgba(90,220,255,.30),rgba(150,120,255,.30) 55%
 h1 span{text-shadow:0 0 14px rgba(125,230,255,.35),0 4px 0 rgba(40,70,160,.4)}
 h1 em{filter:none}
 #score{text-shadow:0 0 12px rgba(102,226,255,.3),0 2px 8px #000}
+#score.pop{animation:scorePop .32s cubic-bezier(.2,1.5,.35,1)}
+@keyframes scorePop{40%{transform:scale(1.14)}}
 #banner b{text-shadow:0 0 14px rgba(143,247,255,.5),0 2px 12px #000}
 #dashPips{display:flex;gap:5px;justify-content:center;margin-top:3px}
-#dashPips i{width:18px;height:5px;border-radius:9px;background:rgba(255,255,255,.16)}#dashPips i.on{background:#8ff7ff}
+#dashPips i{width:18px;height:5px;border-radius:9px;background:rgba(255,255,255,.16);animation:pipIn .3s cubic-bezier(.2,1.6,.35,1)}#dashPips i.on{background:#8ff7ff;box-shadow:0 0 8px rgba(143,247,255,.7)}
+@keyframes pipIn{0%{transform:scale(.3)}60%{transform:scale(1.55)}100%{transform:scale(1)}}
 </style>
 </head>
 <body data-state="title" data-muted="false">
@@ -293,10 +296,10 @@ h1 em{filter:none}
   const SPIRAL_IN = 1.75;                // tether reels the probe inward, wu/s
   const ORBIT_BOOST = 1.8;               // tangential acceleration while orbiting, wu/s²
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
-  const MAX_ORBIT_SPEED = 30;
-  const MAX_SPEED = 38;
-  const SLING_BOOST = 1.2;               // upward release speed multiplier
-  const SKIM_SLING_EXTRA = 1.05;         // extra multiplier for releasing while skimming
+  const MAX_ORBIT_SPEED = 32;
+  const MAX_SPEED = 44;
+  const SLING_BOOST = 1.34;              // upward release speed multiplier
+  const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
   const GRAVITY_G = 11.5;                // open-space gravitational acceleration constant
   const ENERGY_DRAIN = 0.08;             // fraction of energy lost per second in open space
@@ -305,10 +308,10 @@ h1 em{filter:none}
   const MULT_TIERS = [1, 2, 5, 10, 25];
   const MAX_MULT = 25;
   const PERFECT_UP_RATIO = 0.93;         // released tangent this close to vertical = Perfect window
-  const PERFECT_BOOST = 1.12;            // extra multiplier on top of the slingshot boost
+  const PERFECT_BOOST = 1.16;            // extra multiplier on top of the slingshot boost
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
-  const HYPER_CAP = 46;                  // speed cap while HYPER (after Perfect / Boost Gate)
+  const HYPER_CAP = 54;                  // speed cap while HYPER (after Perfect / Boost Gate)
   const CRACKED_FUSE = 1.15;             // seconds of orbiting before a Cracked planet shatters into shards
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
   const DOOM_BASE_SPEED = 2.05;          // wu/s at sea level, escalates with altitude (see doomSpeedNow)
@@ -934,6 +937,7 @@ h1 em{filter:none}
   let invulnTimer = 0;
   let chroma = 0;
   let latchSnap = 0;
+  let zoomKick = 0; // transient camera punch (latch in, launch out, impacts)
   let nearCooldown = new Map();
   let doomY = DOOM_START_Y;
   let doomWarned = false;
@@ -1551,6 +1555,12 @@ h1 em{filter:none}
     shake = Math.min(1, shake + (isNew ? 0.14 : 0.06));
     Sound.latch(isNew);
     if (isNew) vibrate(12);
+    // Attach punch: camera kick-in, micro-hitstop on new worlds, and a spark
+    // shower right at the surface grab point.
+    if (isNew) { zoomKick = Math.max(zoomKick, 0.055); hitstop = Math.max(hitstop, 0.018); }
+    else zoomKick = Math.max(zoomKick, 0.028);
+    { const ddx = player.x - h.x, ddy = player.y - h.y, dd = Math.hypot(ddx, ddy) || 1;
+      burst(h.x + ddx / dd * (effR + 0.1), h.y + ddy / dd * (effR + 0.1), isNew ? 12 : 6, [h.pal.accent, '#ffffff'], 2, 7, 0.45, 'spark'); }
     Sound.setHum(true, orbitSpeed);
   }
 
@@ -1731,6 +1741,13 @@ h1 em{filter:none}
       
       launches++;
       if (firstLaunchAt < 0) firstLaunchAt = simTime;
+      // Launch punch: brief zoom-out kick + a cone of debris opposite the fling.
+      zoomKick = Math.min(zoomKick, perfect ? -0.07 : -0.04);
+      { const ba = Math.atan2(player.vy, player.vx) + Math.PI;
+        for (let ci = 0; ci < 12; ci++) {
+          const ca = ba + (Math.random() - 0.5) * 0.9, cs = sp * (0.22 + Math.random() * 0.38);
+          particles.push({ x: player.x, y: player.y, vx: Math.cos(ca) * cs, vy: Math.sin(ca) * cs, life: 0.35 + Math.random() * 0.3, max: 0.65, size: 0.06 + Math.random() * 0.07, color: Math.random() < 0.4 ? '#ffffff' : '#ff9fe6', kind: 'comet', drag: 1.6 });
+        } }
       Sound.release(sp, true);
       if (perfect) { Sound.perfect(perfectStreak); vibrate([16, 30, 16, 30, 28]); }
     } else {
@@ -2007,6 +2024,7 @@ h1 em{filter:none}
     
     Sound.chime('shard', mult);
     Sound.tick(4 + mult);
+    impactFx(s.x, s.y, '#ffe27a', 0.32);
     vibrate(8);
   }
 
@@ -2032,6 +2050,7 @@ h1 em{filter:none}
     flashRGB = '140,240,255'; flash = Math.max(flash, 0.2);
     Sound.shatter();
     vibrate([50, 30, 50, 30, 70]);
+    impactFx(player.x, player.y, '#9beaff', 1.15);
     return true;
   }
 
@@ -2045,6 +2064,7 @@ h1 em{filter:none}
     shake = Math.min(1, shake + 0.42);
     chroma = Math.max(chroma, 0.5);
     Sound.crunch();
+    impactFx(ax, ay, '#ffb45c', 0.85);
     vibrate([25, 20, 25]);
     Sound.explosion(0.55);
     addComboEvent(0.2);
@@ -2267,6 +2287,14 @@ h1 em{filter:none}
   /* ═══════════════════════════════════════════════════════════════════
      8. FX, START, DEATH & HUD DOM
      ═══════════════════════════════════════════════════════════════════ */
+  // Shared impact punctuation: shockwave ring + debris burst + camera punch.
+  function impactFx(x, y, color, power = 1) {
+    waves.push({ x, y, r0: 0.3, r1: 2 + 3.2 * power, life: 0.3 + 0.18 * power, max: 0.3 + 0.18 * power, color, w: 0.12 });
+    burst(x, y, Math.round(10 + 14 * power), [color, '#ffffff'], 3, 9 + 7 * power, 0.5 + 0.25 * power, 'comet');
+    zoomKick = Math.max(zoomKick, 0.04 * power);
+    shake = Math.min(1, shake + 0.16 * power);
+  }
+
   function burst(x, y, count, colors, smin, smax, life, kind = 'spark') {
     if (typeof colors === 'string') colors = [colors];
     for (let i = 0; i < count; i++) {
@@ -2400,7 +2428,11 @@ h1 em{filter:none}
   const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
   function updateHudDom() {
     const s = Math.max(0, Math.floor(score));
-    if (s !== prevHud.score) { el.score.textContent = padScore(s); prevHud.score = s; }
+    if (s !== prevHud.score) {
+      const jumped = prevHud.score >= 0 && s - prevHud.score > 400;
+      el.score.textContent = padScore(s); prevHud.score = s;
+      if (jumped) { el.score.classList.remove('pop'); void el.score.offsetWidth; el.score.classList.add('pop'); }
+    }
     const alt = Math.max(0, Math.floor(maxAlt * METERS_PER_UNIT));
     if (alt !== prevHud.alt) { el.altitude.textContent = alt.toLocaleString('en-US') + ' m' + (innerWidth < 560 ? '\n' : ' · ') + BIOMES[biomeIndex(alt)].name.toUpperCase(); prevHud.alt = alt; }
     // Score always reflects the stored all-time best; it updates on game over.
@@ -2487,7 +2519,7 @@ h1 em{filter:none}
         zTarget = 1.0 - 0.15 * clamp((sp - 15.5) / 17, 0, 1);
       }
       if (reduceMotion) zTarget = 1 + (zTarget - 1) * 0.35;
-      zTarget = clamp(zTarget, 0.85, 1.085);
+      zTarget = clamp(zTarget + zoomKick, 0.8, 1.13);
       cam.zoom = damp(cam.zoom, zTarget, tethered ? 2.6 : 2.1, dt);
 
       const vh = viewHNow();
@@ -2513,6 +2545,7 @@ h1 em{filter:none}
     ringPulse = ringPulse > 0.001 ? Math.max(0, ringPulse - rawDt * 3.6) : 0;
     chroma = chroma > 0.001 ? Math.max(0, chroma - rawDt * 2.2) : 0;
     latchSnap = latchSnap > 0.001 ? Math.max(0, latchSnap - rawDt * 4.5) : 0;
+    zoomKick *= Math.exp(-rawDt * 7); if (Math.abs(zoomKick) < 0.001) zoomKick = 0;
 
     // Probe afterimage history + high-speed streak particles.
     const rpNow = computeRenderPlayer();
@@ -3086,6 +3119,13 @@ h1 em{filter:none}
       c.fillStyle = rgbaArr(pal.rgb, 0.36 * a); c.beginPath(); c.arc(px, py, lw(8), 0, TAU); c.fill();
       c.fillStyle = `rgba(255,255,255,${0.88 * a})`; c.beginPath(); c.arc(px, py, lw(1.9), 0, TAU); c.fill();
     }
+    // Anchor ripples: energy rings pulsing off the grab point (flare on latch).
+    for (let ri = 0; ri < 2; ri++) {
+      const rt = (time * 1.5 + ri * 0.5) % 1;
+      c.strokeStyle = rgbaArr(pal.rgb, (1 - rt) * 0.4 * (latchSnap > 0.3 ? 1.6 : 1));
+      c.lineWidth = lw(1.8);
+      c.beginPath(); c.arc(ax, ay, 0.25 + rt * 1.5, 0, TAU); c.stroke();
+    }
     c.fillStyle = rgbaArr(pal.light, 0.92); c.beginPath(); c.arc(ax, ay, lw(2.2), 0, TAU); c.fill();
     c.restore();
   }
@@ -3216,6 +3256,11 @@ h1 em{filter:none}
 
     // Sleek comet-probe hull, oriented along velocity.
     c.rotate(Math.atan2(rp.vy, rp.vx));
+    // Speed stretch + orbit banking: the hull elongates and rolls into turns.
+    { const spdP = Math.hypot(rp.vx, rp.vy);
+      const stretch = clamp((spdP - 18) / 70, 0, 0.3);
+      c.scale(1 + stretch, 1 - stretch * 0.45);
+      if (tethered) c.rotate(-orbitDir * 0.16 * clamp(orbitSpeed / 30, 0, 1)); }
     c.globalCompositeOperation = 'lighter';
     const flame = 0.62 + 0.34 * Math.sin(time * 42);
     const fg = c.createLinearGradient(-0.2, 0, -1.5 * flame, 0);
@@ -3659,7 +3704,7 @@ h1 em{filter:none}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale },
+          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000 },
         };
       },
       start() { startGame(); },
