@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#04020d">
 <meta name="description" content="Solar Drift — a one-button orbital slingshot arcade game in deep space.">
 <title>Solar Drift</title>
@@ -10,11 +10,12 @@
 :root{--mono:ui-monospace,"SFMono-Regular","Cascadia Code","Roboto Mono",Menlo,Consolas,monospace;--sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
 --ice:#8ff7ff;--pink:#ff6ad5;--gold:#ffe27a;--text:#eef6ff;--dim:rgba(198,216,245,.66);--line:rgba(160,196,255,.16);--glass:linear-gradient(160deg,rgba(30,22,74,.84),rgba(9,6,30,.86))}
 *{box-sizing:border-box}
-html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#020109;color:var(--text);font-family:var(--sans);overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#020109;color:var(--text);font-family:var(--sans);overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 body{position:fixed;inset:0;cursor:pointer}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
 #game,#scene{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+#game,#scene,.screen,.card,#modal,#hud,#toast,#perkRail,button,input{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #vignette{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 50%,rgba(2,1,12,.3) 80%,rgba(1,0,8,.7))}
 .label{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.24em;color:var(--dim);text-transform:uppercase}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -430,7 +431,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   };
   const ctx = el.canvas.getContext('2d', { alpha: false });
 
-  let W = 1, H = 1, dpr = 1, baseScale = 1, B = 10;
+  let W = 1, H = 1, dpr = 1, baseScale = 1, B = 10, effMaxZoom = MAX_ZOOM;
   let bgGrad = null;
   let starLayers = [];
   let nebulas = [];
@@ -530,8 +531,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
     // Fit a 23 × 35 unit reference viewport inside the window.
     baseScale = Math.min(W / WIDTH_UNITS, H / HEIGHT_UNITS);
+    // Phones (coarse pointer, narrow): rails sit further apart and max zoom
+    // is capped lower, giving a wider, fairer playfield on small screens.
+    const phoneLayout = window.matchMedia && matchMedia('(pointer: coarse)').matches && W < 600;
+    effMaxZoom = phoneLayout ? 1.02 : MAX_ZOOM;
+    const railInset = phoneLayout ? 0.6 : RAIL_INSET;
     // Rails live just inside the screen edge even at maximum zoom-in.
-    B = W / (2 * baseScale * MAX_ZOOM) - RAIL_INSET;
+    B = W / (2 * baseScale * effMaxZoom) - railInset;
 
     bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.44, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.8);
     bgGrad.addColorStop(0, '#150d3c');
@@ -1167,6 +1173,19 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   window.addEventListener('pagehide', () => flushSave());
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
   window.addEventListener('contextmenu', e => e.preventDefault());
+  // iOS Safari: stop loupe/callout/scroll/zoom gestures on the play surface
+  // without disturbing pointer input (pointerdown still drives the game;
+  // buttons/sliders/cards keep their native touch handling).
+  for (const tEl of [el.canvas, $('game')]) {
+    if (!tEl) continue;
+    for (const tName of ['touchstart', 'touchmove']) {
+      tEl.addEventListener(tName, e => {
+        if (e.target.closest && e.target.closest('button, input, .card, #modal')) return;
+        e.preventDefault();
+      }, { passive: false });
+    }
+  }
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
   window.addEventListener('resize', () => applyLayout(true));
   window.addEventListener('orientationchange', () => setTimeout(() => applyLayout(true), 80));
 
@@ -2822,7 +2841,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         zTarget = 1.0 - 0.15 * clamp((sp - 15.5) / 17, 0, 1);
       }
       if (reduceMotion) zTarget = 1 + (zTarget - 1) * 0.35;
-      zTarget = clamp(zTarget + zoomKick, 0.8, 1.13);
+      zTarget = clamp(zTarget + zoomKick, 0.8, effMaxZoom + 0.03);
       cam.zoom = damp(cam.zoom, zTarget, tethered ? 2.6 : 2.1, dt);
 
       const vh = viewHNow();
