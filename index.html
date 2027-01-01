@@ -570,7 +570,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (scaleWorld && hazards.length && isFinite(oldB) && oldB > 0 && Math.abs(B - oldB) > 1e-6) {
       const k = B / oldB;
       player.x *= k; prevPlayer.x *= k;
-      for (const h of hazards) h.x *= k;
+      for (const h of hazards) { h.x *= k; h.homeX *= k; }
       for (const s of shards) s.x *= k;
       for (const o of [...gates, ...pickups, ...meteors, ...comets, ...bumpers, ...warps, ...mines]) o.x *= k;
       for (const m of mines) m.bx *= k;
@@ -1548,6 +1548,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       crackedFuse: 0, binSep: isBinary ? binSep : 0, binAngle: Math.random() * TAU,
       binOmega: (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.3),
       anchorX: 0, anchorY: 0, subX: 0, subY: 0, latchSub: 0,
+      homeX: x, homeY: y, // Challenge drift/fall anchor (x,y is the live position)
+      fallSpeed: 0.55 + Math.random() * 0.95, swayAmp: 0.8 + Math.random() * 1.4, swayFreq: 0.25 + Math.random() * 0.35,
       bands: [], craters: [], belt: null, continents: [],
       hasRing: kind === 'normal' && Math.random() < 0.24, ringTilt: (Math.random() - 0.5) * 0.55,
     };
@@ -2081,6 +2083,23 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (h.belt) h.belt.angle += h.belt.omega * dt;
       if (h.kind === 'pulsar') h.beam += 1.15 * dt;
       if (autoScale > 0.55 && meta.quality !== 'low' && meta.particles && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * (challengeMode() ? 3 : 7)) spawnAmbient(h);
+      // Challenge: worlds drift and fall — sway around home, sink toward the Void.
+      if (challengeMode()) {
+        const altK = 1 + clamp(h.homeY * METERS_PER_UNIT / 20000, 0, 1) * 0.9;
+        let ny = h.homeY - h.fallSpeed * altK * dt * (h.kind === 'blackhole' ? 0.4 : 1);
+        const nx = h.homeX + Math.sin(simTime * h.swayFreq + h.phase) * h.swayAmp;
+        // Separation guard: never fall/sway into a neighbour.
+        for (const o of hazards) {
+          if (o === h || o.dead) continue;
+          const oy = o.kind === 'binary' ? o.anchorY : o.y;
+          if (Math.abs(oy - ny) > 30) continue;
+          const rr = (h.kind === 'binary' ? h.binSep + h.r : h.belt ? h.belt.radius : h.r) + (o.kind === 'binary' ? o.binSep + o.r : o.belt ? o.belt.radius : o.r) + 2.5;
+          if (Math.hypot(nx - o.x, ny - oy) < rr) { ny = h.homeY; break; }
+        }
+        h.homeY = ny;
+        if (h.kind === 'binary') { h.anchorX = nx; h.anchorY = ny; }
+        else { h.x = nx; h.y = ny; }
+      }
       if (h.kind === 'binary') {
         h.binAngle += h.binOmega * dt;
         h.x = h.anchorX + Math.cos(h.binAngle) * h.binSep;
