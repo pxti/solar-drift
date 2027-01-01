@@ -209,6 +209,8 @@ h1 em{filter:none}
 #dashCd .bar{width:74px;height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
 #dashCd .bar i{display:block;height:100%;background:linear-gradient(90deg,#5ff3ff,#ffe27a);border-radius:inherit}
 #dashCd.ready{color:#ffe27a;text-shadow:0 0 10px rgba(255,210,110,.65);animation:scorePop .32s cubic-bezier(.2,1.5,.35,1)}
+#dashCd.full{color:#ffe27a;font-size:11px;letter-spacing:.2em;text-shadow:0 0 16px rgba(255,210,110,.95);animation:fullPulse .55s ease-in-out infinite}
+@keyframes fullPulse{50%{opacity:.55;transform:scale(1.06)}}
 @keyframes pipCharge{50%{opacity:.45}}
 body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality="low"] .icon-btn,body[data-quality="low"] .nav button,body[data-quality="low"] .ghost,body[data-quality="low"] #toast{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 @keyframes pipIn{0%{transform:scale(.3)}60%{transform:scale(1.55)}100%{transform:scale(1)}}
@@ -352,7 +354,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const CRACKED_FUSE = 0.78;             // seconds of orbiting before a Cracked planet shatters into shards
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
   const DOOM_BASE_SPEED = 2.05;          // wu/s at sea level, escalates with altitude (see doomSpeedNow)
-  const UPG_COSTS = [60, 120, 220, 360, 560];
+  const UPG_COSTS = [30, 60, 110, 180, 280];
   const LS_BANK = 'solarDrift.bank.v1';
   const LS_UPG = 'solarDrift.upgrades.v1';
   const LS_BEST_ALT = 'solarDrift.bestAlt.v1';
@@ -1036,11 +1038,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     { id: 'vacuum', name: 'Shard Vacuum', desc: 'pulls nearby shards in' },
     { id: 'core', name: 'Supernova Core', desc: 'slower drain, faster Fever' },
     { id: 'shield', name: 'Hull Shield', desc: 'absorbs a crash, recharges on new worlds' },
-    { id: 'phoenix', name: 'Phoenix Core', desc: '✦ OP: rebirth on death, once per level per run', max: 3, costs: [2500, 5000, 9000] },
-    { id: 'ward', name: 'Point Defense', desc: '✦ OP: auto-destroys nearby meteors, mines & seekers', max: 3, costs: [2000, 4000, 7000] },
-    { id: 'voidward', name: 'Doomward Plating', desc: '✦ OP: the Rising Void climbs 12% slower per level', max: 3, costs: [1800, 3600, 6400] },
-    { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases supercharge dash recharge', max: 3, costs: [2200, 4400, 8000] },
-    { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash recharges 2s faster per level', max: 3, costs: [2000, 4200, 7500] },
+    { id: 'phoenix', name: 'Phoenix Core', desc: '✦ OP: rebirth on death, once per level per run', max: 3, costs: [1250, 2500, 4500] },
+    { id: 'ward', name: 'Point Defense', desc: '✦ OP: auto-destroys nearby meteors, mines & seekers', max: 3, costs: [1000, 2000, 3500] },
+    { id: 'voidward', name: 'Doomward Plating', desc: '✦ OP: the Rising Void climbs 12% slower per level', max: 3, costs: [900, 1800, 3200] },
+    { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases supercharge dash recharge', max: 3, costs: [1100, 2200, 4000] },
+    { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash recharges 2s faster per level', max: 3, costs: [1000, 2100, 3750] },
   ];
   const SKIN_DEFS = [
     { id: 'gold', name: 'Solar Gold', reqAlt: 0, cost: 0 },
@@ -2329,7 +2331,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           const ang = b.angle + a.a;
           const ax = h.x + Math.cos(ang) * b.radius, ay = h.y + Math.sin(ang) * b.radius;
           if (Math.hypot(ax - player.x, ay - player.y) < a.r * 0.9 + PLAYER_R * 0.85) {
-            if (supernovaTimer > 0) { smashAsteroid(h, a, ax, ay); continue; }
+            if (supernovaTimer > 0 || speedNow >= 24) { smashAsteroid(h, a, ax, ay); continue; } // at speed, belt rocks burst instead of hurting
             if (tryShieldSave(ax, ay)) return;
             die('SHATTERED BY ASTEROIDS', [255, 180, 95]);
             return;
@@ -3305,6 +3307,20 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         c.strokeStyle = ct >= 3 ? 'rgba(255,226,122,.55)' : 'rgba(182,255,141,.4)';
         c.lineWidth = lw(1.6);
         c.beginPath(); c.arc(x, y, R + 0.85, Math.PI / 2, Math.PI / 2 - TAU * clamp((h.wound - TAU * 1.5 * ct) / (TAU * 1.5), 0, 1), true); c.stroke();
+      }
+      if (ct >= 3) { // FULLY CHARGED: blazing pulse ring + dashed orbit path — unmissable
+        const pulse = 0.6 + 0.4 * Math.sin(time * 9);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = `rgba(255,226,122,${0.8 * pulse})`;
+        c.lineWidth = lw(3.6);
+        c.beginPath(); c.arc(x, y, R + 1.3 + pulse * 0.14, 0, TAU); c.stroke();
+        c.strokeStyle = `rgba(255,240,180,${0.55 * pulse})`;
+        c.lineWidth = lw(2);
+        c.setLineDash([lw(6), lw(5)]); c.lineDashOffset = -time * lw(34);
+        c.beginPath(); c.arc(x, y, orbitR, 0, TAU); c.stroke();
+        c.setLineDash([]);
+        c.restore();
       }
     }
 
@@ -5184,15 +5200,18 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const cdEl = dashCdEl ||= $('dashCd');
     if (cdEl) {
       const full = dashes >= dashMax();
+      const charged = tethered && !tethered.spent && (tethered.wound || 0) >= TAU * 4.5;
       const cdMax = dashCooldownNow();
       const remain = clamp(cdMax - dashChargeT, 0, cdMax);
-      const cdKey = full ? 'ready' : 'cd' + remain.toFixed(1);
+      const cdKey = charged ? 'fullcharged' : full ? 'ready' : 'cd' + remain.toFixed(1);
       if (cdKey !== lastDashCd) {
         lastDashCd = cdKey;
-        cdEl.className = full ? 'ready' : 'cd';
-        cdEl.innerHTML = full
-          ? `DASH READY <span class="bar"><i style="width:100%"></i></span>`
-          : `NEXT DASH ${remain.toFixed(1)}s <span class="bar"><i style="width:${(clamp(dashChargeT / cdMax, 0, 1) * 100).toFixed(1)}%"></i></span>`;
+        cdEl.className = charged ? 'full' : full ? 'ready' : 'cd';
+        cdEl.innerHTML = charged
+          ? `★ FULLY CHARGED — RELEASE! <span class="bar"><i style="width:100%"></i></span>`
+          : full
+            ? `DASH READY <span class="bar"><i style="width:100%"></i></span>`
+            : `NEXT DASH ${remain.toFixed(1)}s <span class="bar"><i style="width:${(clamp(dashChargeT / cdMax, 0, 1) * 100).toFixed(1)}%"></i></span>`;
       }
     }
     const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
@@ -5338,11 +5357,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     // Directional burst: mostly up, strongly sideways — a genuine save move.
     const curSp = Math.hypot(player.vx, player.vy);
-    const dashSp = clamp(curSp + 17, 26, 42);
+    const dashSp = clamp(Math.max(curSp + 14, 36), 0, HYPER_CAP);
     const tx = dir * 0.62 * dashSp, ty = 0.78 * dashSp;
     player.vx = lerp(player.vx, tx, 0.78);
     player.vy = lerp(player.vy, ty, 0.82);
-    const nsp = Math.hypot(player.vx, player.vy);
+    let nsp = Math.hypot(player.vx, player.vy);
+    // Dashing must never bleed speed: floor the result at the pre-dash speed.
+    const floorSp = Math.min(curSp, HYPER_CAP);
+    if (nsp > 0 && nsp < floorSp) { const k = floorSp / nsp; player.vx *= k; player.vy *= k; nsp = floorSp; }
     if (nsp > HYPER_CAP) { player.vx *= HYPER_CAP / nsp; player.vy *= HYPER_CAP / nsp; }
     hyperTimer = Math.max(hyperTimer, 0.9);
     goldTimer = Math.max(goldTimer, saved ? 0.9 : 0.55);
