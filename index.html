@@ -196,6 +196,10 @@ h1 em{filter:none}
 #dashPips{display:flex;gap:5px;justify-content:center;margin-top:3px}
 #dashPips i{width:18px;height:5px;border-radius:9px;background:rgba(255,255,255,.16);animation:pipIn .3s cubic-bezier(.2,1.6,.35,1)}#dashPips i.on{background:#8ff7ff;box-shadow:0 0 8px rgba(143,247,255,.7)}
 #dashPips i.charging{background:rgba(143,247,255,.35);animation:pipCharge 1s ease-in-out infinite}
+#dashCd{display:flex;align-items:center;gap:6px;justify-content:center;margin-top:4px;font:700 9px var(--mono);letter-spacing:.16em;min-height:13px;color:rgba(198,216,245,.85)}
+#dashCd .bar{width:74px;height:5px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+#dashCd .bar i{display:block;height:100%;background:linear-gradient(90deg,#5ff3ff,#ffe27a);border-radius:inherit}
+#dashCd.ready{color:#ffe27a;text-shadow:0 0 10px rgba(255,210,110,.65);animation:scorePop .32s cubic-bezier(.2,1.5,.35,1)}
 @keyframes pipCharge{50%{opacity:.45}}
 body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality="low"] .icon-btn,body[data-quality="low"] .nav button,body[data-quality="low"] .ghost,body[data-quality="low"] #toast{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 @keyframes pipIn{0%{transform:scale(.3)}60%{transform:scale(1.55)}100%{transform:scale(1)}}
@@ -216,6 +220,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       <div id="altitude" class="num">ALT 0 m</div>
       <div class="combo-wrap" id="comboWrap"><div class="meter"><i id="comboFill"></i></div><div id="comboLabel" class="label">COMBO</div></div>
       <div id="dashPips" aria-label="Air dashes"></div>
+      <div id="dashCd" aria-label="Dash cooldown"></div>
     </div>
     <div class="hud-right">
       <div class="btn-row"><button type="button" class="icon-btn mute-btn" aria-label="Toggle sound" title="Sound (M)">♪</button><button type="button" class="icon-btn" id="pauseBtn" aria-label="Pause" title="Pause (P)">II</button></div>
@@ -315,7 +320,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
   const HYPER_CAP = 54;                  // speed cap while HYPER (after Perfect / Boost Gate)
-  const CRACKED_FUSE = 1.15;             // seconds of orbiting before a Cracked planet shatters into shards
+  const CRACKED_FUSE = 0.92;             // seconds of orbiting before a Cracked planet shatters into shards
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
   const DOOM_BASE_SPEED = 2.05;          // wu/s at sea level, escalates with altitude (see doomSpeedNow)
   const UPG_COSTS = [15, 30, 55, 90, 140];
@@ -324,7 +329,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   const LS_BEST_ALT = 'solarDrift.bestAlt.v1';
   const LS_SKINS = 'solarDrift.skins.v1';
   const LS_SKIN_SEL = 'solarDrift.skinSel.v1';
-  const GIANT_FUSE = 5.3;                // seconds from ignition to supernova (keeps tickling if released)
+  const GIANT_FUSE = 4.24;               // seconds from ignition to supernova (keeps tickling if released)
   const GIANT_MIN_SCALE = 0.72;
   const SHARD_ENERGY = 0.34;
   const SHARD_RADIUS = 1.32;
@@ -4309,10 +4314,24 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     c.restore();
   }
 
-  let lastRail = '', lastPips = '';
+  let lastRail = '', lastPips = '', lastDashCd = '';
   function updateRail() {
     const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : (i === dashes ? 'charging' : '')}"></i>`).join('');
     if (pips !== lastPips) { lastPips = pips; $('dashPips').innerHTML = pips; }
+    // Cooldown readout: live countdown + fill bar for the next charge.
+    const cdEl = $('dashCd');
+    if (cdEl) {
+      const full = dashes >= dashMax();
+      const remain = clamp(DASH_COOLDOWN - dashChargeT, 0, DASH_COOLDOWN);
+      const cdKey = full ? 'ready' : 'cd' + remain.toFixed(1);
+      if (cdKey !== lastDashCd) {
+        lastDashCd = cdKey;
+        cdEl.className = full ? 'ready' : 'cd';
+        cdEl.innerHTML = full
+          ? `DASH READY <span class="bar"><i style="width:100%"></i></span>`
+          : `NEXT DASH ${remain.toFixed(1)}s <span class="bar"><i style="width:${(clamp(dashChargeT / DASH_COOLDOWN, 0, 1) * 100).toFixed(1)}%"></i></span>`;
+      }
+    }
     const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
       + Object.keys(buffs).filter(buffOn).map(id => `<span class="timed">${PICKUPS[id].icon} ${Math.ceil(buffs[id])}s</span>`).join('')
       + (shieldCharges > 0 ? `<span>🛡 ${shieldCharges}</span>` : '');
@@ -4409,7 +4428,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
   let pressAt = 0, holdDashPending = false, dashDir = 0, dashChargeT = 0;
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
-  const DASH_COOLDOWN = 5.5; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
+  const DASH_COOLDOWN = 10; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
