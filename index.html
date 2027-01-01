@@ -2127,7 +2127,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     waves.push({ x: s.x, y: s.y, r0: 0.2, r1: 2.8, life: 0.35, max: 0.35, color: '#ffe27a', w: 0.08 });
     shake = Math.min(1, shake + 0.18);
     flashRGB = '255,224,150'; flash = Math.max(flash, 0.07);
-    { const fz = clamp(0.045 + Math.hypot(player.vx, player.vy) * 0.0011, 0.045, 0.09); freezeT = freezeDur = fz; }
+    { const fz = clamp(0.03 + Math.hypot(player.vx, player.vy) * 0.0007, 0.03, 0.055); freezeT = freezeDur = fz; }
 
     Sound.chime('shard', mult);
     Sound.tick(4 + mult);
@@ -2449,8 +2449,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   function addPopup(x, y, text, color, life = 1, big = false) {
-    popups.push({ x, y, text, color, life, max: life, rise: 1.3, big });
-    if (popups.length > 16) popups.shift();
+    popups.push({ x, y, text, color, life, max: life, rise: 1.05, big });
+    if (popups.length > 10) popups.shift();
   }
 
   function padScore(n) { return String(Math.max(0, Math.floor(n))).padStart(6, '0'); }
@@ -2740,7 +2740,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     shakeX = (Math.random() * 2 - 1) * a;
     shakeY = (Math.random() * 2 - 1) * a;
 
-    flash = flash > 0.0005 ? Math.max(0, flash - rawDt * 2.8) : 0;
+    flash = flash > 0.0005 ? Math.max(0, flash - rawDt * 3.8) : 0;
     ringPulse = ringPulse > 0.001 ? Math.max(0, ringPulse - rawDt * 3.6) : 0;
     chroma = chroma > 0.001 ? Math.max(0, chroma - rawDt * 2.2) : 0;
     latchSnap = latchSnap > 0.001 ? Math.max(0, latchSnap - rawDt * 4.5) : 0;
@@ -3701,9 +3701,10 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     for (const p of popups) {
       const s = worldToScreen(p.x, p.y);
       const life = clamp(p.life / p.max, 0, 1);
-      const alpha = clamp(p.life / (p.max * 0.38), 0, 1);
+      let alpha = clamp(p.life / (p.max * 0.38), 0, 1);
+      if (!p.big) alpha *= 0.72; // minor score popups stay quiet; big moments keep full volume
       const pop = 1 + 0.18 * Math.max(0, 1 - (1 - life) * 5);
-      c.font = `700 ${(basePx * (p.big ? 1.22 : 1) * pop).toFixed(1)}px ui-monospace, "Cascadia Code", Consolas, monospace`;
+      c.font = `700 ${(basePx * (p.big ? 1.22 : 0.88) * pop).toFixed(1)}px ui-monospace, "Cascadia Code", Consolas, monospace`;
       c.globalAlpha = alpha;
       c.fillStyle = p.color;
       c.lineWidth = 3; c.strokeStyle = 'rgba(3,1,14,.75)'; c.strokeText(p.text, s.x, s.y);
@@ -3937,7 +3938,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (flash > 0.001 && meta.flash) {
       c.save();
       c.globalCompositeOperation = 'lighter';
-      c.fillStyle = `rgba(${flashRGB},${clamp(flash, 0, 0.6).toFixed(3)})`;
+      c.fillStyle = `rgba(${flashRGB},${clamp(flash, 0, 0.3).toFixed(3)})`;
       c.fillRect(0, 0, W, H);
       c.restore();
     }
@@ -3977,7 +3978,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (freezeT > 0 && simDt > 0) {
       freezeT -= dt;
       const fp = 1 - Math.max(0, freezeT) / freezeDur; // 0 -> 1 over the freeze
-      simDt *= 1 - 0.94 * Math.pow(Math.sin(fp * Math.PI), 0.8); // smooth in/out, deepest mid-freeze
+      simDt *= 1 - 0.62 * Math.pow(Math.sin(fp * Math.PI), 1.15); // gentle dip to ~38% speed, smooth in/out
     }
     if (buffOn('chrono') && gameState === 'playing') simDt *= 0.65;
     // Music intensity tracks the chain / Fever state.
@@ -5017,7 +5018,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(prevFrameValid ? prevCv : el.canvas, 0, 0, w, h);
     bloomCtx.globalCompositeOperation = 'multiply'; bloomCtx.drawImage(bloomCv, 0, 0);
     const spdB = Math.hypot(player.vx, player.vy);
-    const bloomA = clamp(0.19 + clamp((spdB - 14) / 24, 0, 1) * 0.16 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.45);
+    const bloomA = clamp(0.19 + clamp((spdB - 14) / 24, 0, 1) * 0.16 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.38);
     c.save(); c.globalCompositeOperation = 'lighter'; c.imageSmoothingEnabled = true; c.globalAlpha = bloomA;
     c.drawImage(bloomCv, 0, 0, W, H);
     c.restore();
