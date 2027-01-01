@@ -2051,7 +2051,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       }
       if (h.kind === 'cracked' && tethered === h) {
         h.crackedFuse += dt;
-        if (h.crackedFuse >= 0.9 && h.crackedFuse - dt < 0.9) Sound.beep(3);
+        if (h.crackedFuse >= CRACKED_FUSE * 0.7 && h.crackedFuse - dt < CRACKED_FUSE * 0.7) Sound.beep(3);
         if (h.crackedFuse >= crackedFuseNow() - 0.02) {
           explodeCracked(h);
           anyDead = true;
@@ -2084,6 +2084,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const lp = latchPoint(h);
     const dx = player.x - lp.x, dy = player.y - lp.y;
     const d = Math.hypot(dx, dy) || 1;
+    const wasLatched = tethered === h;
     tethered = null; skimming = false; latchCooldown = 0.25;
     player.vx += dx / d * 4; player.vy += dy / d * 4;
     Sound.setHum(false);
@@ -2101,6 +2102,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     flashRGB = '255,180,90'; flash = Math.max(flash, 0.14);
     Sound.explosion(0.65);
     addComboEvent(0.3);
+    // Caught riding it down: a breaking world takes you with it.
+    if (wasLatched) die('SHATTERED WITH THE BREAKING WORLD', [255, 180, 90]);
   }
 
   function explodeGiant(h) {
@@ -2307,6 +2310,34 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     hazards = hazards.filter(o => !o.dead);
   }
 
+  // Planets don't kill on contact — you ricochet off. Reflect velocity about
+  // the surface normal (keeping your speed), guarantee separation, and grant
+  // a brief grace window so gravity can't immediately re-stick you. The
+  // lethal planet events are explosions: a latched cracked world shattering
+  // under you, or a red giant's supernova blast.
+  function bounceOffPlanet(h, cx, cy, d, effR) {
+    const entrySp = Math.hypot(player.vx, player.vy);
+    const nx = (player.x - cx) / (d || 1), ny = (player.y - cy) / (d || 1);
+    player.x = cx + nx * (effR + PLAYER_R + 0.08);
+    player.y = cy + ny * (effR + PLAYER_R + 0.08);
+    const vn = player.vx * nx + player.vy * ny;
+    player.vx -= 2 * vn * nx; player.vy -= 2 * vn * ny;
+    const out = player.vx * nx + player.vy * ny;
+    if (out < 7) { player.vx += nx * (7 - out); player.vy += ny * (7 - out); }
+    const spNow = Math.hypot(player.vx, player.vy);
+    if (spNow > HYPER_CAP) { player.vx *= HYPER_CAP / spNow; player.vy *= HYPER_CAP / spNow; }
+    invulnTimer = Math.max(invulnTimer, 0.35);
+    impactFx(cx + nx * effR, cy + ny * effR, '#ffffff', clamp(entrySp / 26, 0.35, 1.2));
+    Sound.thump(clamp(entrySp / 38, 0.3, 1.1));
+    vibrate(Math.round(clamp(entrySp * 1.4, 12, 45)));
+    const lastB = nearCooldown.get(h) || -9;
+    if (simTime - lastB > 1.2) {
+      nearCooldown.set(h, simTime);
+      addPopup(player.x, player.y + 1.7, 'BOUNCE!', h.pal.light, 0.8, true);
+    }
+    calmT = 0; // a ricochet breaks the uninterrupted climb
+  }
+
   // Circle-vs-circle collision at a fixed 120 Hz step: at MAX_SPEED the probe
   // moves at most 38/120 ≈ 0.32 wu per step, far smaller than any solid's
   // collision diameter, so no tunnelling is possible.
@@ -2330,14 +2361,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
               continue;
             }
             if (breachCharges > 0 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y); return; }
-            if (tryShieldSave(p.x, p.y)) return;
-            if (h.kind === 'giant') die('BURNED BY A RED GIANT', [255, 130, 70]);
-            else if (h.kind === 'blackhole') die('CROSSED THE EVENT HORIZON', [150, 110, 255]);
-            else if (h.kind === 'asteroid') die('CRASHED INTO AN ORBITING WORLD', [255, 170, 90]);
-            else if (h.kind === 'cracked') die('SHATTERED ON A CRACKED WORLD', [255, 180, 90]);
-            else if (h.kind === 'binary') die('CRASHED INTO A BINARY TWIN', h.pal.rgb);
-            else die('CRASHED INTO A PLANET', h.pal.rgb);
-            return;
+            if (h.kind === 'blackhole') { // event horizons still kill (shield may save you)
+              if (tryShieldSave(p.x, p.y)) return;
+              die('CROSSED THE EVENT HORIZON', [150, 110, 255]);
+              return;
+            }
+            bounceOffPlanet(h, p.x, p.y, d, effR);
+            continue;
           }
           // Near-miss: skim close to a solid at speed without hitting it.
           if (d < effR + PLAYER_R + 1.15 && speedNow > 12 && !tethered) {
@@ -4542,7 +4572,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     ['booster', 'Sunforge', 'Releasing from it fires you much harder.', 'gold', 'gas'],
     ['pulsar', 'Pulsar', 'Sweeping beams sap energy. Hug the surface to hide.', 'pulsar', 'ice'],
     ['repulsor', 'Mirror Star', 'Pushes you away in open flight. Latch to use its spin.', 'rose', 'lava'],
-    ['cracked', 'Shatterworld', 'Breaks apart while you orbit and spills shards.', 'amber', 'rock'],
+    ['cracked', 'Shatterworld', 'Shatters soon after you latch — release before it breaks or go down with it.', 'amber', 'rock'],
     ['binary', 'Twin Stars', 'Two spinning bodies. Latch either one.', 'magenta', 'gas'],
   ];
   const INTRO = { 8: 'verdant', 10: 'ice', 12: 'booster', 15: 'pulsar', 18: 'repulsor', 21: 'cracked', 24: 'binary' };
