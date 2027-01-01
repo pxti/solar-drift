@@ -352,8 +352,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const SPIRAL_IN = 1.75;                // tether reels the probe inward, wu/s
   const ORBIT_BOOST = 1.8;               // tangential acceleration while orbiting, wu/s²
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
-  const MAX_ORBIT_SPEED = 37;
-  const MAX_SPEED = 48;
+  const MAX_ORBIT_SPEED = 48;
+  const MAX_SPEED = 110;
   const SLING_BOOST = 1.42;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
@@ -367,7 +367,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const PERFECT_BOOST = 1.16;            // extra multiplier on top of the slingshot boost
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
-  const HYPER_CAP = 62;                  // speed cap while HYPER (after Perfect / Boost Gate / charged launch)
+  const HYPER_CAP = 145;                 // speed cap while HYPER (after Perfect / Boost Gate / charged launch)
   const CRACKED_FUSE = 0.62;             // seconds of orbiting before a Cracked planet shatters into shards
   const WOUND_PER_TIER = TAU;            // orbit angle (1 revolution) per charge tier — full charge at 3 revolutions
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
@@ -1670,7 +1670,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     let vt = Math.abs(L) / Math.max(dist, 0.01);
     const freeSpeed = Math.hypot(player.vx, player.vy);
     // Radial or slow arrivals still receive a lively orbit (never a dead stop).
-    vt = clamp(Math.max(vt, freeSpeed * 0.62, 8.5), 5.5, 32);
+    vt = clamp(Math.max(vt, freeSpeed * 0.62, 8.5), 5.5, 45);
 
     // Orbit radius = distance from body centre. NO radial snap on latch:
     // start at the true distance and reel smoothly down to the safe orbit
@@ -2868,9 +2868,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const spdNow = Math.hypot(player.vx, player.vy);
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
     setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
-    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / 54, 0, 1).toFixed(3) + ')';
-    el.speedo.classList.toggle('hi', kmh >= 2000);
-    el.speedo.classList.toggle('max', kmh >= 3300);
+    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / 120, 0, 1).toFixed(3) + ')';
+    el.speedo.classList.toggle('hi', kmh >= 3600);
+    el.speedo.classList.toggle('max', kmh >= 7200);
   }
 
   function updateHint() {
@@ -4379,7 +4379,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     } else if (gameState !== 'dead') {
       Sound.setMusic(0, false);
     }
-    Sound.setWind(gameState === 'playing' ? clamp((Math.hypot(player.vx, player.vy) - 13) / 38, 0, 1) : 0);
+    Sound.setWind(gameState === 'playing' ? clamp((Math.hypot(player.vx, player.vy) - 13) / 85, 0, 1) : 0);
 
     let visualDt = simDt;
     if (gameState === 'playing' || gameState === 'dead') {
