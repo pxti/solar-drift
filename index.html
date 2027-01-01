@@ -37,6 +37,12 @@ body[data-state="title"] #hud,body[data-state="over"] #hud{opacity:0;visibility:
 #altitude{font-size:11px;font-weight:700;letter-spacing:.16em;color:#a8dcff;text-shadow:0 1px 6px #000}
 .combo-wrap{width:min(220px,38vw)}
 .combo-wrap .meter{height:4px}
+#speedo{margin-top:5px;width:min(220px,38vw);text-align:center}
+#speedo .meter{height:4px;margin-top:2px}
+#speedFill{background:linear-gradient(90deg,#8ff7ff,#ffe27a,#ff6ad5)}
+#speedVal{font:800 11px var(--mono);letter-spacing:.08em;color:rgba(190,216,245,.85);text-shadow:0 1px 6px #000}
+#speedo.hi #speedVal{color:#ffb45c;text-shadow:0 0 10px rgba(255,150,60,.7)}
+#speedo.max #speedVal{color:#fff;text-shadow:0 0 14px rgba(255,110,220,.9);animation:selPulse 1s ease-in-out infinite}
 #comboFill{background:linear-gradient(90deg,#8ff7ff,#ffe27a,#ff6ad5)}
 #comboLabel{margin-top:3px;font-size:8px}
 .hud-right{justify-self:end;align-self:start;display:flex;flex-direction:column;align-items:flex-end;gap:7px}
@@ -241,6 +247,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       <div id="score" class="num">000000</div>
       <div id="altitude" class="num">ALT 0 m</div>
       <div class="combo-wrap" id="comboWrap"><div class="meter"><i id="comboFill"></i></div><div id="comboLabel" class="label">COMBO</div></div>
+      <div id="speedo"><span id="speedVal" class="num">0 km/h</span><div class="meter"><i id="speedFill"></i></div></div>
       <div id="dashPips" aria-label="Air dashes"></div>
       <div id="dashCd" aria-label="Dash cooldown"></div>
     </div>
@@ -416,6 +423,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     titleScreen: $('titleScreen'), overScreen: $('overScreen'), overCause: $('overCause'),
     finalScore: $('finalScore'), finalAlt: $('finalAlt'), finalMult: $('finalMult'), finalBest: $('finalBest'),
     comboWrap: $('comboWrap'), comboFill: $('comboFill'), comboLabel: $('comboLabel'),
+    speedo: $('speedo'), speedVal: $('speedVal'), speedFill: $('speedFill'),
   };
   const ctx = el.canvas.getContext('2d', { alpha: false });
 
@@ -558,6 +566,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     let muted = false;
     let hum = null, humOn = false, humLastSpeed = -999;
     let musicBus = null, musicFilter = null, musicTimer = null;
+    let windGain = null, windFilter = null;
     let ostAudio = null, ostReady = false;
     let musicLevel = 0, musicPlaying = false, musicStep = 0, nextNoteT = 0;
     let chimeStep = 0, chimeLastT = -9;
@@ -596,6 +605,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       buildHum();
       buildMusic();
       buildOst();
+      buildWind();
       resumeAc();
     }
 
@@ -620,6 +630,23 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         ostAudio.volume = clamp((0.38 + musicLevel * 0.05) * ((meta.musicVol ?? 80) / 80), 0, 0.65);
         if (ostAudio.paused) { const p = ostAudio.play(); if (p && p.catch) p.catch(() => {}); }
       } else if (!ostAudio.paused) ostAudio.pause();
+    }
+
+    // Wind rush layer: looped noise through a bandpass, driven by speed.
+    function buildWind() {
+      if (!noiseBuf) return;
+      const src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      windFilter = ac.createBiquadFilter(); windFilter.type = 'bandpass'; windFilter.frequency.value = 420; windFilter.Q.value = 0.55;
+      windGain = ac.createGain(); windGain.gain.value = 0;
+      src.connect(windFilter); windFilter.connect(windGain); windGain.connect(master);
+      src.start();
+    }
+
+    function setWind(frac) {
+      if (!ac || !windGain) return;
+      const t = ac.currentTime, f = clamp(frac || 0, 0, 1);
+      windGain.gain.setTargetAtTime(f * f * 0.16, t, 0.12);
+      windFilter.frequency.setTargetAtTime(340 + f * 1700, t, 0.15);
     }
 
     function buildMusic() {
@@ -933,7 +960,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       tone({ freq: 52, slideTo: 30, type: 'sine', t: t + 0.16, dur: 0.18, gain: g * 0.7, attack: 0.008, wet: 0.1 });
     }
 
-    return { init, setMuted, setMusic, chime, latch, release, setHum, beep, warn, explosion, death, shatter, supernovaSfx, perfect, riser, crunch, whoosh, tick, doomPulse, thump, zap, ostState: () => ostAudio ? { ready: ostReady, paused: ostAudio.paused, t: Math.round(ostAudio.currentTime * 10) / 10, dur: Math.round(ostAudio.duration || 0) } : null };
+    return { init, setMuted, setMusic, chime, latch, release, setHum, beep, warn, explosion, death, shatter, supernovaSfx, perfect, riser, crunch, whoosh, tick, doomPulse, thump, zap, setWind, ostState: () => ostAudio ? { ready: ostReady, paused: ostAudio.paused, t: Math.round(ostAudio.currentTime * 10) / 10, dur: Math.round(ostAudio.duration || 0) } : null };
   })();
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -2658,6 +2685,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const comboFrac = supernovaTimer > 0 ? clamp(supernovaTimer / (SUPERNOVA_TIME + 3 * pk('fever')), 0, 1) : clamp(comboTimer / comboWindow(), 0, 1);
     el.comboFill.style.transform = 'scaleX(' + comboFrac.toFixed(3) + ')';
     setText(el.comboLabel, supernovaTimer > 0 ? 'SUPERNOVA' : comboTimer > 0 ? 'COMBO ×' + mult : 'COMBO');
+    // Speedometer: km/h = wu/s x metres-per-unit x 3.6.
+    const spdNow = Math.hypot(player.vx, player.vy);
+    const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
+    setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
+    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / 54, 0, 1).toFixed(3) + ')';
+    el.speedo.classList.toggle('hi', kmh >= 2000);
+    el.speedo.classList.toggle('max', kmh >= 3300);
   }
 
   function updateHint() {
@@ -2763,6 +2797,24 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       prevCamYFast = cam.y;
       blurVecX = 0;
       blurVecY = camVelSmooth * baseScale * cam.zoom; // px/sec of background scroll (down-screen as camera climbs)
+    }
+
+    // Speed tiers: crossing into a new regime pops a sonic-boom moment.
+    {
+      const spdT = Math.hypot(player.vx, player.vy);
+      const tier = spdT >= 46 ? 4 : spdT >= 36 ? 3 : spdT >= 28 ? 2 : spdT >= 20 ? 1 : 0;
+      if (tier > speedTier && gameState === 'playing') {
+        const labels = ['', 'SUPERSONIC!', 'MACH 2 · HYPERSONIC!', 'MACH 3!', 'LUDICROUS SPEED!'];
+        const colors = ['', '#8ff7ff', '#ffb45c', '#ff6ad5', '#ffe27a'];
+        addPopup(player.x, player.y + 2.2, labels[tier], colors[tier], 1.15, true);
+        waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 2.5 + tier * 1.3, life: 0.4, max: 0.4, color: colors[tier], w: 0.13 });
+        zoomKick = Math.min(zoomKick, -0.02 * tier);
+        Sound.whoosh();
+        Sound.tick(6 + tier * 2);
+        vibrate([14, 24, 20]);
+      }
+      speedTier = tier;
+      if (tier >= 3) chroma = Math.max(chroma, (tier - 2) * 0.22);
     }
 
     // Probe afterimage history + high-speed streak particles.
@@ -4001,6 +4053,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     } else if (gameState !== 'dead') {
       Sound.setMusic(0, false);
     }
+    Sound.setWind(gameState === 'playing' ? clamp((Math.hypot(player.vx, player.vy) - 13) / 38, 0, 1) : 0);
 
     let visualDt = simDt;
     if (gameState === 'playing' || gameState === 'dead') {
@@ -4683,9 +4736,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       else if (Math.hypot(p.x - player.x, p.y - player.y) < 1.7) { pickups.splice(i, 1); grabPickup(p); }
     }
     const altM = maxAlt * METERS_PER_UNIT;
+    const pressure = clamp(altM / 24000, 0, 1); // enemy pressure ramps with altitude
+    const freq = 1 - pressure * 0.45;
     eventTimer -= dt;
     if (eventTimer <= 0) {
-      eventTimer = 6.5 + Math.random() * 6;
+      eventTimer = (6.5 + Math.random() * 6) * freq;
       const vh = viewHNow();
       if (altM > 1800 && Math.random() < 0.3) {
         // Meteor shower: rapid staggered falls for ~6 seconds.
@@ -4695,7 +4750,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         Sound.warn();
       } else if (altM > 900 && Math.random() < 0.82) {
         // Meteors: each marks its column for 1.4 s before it falls.
-        const count = altM > 7000 ? 4 : altM > 4000 ? 3 : altM > 1800 ? 2 : 1;
+        const count = altM > 20000 ? 6 : altM > 12000 ? 5 : altM > 7000 ? 4 : altM > 4000 ? 3 : altM > 1800 ? 2 : 1;
         for (let i = 0; i < count; i++) meteors.push({ x: clamp(player.x + (Math.random() - 0.5) * 12, -B + 1, B - 1), y: 0, warn: 1.4 + i * 0.4, fall: false });
         Sound.warn();
       } else if (altM > 600) {
@@ -4708,14 +4763,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (showerT > 0) {
       showerT -= dt; showerSpawnT -= dt;
       if (showerSpawnT <= 0) {
-        showerSpawnT = 0.55;
+        showerSpawnT = 0.55 * (1 - pressure * 0.35);
         meteors.push({ x: clamp(player.x + (Math.random() - 0.5) * 16, -B + 1, B - 1), y: 0, warn: 0.9, fall: false });
       }
     }
     // Seeker drones: homing hunters that spawn at altitude after a warning blink.
     seekerTimer -= dt;
-    if (altM > 1100 && seekerTimer <= 0 && seekers.length < 3) {
-      seekerTimer = 7 + Math.random() * 5;
+    if (altM > 1100 && seekerTimer <= 0 && seekers.length < 3 + (altM > 7000 ? 1 : 0) + (altM > 14000 ? 1 : 0)) {
+      seekerTimer = (7 + Math.random() * 5) * freq;
       const sdSide = Math.random() < 0.5 ? -1 : 1;
       seekers.push({ x: sdSide * (B - 1), y: player.y + viewHNow() * 0.45, vx: -sdSide * 3, vy: -2, age: 0, warn: 1.2 });
       toast('⚠ Seeker drone inbound!');
@@ -4726,18 +4781,18 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (sk.warn > 0) { sk.warn -= dt; continue; }
       sk.age += dt;
       const dx = player.x - sk.x, dy = player.y - sk.y, dd = Math.hypot(dx, dy) || 1;
-      const want = 9 + Math.min(5, sk.age * 0.35);
+      const want = (9 + Math.min(5, sk.age * 0.35)) * (1 + pressure * 0.25);
       sk.vx += (dx / dd * want - sk.vx) * Math.min(1, dt * 1.6);
       sk.vy += (dy / dd * want - sk.vy) * Math.min(1, dt * 1.6);
       sk.x += sk.vx * dt; sk.y += sk.vy * dt;
-      if (Math.random() < dt * 14) particles.push({ x: sk.x, y: sk.y, vx: -sk.vx * 0.2, vy: -sk.vy * 0.2, life: 0.35, max: 0.35, size: 0.07, color: '#ff6a9a', kind: 'ember', drag: 1 });
+      if (Math.random() < dt * 14) particles.push({ x: sk.x, y: sk.y, vx: -sk.vx * 0.2, vy: -sk.vy * 0.2, life: 0.35, max: 0.35, size: 0.07, color: '#ff3b3b', kind: 'ember', drag: 1 });
       if (dd < 0.9 + PLAYER_R) { seekers.splice(i, 1); hitHazardObject(sk.x, sk.y, 'STUNG BY A SEEKER'); if (gameState !== 'playing') return; continue; }
       if (sk.age > 14 || sk.y < doomY - 2) seekers.splice(i, 1);
     }
     // Darters: warn, then streak across their lane.
     darterTimer -= dt;
-    if (altM > 1200 && darterTimer <= 0 && darters.length < 3) {
-      darterTimer = 7 + Math.random() * 6;
+    if (altM > 1200 && darterTimer <= 0 && darters.length < 3 + (altM > 8000 ? 1 : 0) + (altM > 16000 ? 1 : 0)) {
+      darterTimer = (7 + Math.random() * 6) * freq;
       spawnDarter();
       toast('⚠ Darter incoming — move!');
     }
@@ -4746,14 +4801,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (dn.warn > 0) { dn.warn -= dt; if (dn.y < doomY - 2) darters.splice(i, 1); continue; }
       dn.x += dn.vx * dt;
       dn.y += Math.sin(time * 7 + dn.phase) * 1.1 * dt;
-      if (Math.random() < dt * 34) particles.push({ x: dn.x - dn.vx * 0.04, y: dn.y, vx: -dn.vx * 0.25, vy: (Math.random() - 0.5) * 2, life: 0.35, max: 0.35, size: 0.08, color: '#ff7a9a', kind: 'ember', drag: 1 });
+      if (Math.random() < dt * 34) particles.push({ x: dn.x - dn.vx * 0.04, y: dn.y, vx: -dn.vx * 0.25, vy: (Math.random() - 0.5) * 2, life: 0.35, max: 0.35, size: 0.08, color: '#ff3b3b', kind: 'ember', drag: 1 });
       if (Math.hypot(dn.x - player.x, dn.y - player.y) < 0.85 + PLAYER_R) { darters.splice(i, 1); hitHazardObject(dn.x, dn.y, 'IMPALED BY A DARTER'); if (gameState !== 'playing') return; continue; }
       if (Math.abs(dn.x) > B + 4 || dn.y < doomY - 2) darters.splice(i, 1);
     }
     // Snipers: hover-track, charge, fire a leading bolt.
     sniperTimer -= dt;
-    if (altM > 1800 && sniperTimer <= 0 && snipers.length < 2) {
-      sniperTimer = 10 + Math.random() * 6;
+    if (altM > 1800 && sniperTimer <= 0 && snipers.length < 2 + (altM > 9000 ? 1 : 0)) {
+      sniperTimer = (10 + Math.random() * 6) * freq;
       spawnSniper();
       toast('⚠ Sniper drone nearby!');
     }
@@ -4772,7 +4827,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         const px2 = player.x + player.vx * dd / bs * lead, py2 = player.y + player.vy * dd / bs * lead;
         const pd = Math.hypot(px2 - sn.x, py2 - sn.y) || 1;
         bolts.push({ x: sn.x + Math.cos(sn.aim) * 1.1, y: sn.y + Math.sin(sn.aim) * 1.1, vx: (px2 - sn.x) / pd * bs, vy: (py2 - sn.y) / pd * bs, life: 3 });
-        burst(sn.x + Math.cos(sn.aim) * 1.2, sn.y + Math.sin(sn.aim) * 1.2, 8, ['#ff9a6a', '#ffffff'], 2, 7, 0.35, 'spark');
+        burst(sn.x + Math.cos(sn.aim) * 1.2, sn.y + Math.sin(sn.aim) * 1.2, 8, ['#ff5040', '#ffffff'], 2, 7, 0.35, 'spark');
         Sound.zap();
       }
       if (sn.age > 20 || sn.y < doomY - 2) snipers.splice(i, 1);
@@ -4780,7 +4835,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      if (Math.random() < dt * 36) particles.push({ x: b.x, y: b.y, vx: -b.vx * 0.15, vy: -b.vy * 0.15, life: 0.3, max: 0.3, size: 0.07, color: '#ffb45f', kind: 'ember', drag: 1 });
+      if (Math.random() < dt * 36) particles.push({ x: b.x, y: b.y, vx: -b.vx * 0.15, vy: -b.vy * 0.15, life: 0.3, max: 0.3, size: 0.07, color: '#ff5040', kind: 'ember', drag: 1 });
       if (Math.hypot(b.x - player.x, b.y - player.y) < 0.55 + PLAYER_R) { bolts.splice(i, 1); hitHazardObject(b.x, b.y, 'SHOT DOWN BY A SNIPER'); if (gameState !== 'playing') return; continue; }
       if (b.life <= 0 || Math.abs(b.x) > B + 5 || b.y < doomY - 2) bolts.splice(i, 1);
     }
@@ -4856,7 +4911,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       for (let s = 0; s < 2; s++) {
         const a = h.beam + s * Math.PI, ca = Math.cos(a), sa = Math.sin(a);
         for (const [w, al] of [[0.95, 0.12], [0.45, 0.3], [0.1, 0.9]]) {
-          c.strokeStyle = `rgba(190,160,255,${al})`; c.lineWidth = w;
+          c.strokeStyle = `rgba(255,70,80,${al})`; c.lineWidth = w;
           c.beginPath(); c.moveTo(h.x + ca * (h.r + 1.6), h.y + sa * (h.r + 1.6)); c.lineTo(h.x + ca * (h.r + 6), h.y + sa * (h.r + 6)); c.stroke();
         }
       }
@@ -4874,14 +4929,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       c.save();
       if (!m.fall) {
         const a = 0.35 + 0.35 * Math.sin(time * 18);
-        c.strokeStyle = `rgba(255,90,80,${a})`; c.lineWidth = lw(3); c.setLineDash([lw(8), lw(8)]); c.lineDashOffset = time * lw(40);
+        c.strokeStyle = `rgba(255,40,40,${a})`; c.lineWidth = lw(3); c.setLineDash([lw(8), lw(8)]); c.lineDashOffset = time * lw(40);
         c.beginPath(); c.moveTo(m.x, cam.y - viewHNow()); c.lineTo(m.x, cam.y + viewHNow()); c.stroke();
       } else {
         c.globalCompositeOperation = 'lighter';
         const g = c.createLinearGradient(m.x, m.y, m.x, m.y + 5);
-        g.addColorStop(0, 'rgba(255,170,80,.9)'); g.addColorStop(1, 'rgba(255,60,60,0)');
+        g.addColorStop(0, 'rgba(255,90,60,.9)'); g.addColorStop(1, 'rgba(255,40,40,0)');
         c.fillStyle = g; c.beginPath(); c.moveTo(m.x - 0.7, m.y); c.lineTo(m.x, m.y + 5); c.lineTo(m.x + 0.7, m.y); c.fill();
-        c.fillStyle = '#ffe0b0'; c.beginPath(); c.arc(m.x, m.y, 0.75, 0, TAU); c.fill();
+        c.fillStyle = '#ffb59a'; c.beginPath(); c.arc(m.x, m.y, 0.75, 0, TAU); c.fill();
       }
       c.restore();
     }
@@ -4889,16 +4944,16 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       c.save(); c.translate(sk.x, sk.y);
       if (sk.warn > 0) {
         const a = 0.4 + 0.6 * Math.abs(Math.sin(time * 10));
-        c.strokeStyle = `rgba(255,80,120,${a})`; c.lineWidth = lw(2.5);
+        c.strokeStyle = `rgba(255,45,45,${a})`; c.lineWidth = lw(2.5);
         c.beginPath(); c.moveTo(0, -1.1); c.lineTo(0.95, 0.75); c.lineTo(-0.95, 0.75); c.closePath(); c.stroke();
-        c.scale(1, -1); c.fillStyle = `rgba(255,120,160,${a})`; c.font = `900 ${lw(26)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', 0, 0.15);
+        c.scale(1, -1); c.fillStyle = `rgba(255,80,80,${a})`; c.font = `900 ${lw(26)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', 0, 0.15);
       } else {
         c.rotate(Math.atan2(sk.vy, sk.vx));
         c.globalCompositeOperation = 'lighter';
-        c.strokeStyle = 'rgba(255,80,140,.9)'; c.lineWidth = lw(2.2); c.lineJoin = 'round';
+        c.strokeStyle = 'rgba(255,45,45,.95)'; c.lineWidth = lw(2.2); c.lineJoin = 'round';
         c.beginPath(); c.moveTo(0.95, 0); c.lineTo(-0.7, 0.62); c.lineTo(-0.4, 0); c.lineTo(-0.7, -0.62); c.closePath(); c.stroke();
-        c.fillStyle = 'rgba(255,60,110,.95)'; c.beginPath(); c.arc(0.25, 0, 0.18, 0, TAU); c.fill();
-        c.fillStyle = 'rgba(255,120,170,.5)'; c.beginPath(); c.arc(-0.75, 0, 0.28, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,30,30,.95)'; c.beginPath(); c.arc(0.25, 0, 0.18, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,70,70,.5)'; c.beginPath(); c.arc(-0.75, 0, 0.28, 0, TAU); c.fill();
       }
       c.restore();
     }
@@ -4906,19 +4961,19 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       c.save();
       if (dn.warn > 0) {
         const a = 0.3 + 0.45 * Math.abs(Math.sin(time * 14));
-        c.strokeStyle = `rgba(255,90,120,${a})`; c.lineWidth = lw(2.5);
+        c.strokeStyle = `rgba(255,45,45,${a})`; c.lineWidth = lw(2.5);
         c.setLineDash([lw(9), lw(8)]); c.lineDashOffset = -time * lw(46);
         c.beginPath(); c.moveTo(-B, dn.y); c.lineTo(B, dn.y); c.stroke(); c.setLineDash([]);
         c.translate(dn.x, dn.y); c.scale(1, -1);
-        c.fillStyle = `rgba(255,110,140,${a})`; c.font = `900 ${lw(26)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = `rgba(255,80,80,${a})`; c.font = `900 ${lw(26)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText('!', 0, 0.15);
       } else {
         c.translate(dn.x, dn.y); c.rotate(Math.atan2(0, dn.vx));
         c.globalCompositeOperation = 'lighter';
-        c.strokeStyle = 'rgba(255,110,140,.95)'; c.lineWidth = lw(2.4); c.lineJoin = 'round';
+        c.strokeStyle = 'rgba(255,45,45,.95)'; c.lineWidth = lw(2.4); c.lineJoin = 'round';
         c.beginPath(); c.moveTo(1.5, 0); c.lineTo(-0.9, 0.5); c.lineTo(-0.55, 0); c.lineTo(-0.9, -0.5); c.closePath(); c.stroke();
-        c.fillStyle = '#ff5f8f'; c.beginPath(); c.arc(0.55, 0, 0.2, 0, TAU); c.fill();
-        c.fillStyle = 'rgba(255,140,170,.5)'; c.beginPath(); c.arc(-1, 0, 0.3, 0, TAU); c.fill();
+        c.fillStyle = '#ff2222'; c.beginPath(); c.arc(0.55, 0, 0.2, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,70,70,.5)'; c.beginPath(); c.arc(-1, 0, 0.3, 0, TAU); c.fill();
       }
       c.restore();
     }
@@ -4926,23 +4981,23 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       c.save(); c.translate(sn.x, sn.y);
       if (sn.warn > 0) {
         const a = 0.4 + 0.6 * Math.abs(Math.sin(time * 10));
-        c.strokeStyle = `rgba(255,150,80,${a})`; c.lineWidth = lw(2.5);
+        c.strokeStyle = `rgba(255,60,60,${a})`; c.lineWidth = lw(2.5);
         c.beginPath();
         for (let i = 0; i < 6; i++) { const aa = i / 6 * TAU; const px = Math.cos(aa) * 0.95, py = Math.sin(aa) * 0.95; i ? c.lineTo(px, py) : c.moveTo(px, py); }
         c.closePath(); c.stroke();
       } else {
         c.rotate(sn.aim);
         const charge = clamp(1 - sn.fireT / 2.4, 0, 1);
-        c.strokeStyle = 'rgba(255,170,90,.95)'; c.lineWidth = lw(2.2); c.lineJoin = 'round';
+        c.strokeStyle = 'rgba(255,50,50,.95)'; c.lineWidth = lw(2.2); c.lineJoin = 'round';
         c.beginPath();
         for (let i = 0; i < 6; i++) { const aa = i / 6 * TAU; const px = Math.cos(aa) * 0.85, py = Math.sin(aa) * 0.85; i ? c.lineTo(px, py) : c.moveTo(px, py); }
         c.closePath(); c.stroke();
-        c.fillStyle = `rgba(255,${150 + Math.round(80 * charge)},80,${0.5 + 0.5 * charge})`;
+        c.fillStyle = `rgba(255,${70 + Math.round(50 * charge)},70,${0.5 + 0.5 * charge})`;
         c.beginPath(); c.arc(0.2, 0, 0.2 + 0.16 * charge, 0, TAU); c.fill();
-        c.strokeStyle = `rgba(255,190,110,${0.25 + 0.45 * charge})`; c.lineWidth = lw(1.6);
+        c.strokeStyle = `rgba(255,90,90,${0.25 + 0.45 * charge})`; c.lineWidth = lw(1.6);
         c.beginPath(); c.moveTo(0.7, 0); c.lineTo(1.5, 0); c.stroke();
         if (charge > 0.72) {
-          c.strokeStyle = 'rgba(255,120,90,.3)'; c.lineWidth = lw(1.2); c.setLineDash([lw(6), lw(5)]);
+          c.strokeStyle = 'rgba(255,45,45,.35)'; c.lineWidth = lw(1.2); c.setLineDash([lw(6), lw(5)]);
           c.beginPath(); c.moveTo(1.5, 0); c.lineTo(1.5 + Math.hypot(player.x - sn.x, player.y - sn.y), 0); c.stroke(); c.setLineDash([]);
         }
       }
@@ -4951,9 +5006,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     for (const b of bolts) {
       c.save(); c.translate(b.x, b.y); c.rotate(Math.atan2(b.vy, b.vx));
       c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
-      c.strokeStyle = 'rgba(255,190,110,.95)'; c.lineWidth = lw(3);
+      c.strokeStyle = 'rgba(255,45,45,.95)'; c.lineWidth = lw(3);
       c.beginPath(); c.moveTo(-0.8, 0); c.lineTo(0.55, 0); c.stroke();
-      c.fillStyle = '#fff3d0'; c.beginPath(); c.arc(0.55, 0, 0.16, 0, TAU); c.fill();
+      c.fillStyle = '#ffe0e0'; c.beginPath(); c.arc(0.55, 0, 0.16, 0, TAU); c.fill();
       c.restore();
     }
     for (const m of comets) {
@@ -4971,6 +5026,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   let skimTickT = 0;
   let prevCamYFast = 0, camVelSmooth = 0;
   let blurVecX = 0, blurVecY = 0; // screen-space scroll velocity (px/sec) for motion-blur taps
+  let speedTier = 0;
   let doomPulseT = 0;
   const prevCv = mkCanvas(2, 2), prevCtx = prevCv.getContext('2d');
   let prevFrameValid = false;
@@ -5365,11 +5421,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     for (const m of mines) {
       if (!near(m.y)) continue;
       c.save(); c.translate(m.x, m.y); c.rotate(time);
-      c.strokeStyle = '#ff7a7a'; c.lineWidth = lw(2.4); c.beginPath();
+      c.strokeStyle = '#ff2a2a'; c.lineWidth = lw(2.4); c.beginPath();
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; c.moveTo(Math.cos(a) * 0.4, Math.sin(a) * 0.4); c.lineTo(Math.cos(a) * 0.85, Math.sin(a) * 0.85); }
       c.stroke();
       c.fillStyle = '#2a0c18'; c.beginPath(); c.arc(0, 0, 0.48, 0, TAU); c.fill(); c.stroke();
-      c.fillStyle = Math.sin(time * 8) > 0 ? '#ffd0d0' : '#ff4d58'; c.beginPath(); c.arc(0, 0, 0.17, 0, TAU); c.fill();
+      c.fillStyle = Math.sin(time * 8) > 0 ? '#ffd0d0' : '#ff2222'; c.beginPath(); c.arc(0, 0, 0.17, 0, TAU); c.fill();
       c.restore();
     }
     for (const w of warps) {
