@@ -164,6 +164,9 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .codex-item canvas{width:46px;height:46px;flex:0 0 46px}
 .codex-item b{display:block;font-size:12.5px}.codex-item span{font-size:10.5px;color:var(--dim);line-height:1.35;display:block}
 .toggle{display:flex;justify-content:space-between}
+.slider-row{align-items:center;gap:10px}
+.slider-row input[type=range]{flex:1;min-width:90px;accent-color:#8ff7ff;height:22px}
+.slider-row b{font:800 11px var(--mono);color:var(--gold);min-width:34px;text-align:right}
 .noscript{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:#04020d}
 @media (max-width:520px){.perks{grid-template-columns:1fr}.perk{display:grid;grid-template-columns:40px 1fr;text-align:left;padding:12px;column-gap:10px;row-gap:2px}.perk i{grid-row:span 2;align-self:center;text-align:center}.upg-grid,.codex{grid-template-columns:1fr}.chip{padding:6px 8px}.hud-mult{min-width:78px}.hud-right .chip{min-width:74px}}
 @media (max-height:620px){#titleScreen{padding-top:14px}h1 span,h1 em{font-size:clamp(38px,11vh,80px)}.tagline,.keys{display:none}.cta{padding:11px}.rank-badge{height:32px;flex-basis:32px}.stack{gap:8px}.card{gap:7px;padding:13px}#finalScore{font-size:38px}.mission{padding:5px 10px}}
@@ -614,7 +617,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (!ostAudio) return;
       const want = musicPlaying && meta.music && !muted;
       if (want) {
-        ostAudio.volume = clamp(0.38 + musicLevel * 0.05, 0, 0.6);
+        ostAudio.volume = clamp((0.38 + musicLevel * 0.05) * ((meta.musicVol ?? 80) / 80), 0, 0.65);
         if (ostAudio.paused) { const p = ostAudio.play(); if (p && p.catch) p.catch(() => {}); }
       } else if (!ostAudio.paused) ostAudio.pause();
     }
@@ -629,7 +632,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
     function scheduleMusic() {
       if (!ac || !musicBus) return;
-      musicBus.gain.value = meta.music && !ostReady ? 0.5 : 0;
+      musicBus.gain.value = meta.music && !ostReady ? 0.5 * ((meta.musicVol ?? 80) / 80) : 0;
       const spb = 60 / (112 + musicLevel * 7) / 2; // eighth notes
       while (nextNoteT < ac.currentTime + 0.22) {
         const t = nextNoteT, step = musicStep;
@@ -940,7 +943,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   let time = 0;                // visual clock, never frozen (twinkles, surface shimmer)
   let simTime = 0;             // fixed-step game clock
   let lastTime = 0;
-  let hitstop = 0;             // seconds of frozen simulation remaining
+  let hitstop = 0;
+  let freezeT = 0, freezeDur = 0.001; // smooth shard-pickup slow-mo ramp (sinusoidal timescale)             // seconds of frozen simulation remaining
   let acc = 0;                 // fixed-step accumulator
   let deadTime = 0;
   let cause = '';
@@ -1962,7 +1966,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (h.dead) continue;
       if (h.belt) h.belt.angle += h.belt.omega * dt;
       if (h.kind === 'pulsar') h.beam += 1.15 * dt;
-      if (autoScale > 0.55 && meta.quality !== 'low' && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * 7) spawnAmbient(h);
+      if (autoScale > 0.55 && meta.quality !== 'low' && meta.particles && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * 7) spawnAmbient(h);
       if (h.kind === 'binary') {
         h.binAngle += h.binOmega * dt;
         h.x = h.anchorX + Math.cos(h.binAngle) * h.binSep;
@@ -2123,7 +2127,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     waves.push({ x: s.x, y: s.y, r0: 0.2, r1: 2.8, life: 0.35, max: 0.35, color: '#ffe27a', w: 0.08 });
     shake = Math.min(1, shake + 0.18);
     flashRGB = '255,224,150'; flash = Math.max(flash, 0.07);
-    hitstop = Math.max(hitstop, clamp(0.018 + Math.hypot(player.vx, player.vy) * 0.0007, 0.018, 0.042));
+    { const fz = clamp(0.045 + Math.hypot(player.vx, player.vy) * 0.0011, 0.045, 0.09); freezeT = freezeDur = fz; }
 
     Sound.chime('shard', mult);
     Sound.tick(4 + mult);
@@ -2427,6 +2431,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   function burst(x, y, count, colors, smin, smax, life, kind = 'spark') {
+    if (!meta.particles) return;
     if (typeof colors === 'string') colors = [colors];
     for (let i = 0; i < count; i++) {
       const a = Math.random() * TAU;
@@ -2673,6 +2678,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   function updateTrail(dt, rp) {
+    if (!meta.trails) { if (trail.length) trail.length = 0; return; }
     if (gameState === 'playing' || gameState === 'title') {
       const last = trail[trail.length - 1];
       if (!last) {
@@ -2753,7 +2759,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     while (ghostHist.length > 14) ghostHist.shift();
     const spdNow = Math.hypot(player.vx, player.vy);
-    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && autoScale >= 0.8 && Math.random() < rawDt * 26) {
+    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && meta.particles && autoScale >= 0.8 && Math.random() < rawDt * 26) {
       particles.push({
         x: player.x - player.vx * 0.05, y: player.y - player.vy * 0.05,
         vx: player.vx * 0.25 + (Math.random() - 0.5) * 3, vy: player.vy * 0.25 + (Math.random() - 0.5) * 3,
@@ -3917,7 +3923,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     drawBloom(c);
     drawPopups(c);
 
-    if (flash > 0.001) {
+    if (flash > 0.001 && meta.flash) {
       c.save();
       c.globalCompositeOperation = 'lighter';
       c.fillStyle = `rgba(${flashRGB},${clamp(flash, 0, 0.6).toFixed(3)})`;
@@ -3927,7 +3933,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
     // Anime speed lines at high velocity.
     const spd = Math.hypot(rp.vx, rp.vy);
-    if (spd > 19 && gameState === 'playing' && meta.quality !== 'low') {
+    if (spd > 19 && gameState === 'playing' && meta.quality !== 'low' && meta.speedfx) {
       const k = clamp((spd - 19) / 18, 0, 1);
       c.save();
       c.globalCompositeOperation = 'lighter';
@@ -3979,6 +3985,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (slowmoTimer > 0 && simDt > 0) {
       slowmoTimer -= dt;
       simDt *= 0.25; // shield-save slow motion
+    }
+    if (freezeT > 0 && simDt > 0) {
+      freezeT -= dt;
+      const fp = 1 - Math.max(0, freezeT) / freezeDur; // 0 -> 1 over the freeze
+      simDt *= 1 - 0.94 * Math.pow(Math.sin(fp * Math.PI), 0.8); // smooth in/out, deepest mid-freeze
     }
     if (buffOn('chrono') && gameState === 'playing') simDt *= 0.65;
     // Music intensity tracks the chain / Fever state.
@@ -4061,11 +4072,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
+          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
         };
       },
       start() { startGame(); },
-      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10 }; },
+      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10 }; },
       place(x, y, vx = 0, vy = 0) {
         tethered = null; skimming = false; orbitR = 0; orbitSpeed = 0; latchCooldown = 0;
         player.x = x; player.y = y; player.vx = vx; player.vy = vy;
@@ -4386,7 +4397,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto' };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80 };
   const LS_META = 'solarDrift.meta.v2';
 
   function newMission() {
@@ -4477,7 +4488,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       body.innerHTML = meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
     } else if (modalKind === 'settings') {
       const row = (id, name, on) => `<button type="button" class="ghost toggle" style="width:100%" data-set="${id}"><span>${name}</span><span>${on ? 'ON' : 'OFF'}</span></button>`;
-      body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span>${meta.quality.toUpperCase()}</span></button>`;
+      body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span>${meta.quality.toUpperCase()}</span></button>`;
     } else {
       body.innerHTML = '<div class="codex">' + CODEX.map(e => `<div class="codex-item"><canvas width="92" height="92" data-k="${e[0]}"></canvas><div><b>${meta.seen.includes(e[0]) ? e[1] : '???'}</b><span>${meta.seen.includes(e[0]) ? e[2] : 'Climb higher to discover it.'}</span></div></div>`).join('') + '</div>';
       for (const cv of body.querySelectorAll('canvas')) {
@@ -4511,6 +4522,18 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   let nextDraftAlt = 900;
+
+  document.addEventListener('input', e => {
+    const s = e.target;
+    if (s && s.dataset && s.dataset.vol === 'music') {
+      meta.musicVol = clamp(parseInt(s.value, 10) || 0, 0, 100);
+      const b = s.nextElementSibling;
+      if (b) b.textContent = meta.musicVol + '%';
+    }
+  });
+  document.addEventListener('change', e => {
+    if (e.target && e.target.dataset && e.target.dataset.vol === 'music') saveMeta();
+  });
 
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('button');
