@@ -284,7 +284,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     <div><div class="label">Orbital slingshot</div><h1><span>Solar</span><em>Drift</em></h1><p class="tagline">Hold to tether. Release to fly. Outrun the Void.</p></div>
     <div class="stack">
       <div class="rank chip" id="rankTitle"></div>
-      <div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">⚠ CHALLENGE</button></div>
+      <div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">FREE MODE</button></div>
       <button type="button" class="cta" data-act="play">LAUNCH</button>
       <div class="nav"><button type="button" data-open="hangar">Hangar</button><button type="button" data-open="missions">Missions</button><button type="button" data-open="codex">Codex</button></div>
       <div class="keys">CLICK / SPACE to launch · P pause · M sound</div>
@@ -2449,7 +2449,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
             if (breachCharges > 0 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y); return; }
             // Raw speed bursts straight through planets (no bounce, no charge spent).
             if (speedNow >= 65 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y, true); return; }
-            if (h.kind === 'blackhole') { // event horizons still kill (shield may save you)
+            if (h.kind === 'blackhole') { // event horizons still kill (shield may save you) — except Free mode, where only the Void does
+              if (challengeMode()) { bounceOffPlanet(h, p.x, p.y, d, effR); continue; }
               if (tryShieldSave(p.x, p.y)) return;
               die('CROSSED THE EVENT HORIZON', [150, 110, 255]);
               return;
@@ -2482,7 +2483,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           const ang = b.angle + a.a;
           const ax = h.x + Math.cos(ang) * b.radius, ay = h.y + Math.sin(ang) * b.radius;
           if (Math.hypot(ax - player.x, ay - player.y) < a.r * 0.9 + PLAYER_R * 0.85) {
-            if (supernovaTimer > 0 || speedNow >= 24) { smashAsteroid(h, a, ax, ay); continue; } // at speed, belt rocks burst instead of hurting
+            if (supernovaTimer > 0 || speedNow >= 24 || challengeMode()) { smashAsteroid(h, a, ax, ay); continue; } // at speed (or Free mode), belt rocks burst instead of hurting
             if (tryShieldSave(ax, ay)) return;
             die('SHATTERED BY ASTEROIDS', [255, 180, 95]);
             return;
@@ -2506,7 +2507,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const raw = DOOM_BASE_SPEED
       + clamp(altM / 18000, 0, 1) * 3.2
       + clamp(simTime / 240, 0, 1) * 1.6;
-    return Math.min(raw, 7) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (opOn('voidward') ? (upgrades.voidward || 0) : 0)) * (challengeMode() ? 1.5 : 1);
+    return Math.min(raw, 7) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (opOn('voidward') ? (upgrades.voidward || 0) : 0)) * (challengeMode() ? 2.2 : 1); // Free mode: the Void is the only killer, and it is faster
   }
 
   // Planets break faster deeper into a run (capped): cracked fuses shrink
@@ -2700,6 +2701,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function die(reason, rgb) {
     if (gameState !== 'playing') return;
+    // Free mode: the Void (and slipping past the rails into it) is the only death.
+    if (challengeMode() && reason !== 'CONSUMED BY THE RISING VOID' && reason !== 'LOST IN THE VOID') return;
     // Phoenix Core: death isn't final — rebirth once per level, per run.
     if (opOn('phoenix') && (upgrades.phoenix || 0) > phoenixUsed) {
       phoenixUsed++;
@@ -4550,8 +4553,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (c) c.classList.toggle('sel', !!meta.challenge);
     const hint = $('hint');
     if (hint) hint.textContent = meta.challenge
-      ? 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (0.5s cooldown) · CHALLENGE: every planet breaks — keep moving!'
-      : 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (15s cooldown)';
+      ? 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (0.5s cooldown) · FREE MODE: every planet breaks — only the Void can kill you. Keep moving!'
+      : 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (2s cooldown)';
   }
 
   function boot() {
@@ -4609,7 +4612,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'challenge' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
+          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
       start() { startGame(); },
@@ -5140,6 +5143,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function hitHazardObject(x, y, reason) {
     if (invulnTimer > 0 || supernovaTimer > 0) return;
+    if (challengeMode()) { burst(x, y, 14, ['#ff6a5e', '#ffffff'], 3, 10, 0.5, 'comet'); Sound.thump(0.5); return; } // Free mode: enemies burst harmlessly on contact
     if (tryShieldSave(x, y)) { tethered = null; skimming = false; Sound.setHum(false); return; }
     die(reason, [255, 150, 90]);
   }
@@ -5727,9 +5731,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   let breachCharges = 0; // banked by fully-charged launches; next planet impact bursts through it
   let calmT = 0, calmTier = 0, calmBeepT = 0; // uninterrupted-rising tension clock
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
-  const DASH_COOLDOWN = 15; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
+  const DASH_COOLDOWN = 2; // Normal mode: seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
-  const dashCooldownNow = () => challengeMode() ? 0.5 : Math.max(7, DASH_COOLDOWN - 2 * (opOn('overdrive') ? (upgrades.overdrive || 0) : 0));
+  const dashCooldownNow = () => challengeMode() ? 0.5 : Math.max(0.8, DASH_COOLDOWN - 0.4 * (opOn('overdrive') ? (upgrades.overdrive || 0) : 0));
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
   // holding instead latches. Tap side picks the bounce direction: tap on
