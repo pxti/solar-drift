@@ -94,6 +94,12 @@ h1 em{letter-spacing:.14em;background:linear-gradient(100deg,#ff6bdc,#ffd0f4 40%
 .nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
 .nav button,.ghost{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:11px 6px;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
 .nav button:hover,.ghost:hover{border-color:var(--ice)}
+.mode-row{display:flex;gap:6px;width:100%}
+.mode-row button{flex:1;font:800 12px var(--mono);letter-spacing:.14em;padding:9px 6px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--dim);transition:transform .15s,border-color .2s,color .2s,box-shadow .2s}
+.mode-row button.sel{color:#0b0724;background:linear-gradient(90deg,#8ff7ff,#ffe27a);border-color:rgba(255,255,255,.6);box-shadow:0 0 18px rgba(255,210,110,.45)}
+#modeChallenge.sel{background:linear-gradient(90deg,#ff9a4a,#ff4d6d);color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5);box-shadow:0 0 18px rgba(255,80,80,.5)}
+.mode-row button:active{transform:scale(.96)}
+body[data-mode="challenge"] #vignette{background:radial-gradient(ellipse at 50% 46%,transparent 42%,rgba(40,0,8,.5) 82%,rgba(10,0,4,.85) 100%),linear-gradient(180deg,rgba(40,0,10,.3),transparent 20%,transparent 80%,rgba(30,0,8,.4))}
 .rank{width:100%;display:flex;align-items:center;gap:10px;text-align:left}
 .rank-badge{flex:0 0 40px;height:40px;display:grid;place-items:center;border-radius:12px;font:900 17px var(--mono);color:#0b0724;background:linear-gradient(140deg,#ffe27a,#ff8fdc)}
 .rank-info{flex:1;min-width:0}.rank-info .meter{margin-top:5px}
@@ -270,6 +276,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     <div><div class="label">Orbital slingshot</div><h1><span>Solar</span><em>Drift</em></h1><p class="tagline">Hold to tether. Release to fly. Outrun the Void.</p></div>
     <div class="stack">
       <div class="rank chip" id="rankTitle"></div>
+      <div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">⚠ CHALLENGE</button></div>
       <button type="button" class="cta" data-act="play">LAUNCH</button>
       <div class="nav"><button type="button" data-open="hangar">Hangar</button><button type="button" data-open="missions">Missions</button><button type="button" data-open="codex">Codex</button></div>
       <div class="keys">CLICK / SPACE to launch · P pause · M sound</div>
@@ -2075,6 +2082,24 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           continue;
         }
       }
+      // CHALLENGE: every planet breaks under a sustained latch (2.2s of orbiting).
+      if (challengeMode() && tethered === h && h.kind !== 'cracked' && h.kind !== 'giant' && h.kind !== 'blackhole') {
+        h.breakFuse = (h.breakFuse || 0) + dt;
+        const remF = 1 - h.breakFuse / CHALLENGE_BREAK_TIME;
+        const stage = remF > 0.65 ? 1 : remF > 0.35 ? 2 : remF > 0 ? 3 : 0;
+        if (stage > 0 && h.lastBeepSec !== stage) {
+          h.lastBeepSec = stage;
+          Sound.beep(2 + stage);
+          shake = Math.min(1, shake + 0.05 * stage);
+          if (stage === 3) Sound.riser();
+        }
+        if (h.breakFuse >= CHALLENGE_BREAK_TIME - 0.02) {
+          explodeCracked(h); // latched => lethal, same as cracked worlds
+          anyDead = true;
+          if (gameState !== 'playing') break;
+          continue;
+        }
+      }
       if (h.kind === 'giant' && h.lit) {
         h.fuse -= dt * giantFuseRate();
         h.shrink = GIANT_MIN_SCALE + (1 - GIANT_MIN_SCALE) * clamp(h.fuse / GIANT_FUSE, 0, 1);
@@ -2435,7 +2460,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const raw = DOOM_BASE_SPEED
       + clamp(altM / 18000, 0, 1) * 3.2
       + clamp(simTime / 240, 0, 1) * 1.6;
-    return Math.min(raw, 7) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (upgrades.voidward || 0));
+    return Math.min(raw, 7) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (upgrades.voidward || 0)) * (challengeMode() ? 1.5 : 1);
   }
 
   // Planets break faster deeper into a run (capped): cracked fuses shrink
@@ -3267,6 +3292,12 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       x += (Math.random() * 2 - 1) * amp;
       y += (Math.random() * 2 - 1) * amp;
     }
+    // Challenge-mode strain: any latched planet trembles as its break fuse burns.
+    if (challengeMode() && tethered === h && (h.breakFuse || 0) > 0) {
+      const amp = clamp(h.breakFuse / CHALLENGE_BREAK_TIME, 0, 1) * 0.12;
+      x += (Math.random() * 2 - 1) * amp;
+      y += (Math.random() * 2 - 1) * amp;
+    }
     // Fully-charged strain: the planet itself trembles, harder the longer you over-wind.
     if (tethered === h && (h.wound || 0) >= WOUND_PER_TIER * 3) {
       const of = clamp(((h.wound || 0) - WOUND_PER_TIER * 3) / (WOUND_PER_TIER * 2), 0, 1);
@@ -3463,9 +3494,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     c.restore();
 
-    // Cracked world: jagged glowing fissures that flare as the fuse burns.
-    if (h.kind === 'cracked') {
-      const k = clamp(h.crackedFuse / crackedFuseNow(), 0, 1);
+    // Cracked world (and any challenge-mode planet under strain): jagged glowing fissures.
+    const breakProg = h.kind === 'cracked' ? clamp(h.crackedFuse / crackedFuseNow(), 0, 1)
+      : (challengeMode() && tethered === h ? clamp((h.breakFuse || 0) / CHALLENGE_BREAK_TIME, 0, 1) : 0);
+    if (h.kind === 'cracked' || breakProg > 0) {
+      const k = breakProg;
       c.save();
       c.translate(x, y); c.rotate(h.rot + time * h.spin);
       c.lineCap = 'round';
@@ -3482,7 +3515,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       crack(c1, 3.4, glow); crack(c1, 1.6, dark);
       crack(c2, 3.0, glow); crack(c2, 1.4, dark);
       // Fuse arc.
-      if (h.crackedFuse > 0) {
+      if (k > 0) {
         c.rotate(-(h.rot + time * h.spin));
         c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = lw(2);
         c.beginPath(); c.arc(0, 0, R + SKIM_BAND + 0.85, 0, TAU); c.stroke();
@@ -4109,7 +4142,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   function drawDangerFlash(c) {
     if (gameState !== 'playing') return;
     let danger = 0, label = '';
-    if (tethered && tethered.kind === 'cracked') { danger = clamp(tethered.crackedFuse / crackedFuseNow(), 0, 1); label = 'BREAKING UP — RELEASE!'; }
+    if (challengeMode() && tethered && tethered.kind !== 'cracked' && tethered.kind !== 'giant' && tethered.kind !== 'blackhole' && (tethered.breakFuse || 0) > 0) { danger = clamp(tethered.breakFuse / CHALLENGE_BREAK_TIME, 0, 1); label = 'BREAKING UP — RELEASE!'; }
+    else if (tethered && tethered.kind === 'cracked') { danger = clamp(tethered.crackedFuse / crackedFuseNow(), 0, 1); label = 'BREAKING UP — RELEASE!'; }
     else if (tethered && tethered.kind === 'giant' && tethered.lit) { danger = 1 - clamp(tethered.fuse / GIANT_FUSE, 0, 1); label = 'SUPERNOVA IMMINENT — RELEASE!'; }
     else {
       for (const h of hazards) {
@@ -4312,6 +4346,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       simDt *= 1 - 0.62 * Math.pow(Math.sin(fp * Math.PI), 1.15); // gentle dip to ~38% speed, smooth in/out
     }
     if (buffOn('chrono') && gameState === 'playing') simDt *= 0.65;
+    if (challengeMode() && gameState === 'playing') simDt *= 1.4; // whole game runs hot
     // Music intensity tracks the chain / Fever state.
     if (gameState === 'playing') {
       Sound.setMusic(supernovaTimer > 0 ? 3 : mult >= 5 ? 2 : mult >= 2 ? 1 : 0, true);
@@ -4340,10 +4375,22 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     updateHint();
   }
 
+  function paintMode() {
+    document.body.dataset.mode = meta.challenge ? 'challenge' : 'normal';
+    const n = $('modeNormal'), c = $('modeChallenge');
+    if (n) n.classList.toggle('sel', !meta.challenge);
+    if (c) c.classList.toggle('sel', !!meta.challenge);
+    const hint = $('hint');
+    if (hint) hint.textContent = meta.challenge
+      ? 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (1s cooldown) · CHALLENGE: every planet breaks — keep moving!'
+      : 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (15s cooldown)';
+  }
+
   function boot() {
     reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     buildBackdrop();
     loadMeta();
+    paintMode();
     loadPreferences();
     applyLayout(false);
     resetRun();
@@ -4394,7 +4441,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
+          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'challenge' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
       start() { startGame(); },
@@ -4720,7 +4767,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80 };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false };
+  const challengeMode = () => !!meta.challenge;
+  const CHALLENGE_BREAK_TIME = 2.2; // seconds of orbiting before ANY planet breaks in challenge mode
   const LS_META = 'solarDrift.meta.v2';
 
   function newMission() {
@@ -4877,6 +4926,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     else if (d.act === 'resume') resumeGame();
     else if (d.upg) buyUpgrade(d.upg);
     else if (d.skin) buyOrSelectSkin(d.skin);
+    else if (d.mode) { meta.challenge = d.mode === 'challenge'; saveMeta(); paintMode(); if (meta.challenge) vibrate([20, 40, 20]); }
     else if (d.set) {
       if (d.set === 'sound') toggleMute();
       else if (d.set === 'quality') { meta.quality = { auto: 'high', high: 'low', low: 'auto' }[meta.quality]; autoScale = 1; saveMeta(); applyLayout(false); }
@@ -5007,8 +5057,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       else if (Math.hypot(p.x - player.x, p.y - player.y) < 1.7) { pickups.splice(i, 1); grabPickup(p); }
     }
     const altM = maxAlt * METERS_PER_UNIT;
-    const pressure = clamp(altM / 24000, 0, 1); // enemy pressure ramps with altitude
-    const freq = 1 - pressure * 0.45;
+    const pressure = clamp(altM / (challengeMode() ? 14000 : 24000), 0, 1); // enemy pressure ramps with altitude
+    const freq = (1 - pressure * 0.45) * (challengeMode() ? 0.55 : 1);
     eventTimer -= dt;
     if (eventTimer <= 0) {
       eventTimer = (6.5 + Math.random() * 6) * freq;
@@ -5021,7 +5071,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         Sound.warn();
       } else if (altM > 900 && Math.random() < 0.82) {
         // Meteors: each marks its column for 1.4 s before it falls.
-        const count = altM > 20000 ? 6 : altM > 12000 ? 5 : altM > 7000 ? 4 : altM > 4000 ? 3 : altM > 1800 ? 2 : 1;
+        const count = (altM > 20000 ? 6 : altM > 12000 ? 5 : altM > 7000 ? 4 : altM > 4000 ? 3 : altM > 1800 ? 2 : 1) + (challengeMode() ? 1 : 0);
         for (let i = 0; i < count; i++) meteors.push({ x: clamp(player.x + (Math.random() - 0.5) * 12, -B + 1, B - 1), y: 0, warn: 1.4 + i * 0.4, fall: false });
         Sound.warn();
       } else if (altM > 600) {
@@ -5034,13 +5084,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (showerT > 0) {
       showerT -= dt; showerSpawnT -= dt;
       if (showerSpawnT <= 0) {
-        showerSpawnT = 0.55 * (1 - pressure * 0.35);
+        showerSpawnT = 0.55 * (1 - pressure * 0.35) * (challengeMode() ? 0.6 : 1);
         meteors.push({ x: clamp(player.x + (Math.random() - 0.5) * 16, -B + 1, B - 1), y: 0, warn: 0.9, fall: false });
       }
     }
     // Seeker drones: homing hunters that spawn at altitude after a warning blink.
     seekerTimer -= dt;
-    if (altM > 1100 && seekerTimer <= 0 && seekers.length < 3 + (altM > 7000 ? 1 : 0) + (altM > 14000 ? 1 : 0)) {
+    if (altM > (challengeMode() ? 600 : 1100) && seekerTimer <= 0 && seekers.length < 3 + (altM > 7000 ? 1 : 0) + (altM > 14000 ? 1 : 0) + (challengeMode() ? 2 : 0)) {
       seekerTimer = (7 + Math.random() * 5) * freq;
       const sdSide = Math.random() < 0.5 ? -1 : 1;
       seekers.push({ x: sdSide * (B - 1), y: player.y + viewHNow() * 0.45, vx: -sdSide * 3, vy: -2, age: 0, warn: 1.2 });
@@ -5062,7 +5112,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     // Darters: warn, then streak across their lane.
     darterTimer -= dt;
-    if (altM > 1200 && darterTimer <= 0 && darters.length < 3 + (altM > 8000 ? 1 : 0) + (altM > 16000 ? 1 : 0)) {
+    if (altM > (challengeMode() ? 700 : 1200) && darterTimer <= 0 && darters.length < 3 + (altM > 8000 ? 1 : 0) + (altM > 16000 ? 1 : 0) + (challengeMode() ? 2 : 0)) {
       darterTimer = (7 + Math.random() * 6) * freq;
       spawnDarter();
       toast('⚠ Darter incoming — move!');
@@ -5078,7 +5128,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     // Snipers: hover-track, charge, fire a leading bolt.
     sniperTimer -= dt;
-    if (altM > 1800 && sniperTimer <= 0 && snipers.length < 2 + (altM > 9000 ? 1 : 0)) {
+    if (altM > (challengeMode() ? 1000 : 1800) && sniperTimer <= 0 && snipers.length < 2 + (altM > 9000 ? 1 : 0) + (challengeMode() ? 1 : 0)) {
       sniperTimer = (10 + Math.random() * 6) * freq;
       spawnSniper();
       toast('⚠ Sniper drone nearby!');
@@ -5510,7 +5560,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
   const DASH_COOLDOWN = 15; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
-  const dashCooldownNow = () => Math.max(7, DASH_COOLDOWN - 2 * (upgrades.overdrive || 0));
+  const dashCooldownNow = () => challengeMode() ? 1 : Math.max(7, DASH_COOLDOWN - 2 * (upgrades.overdrive || 0));
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
   // holding instead latches. Tap side picks the bounce direction: tap on
