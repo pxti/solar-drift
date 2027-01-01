@@ -4287,7 +4287,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         };
       },
       start() { startGame(); },
-      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10 }; },
+      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, warpList: warps.map(w => ({ x: w.x, y: w.y })), dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10 }; },
       place(x, y, vx = 0, vy = 0) {
         tethered = null; skimming = false; orbitR = 0; orbitSpeed = 0; latchCooldown = 0;
         player.x = x; player.y = y; player.vx = vx; player.vy = vy;
@@ -5522,6 +5522,10 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     invulnTimer = Math.max(invulnTimer, 1.2); latchCooldown = 0.2;
     for (let i = 0; i < 7; i++) shards.push({ x, y: y - 6 + i * 0.95, phase: i, dead: false });
     flash = 0.4; flashRGB = '190,160,255'; shake = 0.65;
+    burst(w.x, w.y, 26, ['#8ff7ff', '#d4acff', '#ffffff'], 3, 12, 0.7, 'comet');
+    waves.push({ x: w.x, y: w.y, r0: 0.4, r1: 4.2, life: 0.45, max: 0.45, color: '#8ff7ff', w: 0.16 });
+    waves.push({ x: w.x, y: w.y, r0: 0.3, r1: 2.8, life: 0.35, max: 0.35, color: '#ffffff', w: 0.1 });
+    zoomKick = Math.min(zoomKick, -0.06);
     Sound.riser(); Sound.thump(0.6);
     addPopup(x, y + 2.4, 'WARP JUMP!', '#d4acff', 1.5, true);
     Sound.supernovaSfx();
@@ -5564,6 +5568,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     for (let i = warps.length - 1; i >= 0; i--) {
       const w = warps[i];
+      // Inflow motes spiralling into the funnel.
+      if (meta.particles && Math.abs(w.y - cam.y) < viewHNow() * 0.65 && Math.random() < dt * 9) {
+        const a = Math.random() * TAU, rr = 2.3 + Math.random() * 1.1;
+        const sx = w.x + Math.cos(a) * rr, sy = w.y + Math.sin(a) * rr * 0.7;
+        const tx = -(sy - w.y), ty = (sx - w.x), tl = Math.hypot(tx, ty) || 1;
+        particles.push({ x: sx, y: sy, vx: tx / tl * 3.4 - (sx - w.x) * 0.7, vy: ty / tl * 3.4 - (sy - w.y) * 0.7, life: 0.55 + Math.random() * 0.4, max: 0.95, size: 0.055, color: Math.random() < 0.5 ? '#8ff7ff' : '#d4acff', kind: 'spark', drag: 0.4 });
+      }
       if (Math.hypot(player.x - w.x, player.y - w.y) < 1.5) {
         if (tethered) continue;
         warps.splice(i, 1); track('warp'); warpJump(w);
@@ -5597,11 +5608,77 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     for (const w of warps) {
       if (!near(w.y)) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3 + w.x * 0.7);
       c.save(); c.translate(w.x, w.y);
-      for (let i = 0; i < 4; i++) {
-        c.rotate(time * (0.8 + i * 0.35));
-        c.strokeStyle = i % 2 ? '#8ff7ff' : '#d4acff'; c.lineWidth = lw(2.4);
-        c.beginPath(); c.ellipse(0, 0, 1.5 - i * 0.28, 1.1 - i * 0.2, 0, 0, TAU * 0.75); c.stroke();
+      // Aura
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 0.5 + 0.18 * pulse;
+      c.drawImage(GLOW.probe, -3.1, -3.1, 6.2, 6.2);
+      c.globalAlpha = 0.35;
+      c.drawImage(GLOW.fever, -2.4, -2.4, 4.8, 4.8);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+      c.rotate(-0.35);
+      // Dark funnel disc
+      const disc = c.createRadialGradient(0, 0, 0.1, 0, 0, 1.55);
+      disc.addColorStop(0, 'rgba(3,0,12,0.97)');
+      disc.addColorStop(0.55, 'rgba(26,6,52,0.88)');
+      disc.addColorStop(0.85, 'rgba(64,22,116,0.35)');
+      disc.addColorStop(1, 'rgba(64,22,116,0)');
+      c.fillStyle = disc;
+      c.beginPath(); c.ellipse(0, 0, 1.55, 0.98, 0, 0, TAU); c.fill();
+      // Spiral arms winding into the core
+      c.lineCap = 'round';
+      for (let arm = 0; arm < 3; arm++) {
+        c.save();
+        c.rotate(time * 2.4 + arm * TAU / 3);
+        c.strokeStyle = arm === 0 ? 'rgba(143,247,255,.85)' : 'rgba(212,172,255,.7)';
+        c.lineWidth = lw(2.4);
+        c.beginPath();
+        for (let si = 0; si <= 12; si++) {
+          const t = si / 12, ang = t * 4.2, rr = 1.45 - t * 1.05;
+          const px = Math.cos(ang) * rr, py = Math.sin(ang) * rr * 0.64;
+          if (si === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.stroke();
+        c.restore();
+      }
+      // Concentric depth rings
+      const wring = (rx, ry, style, width) => { c.strokeStyle = style; c.lineWidth = lw(width); c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); c.stroke(); };
+      wring(1.5, 0.95, `rgba(143,247,255,${0.75 + 0.25 * pulse})`, 3);
+      wring(1.08, 0.68, 'rgba(212,172,255,.8)', 2.4);
+      wring(0.62, 0.39, 'rgba(255,255,255,.85)', 1.8);
+      // Rim light arcs
+      c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = lw(2);
+      c.beginPath(); c.ellipse(0, 0, 1.5, 0.95, 0, Math.PI * 1.05, Math.PI * 1.5); c.stroke();
+      c.strokeStyle = 'rgba(255,110,220,.7)';
+      c.beginPath(); c.ellipse(0, 0, 1.5, 0.95, 0, Math.PI * 0.08, Math.PI * 0.45); c.stroke();
+      // Hot core
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 0.85;
+      c.drawImage(GLOW.probe, -0.55, -0.55, 1.1, 1.1);
+      c.globalAlpha = 1;
+      c.fillStyle = '#ffffff';
+      c.beginPath(); c.arc(0, 0, lw(2.2), 0, TAU); c.fill();
+      c.globalCompositeOperation = 'source-over';
+      c.restore();
+      // Sparkles orbiting the rim
+      c.save(); c.translate(w.x, w.y); c.rotate(-0.35);
+      c.fillStyle = '#bffbff';
+      for (let si = 0; si < 6; si++) {
+        const sa = time * (1.6 + si * 0.22) + si * TAU / 6;
+        const sr = 1.72 + 0.14 * Math.sin(time * 2 + si);
+        c.globalAlpha = 0.45 + 0.4 * Math.sin(time * 5 + si * 1.7);
+        c.beginPath(); c.arc(Math.cos(sa) * sr, Math.sin(sa) * sr * 0.64, lw(1.8), 0, TAU); c.fill();
+      }
+      c.restore();
+      // Exit chevrons: this way out (up and far ahead)
+      c.save(); c.translate(w.x, w.y);
+      c.globalAlpha = 0.55 + 0.4 * pulse;
+      c.strokeStyle = '#8ff7ff'; c.lineWidth = lw(2.2); c.lineCap = 'round';
+      for (let ci = 0; ci < 2; ci++) {
+        const oy = 2.15 + ci * 0.5 + pulse * 0.12;
+        c.beginPath(); c.moveTo(-0.42, oy - 0.3); c.lineTo(0, oy + 0.32); c.lineTo(0.42, oy - 0.3); c.stroke();
       }
       c.restore();
     }
