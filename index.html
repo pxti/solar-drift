@@ -2401,14 +2401,20 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // a brief grace window so gravity can't immediately re-stick you. The
   // lethal planet events are explosions: a latched cracked world shattering
   // under you, or a red giant's supernova blast.
-  // Free mode: the side Void just bounces you back into the playfield.
+  // Free mode: the side Void bounces you back into the playfield, but the
+  // wall eats your momentum — you keep only a fraction of your entry speed.
   function bounceOffRail() {
     const side = player.x >= 0 ? 1 : -1;
+    const entrySp = Math.hypot(player.vx, player.vy);
     player.x = side * (B - 0.15);
     if (Math.sign(player.vx) === side || player.vx === 0) player.vx = -side * Math.max(Math.abs(player.vx), 8);
-    impactFx(side * B, player.y, '#b45cff', 0.7);
-    Sound.thump(0.6);
-    vibrate(18);
+    const keepSp = clamp(entrySp * 0.22, 3.5, 9);
+    const spNow = Math.hypot(player.vx, player.vy);
+    if (spNow > 0) { player.vx *= keepSp / spNow; player.vy *= keepSp / spNow; }
+    impactFx(side * B, player.y, '#b45cff', clamp(entrySp / 34, 0.45, 1.15));
+    Sound.thump(clamp(entrySp / 40, 0.35, 1));
+    squashT = Math.max(squashT, 0.55);
+    vibrate(Math.round(clamp(entrySp * 0.9, 14, 42)));
     calmT = 0;
     addPopup(side * (B - 1.4), player.y + 1.6, 'VOID BOUNCE!', '#c49bff', 0.9, false);
   }
