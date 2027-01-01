@@ -2058,7 +2058,16 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       }
       if (h.kind === 'cracked' && tethered === h) {
         h.crackedFuse += dt;
-        if (h.crackedFuse >= CRACKED_FUSE * 0.7 && h.crackedFuse - dt < CRACKED_FUSE * 0.7) Sound.beep(3);
+        { // accelerating warning beeps as the break nears
+          const remF = 1 - h.crackedFuse / crackedFuseNow();
+          const stage = remF > 0.65 ? 1 : remF > 0.35 ? 2 : remF > 0 ? 3 : 0;
+          if (stage > 0 && h.lastBeepSec !== stage) {
+            h.lastBeepSec = stage;
+            Sound.beep(2 + stage);
+            shake = Math.min(1, shake + 0.05 * stage);
+            if (stage === 3) Sound.riser();
+          }
+        }
         if (h.crackedFuse >= crackedFuseNow() - 0.02) {
           explodeCracked(h);
           anyDead = true;
@@ -3391,12 +3400,17 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
       if (h.kind === 'giant' && h.lit) {
         const k = 1 - clamp(h.fuse / GIANT_FUSE, 0, 1);
-        const pulse = 0.5 + 0.5 * Math.sin(time * (6 + 10 * k));
+        const pulse = 0.5 + 0.5 * Math.sin(time * (6 + 16 * k));
         c.save();
         c.globalCompositeOperation = 'lighter';
-        c.strokeStyle = `rgba(255,${110 + Math.round(80 * (1 - k))},70,${0.25 + 0.55 * k * pulse})`;
-        c.lineWidth = lw(2.4);
-        c.beginPath(); c.arc(x, y, R + 0.12 + pulse * 0.06, 0, TAU); c.stroke();
+        c.strokeStyle = `rgba(255,${Math.round(110 - 50 * k)},${Math.round(70 - 30 * k)},${(0.3 + 0.65 * k) * (0.45 + 0.55 * pulse)})`;
+        c.lineWidth = lw(2.4 + 2.4 * k);
+        c.beginPath(); c.arc(x, y, R + 0.12 + pulse * 0.1, 0, TAU); c.stroke();
+        if (k > 0.55) { // white-red strobe in the final stretch
+          c.strokeStyle = `rgba(255,240,235,${0.55 * k * (0.5 + 0.5 * Math.sin(time * 22))})`;
+          c.lineWidth = lw(1.4);
+          c.beginPath(); c.arc(x, y, R * 0.99, 0, TAU); c.stroke();
+        }
         c.restore();
       }
     }
@@ -3461,7 +3475,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         pts.forEach((p, i) => i === 0 ? c.moveTo(p[0] * R, p[1] * R) : c.lineTo(p[0] * R, p[1] * R));
         c.stroke();
       };
-      const glow = `rgba(255,150,70,${0.25 + 0.55 * k})`;
+      const glow = `rgba(255,${Math.round(150 - 85 * k)},70,${0.25 + 0.55 * k})`;
       const dark = 'rgba(8,4,18,0.85)';
       const c1 = [[-0.9, 0.25], [-0.45, 0.05], [-0.1, 0.28], [0.3, 0.02], [0.85, 0.3]];
       const c2 = [[-0.2, -0.9], [0.05, -0.4], [-0.15, 0.05], [0.15, 0.5]];
@@ -3472,8 +3486,15 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         c.rotate(-(h.rot + time * h.spin));
         c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = lw(2);
         c.beginPath(); c.arc(0, 0, R + SKIM_BAND + 0.85, 0, TAU); c.stroke();
-        c.strokeStyle = '#ffb45c';
+        c.strokeStyle = k > 0.7 ? '#ff4d42' : '#ffb45c';
         c.beginPath(); c.arc(0, 0, R + SKIM_BAND + 0.85, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke();
+        // Red strobe rim as the break nears (latched = lethal).
+        if (k > 0.35) {
+          const sp = 0.5 + 0.5 * Math.sin(time * (8 + 16 * k));
+          c.strokeStyle = `rgba(255,60,45,${(0.25 + 0.55 * k) * (0.4 + 0.6 * sp)})`;
+          c.lineWidth = lw(1.6 + 2 * k);
+          c.beginPath(); c.arc(0, 0, R * 1.01, 0, TAU); c.stroke();
+        }
       }
       c.restore();
     }
@@ -3486,10 +3507,17 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const blast = blastRadiusOf(h);
     const ar = R + SKIM_BAND + 0.85;
     c.save();
-    // Lethal blast radius, fading in as detonation nears.
-    c.strokeStyle = `rgba(255,92,76,${0.15 + 0.22 * (1 - frac)})`;
-    c.lineWidth = lw(1.3); c.setLineDash([lw(3), lw(7)]); c.lineDashOffset = time * lw(14);
+    // Lethal blast radius, flashing in as detonation nears.
+    const bk = 1 - frac;
+    c.strokeStyle = `rgba(255,80,60,${(0.18 + 0.4 * bk) * (0.6 + 0.4 * Math.sin(time * (6 + 12 * bk)) + 0.2)})`;
+    c.lineWidth = lw(1.3 + 1.3 * bk); c.setLineDash([lw(3), lw(7)]); c.lineDashOffset = time * lw(14);
     c.beginPath(); c.arc(h.x, h.y, blast, 0, TAU); c.stroke();
+    if (bk > 0.45) { // inner warning ring in the late fuse
+      c.setLineDash([lw(2), lw(6)]); c.lineDashOffset = -time * lw(20);
+      c.strokeStyle = `rgba(255,120,80,${0.35 * bk})`; c.lineWidth = lw(1.6);
+      c.beginPath(); c.arc(h.x, h.y, blast * 0.82, 0, TAU); c.stroke();
+      c.setLineDash([]);
+    }
     // Fuse countdown arc.
     c.setLineDash([]);
     c.lineWidth = lw(2.2); c.strokeStyle = 'rgba(255,255,255,0.12)';
@@ -4076,6 +4104,44 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     c.restore();
   }
 
+  // Exploding-planet danger: pulsing red vignette + edge flash + RELEASE NOW
+  // while latched to a cracked world / lit giant, or inside a lit giant's blast.
+  function drawDangerFlash(c) {
+    if (gameState !== 'playing') return;
+    let danger = 0, label = '';
+    if (tethered && tethered.kind === 'cracked') { danger = clamp(tethered.crackedFuse / crackedFuseNow(), 0, 1); label = 'BREAKING UP — RELEASE!'; }
+    else if (tethered && tethered.kind === 'giant' && tethered.lit) { danger = 1 - clamp(tethered.fuse / GIANT_FUSE, 0, 1); label = 'SUPERNOVA IMMINENT — RELEASE!'; }
+    else {
+      for (const h of hazards) {
+        if (h.kind === 'giant' && h.lit && !h.dead && Math.hypot(h.x - player.x, h.y - player.y) < blastRadiusOf(h) + 3) { danger = Math.max(danger, 1 - clamp(h.fuse / GIANT_FUSE, 0, 1)); label = 'SUPERNOVA IMMINENT — RELEASE!'; }
+      }
+    }
+    if (danger <= 0) return;
+    const pulse = 0.5 + 0.5 * Math.sin(time * (5 + 15 * danger));
+    const a = danger * (0.12 + 0.3 * pulse);
+    const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.74);
+    g.addColorStop(0, 'rgba(255,20,30,0)');
+    g.addColorStop(1, `rgba(255,20,30,${a.toFixed(3)})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    if (danger > 0.55) { // hard edge strobe in the final stretch
+      const ea = (danger - 0.55) * 0.55 * (0.5 + 0.5 * Math.sin(time * 18));
+      c.strokeStyle = `rgba(255,60,50,${ea.toFixed(3)})`;
+      c.lineWidth = Math.max(6, W * 0.012);
+      c.strokeRect(c.lineWidth / 2, c.lineWidth / 2, W - c.lineWidth, H - c.lineWidth);
+    }
+    c.save();
+    c.font = `900 ${clamp(W / 40, 14, 24)}px ui-monospace, "Cascadia Code", Consolas, monospace`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.globalAlpha = 0.55 + 0.45 * pulse;
+    const ty = clamp(H * 0.24, 120, 190);
+    c.lineWidth = 5; c.strokeStyle = 'rgba(16,1,4,.8)';
+    c.strokeText(label, W / 2, ty);
+    c.fillStyle = danger > 0.65 ? '#ff5a4a' : '#ffb03a';
+    c.fillText(label, W / 2, ty);
+    c.restore();
+  }
+
   // The Rising Void: animated, jagged wall of darkness climbing from below.
   function drawDoom(c) {
     if (gameState === 'title') return;
@@ -4195,6 +4261,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     drawForegroundDust(c);
     drawDoom(c);
     drawCalm(c);
+    drawDangerFlash(c);
     capturePrevFrame(); // snapshot BEFORE bloom: prevCv is pre-bloom, so bloom can safely sample it
     drawBloom(c);
     drawPopups(c);
