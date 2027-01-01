@@ -3639,6 +3639,126 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   // Taut glowing tether with energy pulses travelling from surface to probe.
+  // Predicted release trajectory: simulates letting go RIGHT NOW (same boost
+  // math as releaseTether, then free-flight gravity) so the flight path is
+  // readable while orbiting. Endpoint markers: green ring = you'll catch
+  // that planet, red X = impact, gold diamond = Breach will punch through.
+  function drawTrajectory(c, h, rp, lw) {
+    const speed0 = Math.hypot(player.vx, player.vy) || 1e-6;
+    const upRatio = player.vy / speed0;
+    const boosted = upRatio > SLING_UP_THRESHOLD;
+    const perfect = boosted && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
+    const forged = h.kind === 'booster';
+    const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
+    const CM = [1, 1.3, 1.55, 1.85];
+    let vx = rp.vx, vy = rp.vy;
+    if (boosted) {
+      let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.28)) * (skimming ? SKIM_SLING_EXTRA : 1);
+      if (perfect) boost *= PERFECT_BOOST;
+      boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
+      if (chargedTier > 0) boost *= CM[chargedTier];
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? HYPER_CAP : MAX_SPEED, speed0 * boost + 2.6);
+      const k = sp / speed0; vx *= k; vy *= k;
+    } else if (chargedTier > 0) {
+      const csp = Math.min(HYPER_CAP, speed0 * CM[chargedTier] + 2);
+      const k = csp / speed0; vx *= k; vy *= k;
+    }
+    const capNow = (perfect || forged || chargedTier > 0 || hyperTimer > 0) ? HYPER_CAP : MAX_SPEED;
+    const sdt = meta.quality === 'low' ? 1 / 30 : 1 / 45;
+    const steps = meta.quality === 'low' ? 36 : 54;
+    const tr = tetherRangeNow();
+    let px = rp.x, py = rp.y;
+    const pts = [[px, py]];
+    let endKind = 'fade', endX = px, endY = py;
+    for (let si = 0; si < steps; si++) {
+      let ax = 0, ay = 0;
+      for (const o of hazards) {
+        if (o.dead) continue;
+        const gx = o.kind === 'binary' ? o.anchorX : o.x;
+        const gy = o.kind === 'binary' ? o.anchorY : o.y;
+        const dx = gx - px, dy = gy - py;
+        const d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
+        if (d < 1e-5) continue;
+        const soft = Math.max(d2, Math.pow(o.r * 1.25, 2));
+        const a = GRAVITY_G * (o.kind === 'binary' ? 1.5 : o.kind === 'repulsor' ? -1.7 : o.mass) / soft;
+        ax += dx / d * a; ay += dy / d * a;
+      }
+      const am = Math.hypot(ax, ay);
+      if (am > 14) { ax *= 14 / am; ay *= 14 / am; }
+      vx += ax * sdt; vy += ay * sdt;
+      let sp = Math.hypot(vx, vy);
+      if (sp > capNow) { const ts = capNow + (sp - capNow) * Math.exp(-sdt * 2.4); const k = ts / sp; vx *= k; vy *= k; }
+      px += vx * sdt; py += vy * sdt;
+      // Endpoint classification
+      let done = false;
+      for (const o of hazards) {
+        if (o.dead) continue;
+        const effR = hazardEffR(o);
+        for (const p of bodyPoints(o)) {
+          const dd = Math.hypot(p.x - px, p.y - py);
+          if (dd < effR + PLAYER_R) {
+            endKind = (breachCharges > 0 && o.kind !== 'blackhole') ? 'breach' : 'crash';
+            endX = px; endY = py; done = true; break;
+          }
+          if (o !== h && dd - effR <= tr) { endKind = 'catch'; endX = px; endY = py; done = true; break; }
+        }
+        if (done) break;
+      }
+      if (done) break;
+      if (Math.abs(px) > B) { endKind = 'rail'; endX = Math.sign(px) * B; endY = py; pts.push([endX, endY]); break; }
+      pts.push([px, py]);
+      endX = px; endY = py;
+    }
+    if (pts.length < 3) return;
+    const col = perfect ? '#ffe27a' : boosted ? '#8ff7ff' : chargedTier > 0 ? '#8dffb0' : '#7d94c9';
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    // Faint connecting arc under the dots.
+    c.strokeStyle = col; c.globalAlpha = boosted || chargedTier ? 0.22 : 0.13; c.lineWidth = lw(2);
+    c.beginPath();
+    pts.forEach((p, i) => i === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]));
+    c.stroke();
+    // Direction arrowhead near the probe.
+    const ai = Math.min(5, pts.length - 1);
+    const aang = Math.atan2(pts[ai][1] - pts[0][1], pts[ai][0] - pts[0][0]);
+    c.save();
+    c.translate(pts[ai][0], pts[ai][1]); c.rotate(aang);
+    c.globalAlpha = 0.9; c.fillStyle = col;
+    c.beginPath(); c.moveTo(0.55, 0); c.lineTo(-0.3, 0.26); c.lineTo(-0.3, -0.26); c.closePath(); c.fill();
+    c.restore();
+    // Dotted path, fading with distance.
+    c.fillStyle = col;
+    for (let i = 2; i < pts.length; i += 2) {
+      const f = 1 - i / pts.length;
+      c.globalAlpha = (boosted || chargedTier ? 0.85 : 0.6) * Math.pow(f, 1.3);
+      c.beginPath(); c.arc(pts[i][0], pts[i][1], lw(2.4) * (0.55 + 0.45 * f), 0, TAU); c.fill();
+    }
+    // Endpoint marker.
+    if (endKind === 'catch') {
+      const pr = 0.5 + 0.08 * Math.sin(time * 6);
+      c.globalAlpha = 0.9; c.strokeStyle = '#8dffb0'; c.lineWidth = lw(2.4);
+      c.beginPath(); c.arc(endX, endY, pr, 0, TAU); c.stroke();
+      c.fillStyle = '#d8ffe2'; c.beginPath(); c.arc(endX, endY, lw(2), 0, TAU); c.fill();
+    } else if (endKind === 'crash') {
+      c.globalAlpha = 0.95; c.strokeStyle = '#ff4d58'; c.lineWidth = lw(2.6);
+      const s2 = 0.34;
+      c.beginPath();
+      c.moveTo(endX - s2, endY - s2); c.lineTo(endX + s2, endY + s2);
+      c.moveTo(endX + s2, endY - s2); c.lineTo(endX - s2, endY + s2);
+      c.stroke();
+    } else if (endKind === 'breach') {
+      c.save(); c.translate(endX, endY); c.rotate(time * 3);
+      c.globalAlpha = 0.95; c.strokeStyle = '#ffe27a'; c.lineWidth = lw(2.4);
+      c.beginPath(); c.moveTo(0, -0.45); c.lineTo(0.45, 0); c.lineTo(0, 0.45); c.lineTo(-0.45, 0); c.closePath(); c.stroke();
+      c.restore();
+    } else if (endKind === 'rail') {
+      c.globalAlpha = 0.8; c.fillStyle = '#ff4d58';
+      c.beginPath(); c.arc(endX, endY, lw(3), 0, TAU); c.fill();
+    }
+    c.restore();
+  }
+
   function drawTether(c, h, rp, lw) {
     const R = hazardEffR(h), pal = h.pal;
     const lp = latchPoint(h);
@@ -4136,6 +4256,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     // Pass 4: tether, ribbon trail, probe.
     if (activeTether && !activeTether.dead) drawTether(c, activeTether, rp, lw);
+    if (gameState === 'playing' && tethered && !tethered.dead) drawTrajectory(c, tethered, rp, lw);
     drawExtras(c, lw);
     drawToys(c, lw);
     drawTrail(c, lw);
