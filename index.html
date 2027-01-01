@@ -2358,8 +2358,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // Fully-charged breach: smash clean through a planet instead of dying.
   // The planet is destroyed, you emerge on the far side still flying fast,
   // briefly invulnerable — and the banked charge is spent.
-  function burstThrough(h, px, py) {
-    breachCharges--;
+  function burstThrough(h, px, py, free = false) {
+    if (!free) breachCharges--;
     h.dead = true;
     const effR = hazardEffR(h);
     const sp0 = Math.hypot(player.vx, player.vy);
@@ -2374,9 +2374,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     invulnTimer = Math.max(invulnTimer, 0.85);
     hyperTimer = Math.max(hyperTimer, 0.7);
     goldTimer = Math.max(goldTimer, 0.7);
-    const pts = 1000 * mult;
+    const pts = (free ? 600 : 1000) * mult;
     score += pts;
-    addPopup(px, py + effR + 1.6, 'PLANET BREACHED! +' + pts, '#ffe27a', 1.4, true);
+    addPopup(px, py + effR + 1.6, (free ? 'BURST THROUGH! +' : 'PLANET BREACHED! +') + pts, '#ffe27a', 1.4, true);
     burst(px, py, 60, ['#ffe27a', '#ffb45c', '#ff5040', '#ffffff'], 5, 22, 1.1, 'comet');
     burst(px, py, 26, ['#ffb45c', '#ff8a5c'], 2, 9, 1.3, 'ember');
     waves.push({ x: px, y: py, r0: effR * 0.5, r1: effR + 4.5, life: 0.55, max: 0.55, color: '#ffb45c', w: 0.22 });
@@ -2447,6 +2447,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
               continue;
             }
             if (breachCharges > 0 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y); return; }
+            // Raw speed bursts straight through planets (no bounce, no charge spent).
+            if (speedNow >= 42 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y, true); return; }
             if (h.kind === 'blackhole') { // event horizons still kill (shield may save you)
               if (tryShieldSave(p.x, p.y)) return;
               die('CROSSED THE EVENT HORIZON', [150, 110, 255]);
@@ -3697,7 +3699,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         for (const p of bodyPoints(o)) {
           const dd = Math.hypot(p.x - px, p.y - py);
           if (dd < effR + PLAYER_R) {
-            endKind = (breachCharges > 0 && o.kind !== 'blackhole') ? 'breach' : 'crash';
+            endKind = ((breachCharges > 0 || sp >= 42) && o.kind !== 'blackhole') ? 'breach' : 'crash';
             endX = px; endY = py; done = true; break;
           }
           if (o !== h && dd - effR <= tr) { endKind = 'catch'; endX = px; endY = py; done = true; break; }
