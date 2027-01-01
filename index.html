@@ -284,7 +284,7 @@ h1 em{filter:none}
   const RAIL_INSET = 1.5;                // world units between rail and screen edge at MAX_ZOOM
   const ANCHOR_FROM_BOTTOM = 0.36;       // probe sits at 36% of viewport height
   const START_SPEED = 11.5;
-  const START_PLANET_Y = 8.6;
+  const START_PLANET_Y = 11.8;           // first planet sits further off: more reaction time before first latch/crash
   const PLAYER_R = 0.36;
   const TETHER_RANGE = 6.2;              // max gap from probe centre to planet surface for latching
   const LATCH_ORBIT_CAP = 2.85;          // magnetic tether reels the probe straight to at most (core + this)
@@ -1302,12 +1302,12 @@ h1 em{filter:none}
     // ── Radius, palette and spacing for this kind. ──
     let r, paletteKey, dx, gap, tutorial = false;
     if (idx === 0) { r = 2.5; paletteKey = 'cyan'; dx = 0; gap = 0; }
-    else if (idx === 1) { r = 2.35; paletteKey = 'violet'; dx = Math.min(3.2, B * 0.34); gap = 9.7; }
-    else if (idx === 2) { r = 2.15; paletteKey = 'magenta'; dx = -Math.min(2.7, B * 0.28); gap = 10.1; }
-    else if (idx === 3) { r = 2.5; paletteKey = 'ember'; dx = Math.min(1.8, B * 0.2); gap = 10.4; tutorial = true; }
+    else if (idx === 1) { r = 2.35; paletteKey = 'violet'; dx = Math.min(3.9, B * 0.4); gap = 9.7; }
+    else if (idx === 2) { r = 2.15; paletteKey = 'magenta'; dx = -Math.min(3.3, B * 0.33); gap = 10.1; }
+    else if (idx === 3) { r = 2.5; paletteKey = 'ember'; dx = Math.min(2.2, B * 0.24); gap = 10.4; tutorial = true; }
     else if (idx === 4) { r = STARTER_ASTEROID_R; paletteKey = 'amber'; dx = 0; gap = 10.1; }
-    else if (idx === 5) { r = 2.3; paletteKey = 'cyan'; dx = Math.min(3.0, B * 0.32); gap = 10.0; }
-    else if (idx === 6) { r = 1.5; paletteKey = 'void'; dx = -Math.min(2.1, B * 0.23); gap = 10.3; }
+    else if (idx === 5) { r = 2.3; paletteKey = 'cyan'; dx = Math.min(3.6, B * 0.38); gap = 10.0; }
+    else if (idx === 6) { r = 1.5; paletteKey = 'void'; dx = -Math.min(2.6, B * 0.28); gap = 10.3; }
     else {
       const special = { verdant: 'verdant', ice: 'ice', booster: 'gold', pulsar: 'pulsar', repulsor: 'rose' }[kind];
       if (special) { r = kind === 'pulsar' ? 1.5 + Math.random() * 0.25 : 2.0 + Math.random() * 0.45; paletteKey = special; }
@@ -1317,8 +1317,9 @@ h1 em{filter:none}
       else if (kind === 'blackhole') { r = 1.25 + Math.random() * 0.32; paletteKey = 'void'; }
       else if (kind === 'asteroid') { r = 1.9 + Math.random() * 0.52; paletteKey = pickNormalPalette(prev ? prev.paletteKey : null); }
       else { r = 1.95 + Math.random() * 0.75; paletteKey = pickNormalPalette(prev ? prev.paletteKey : null); }
-      const dxMax = Math.min(5.6, B * 0.5);
-      dx = (Math.random() * 2 - 1) * dxMax;
+      const dxMax = Math.min(6.6, B * 0.55);
+      // Bias away from dead-center so worlds spread horizontally instead of stacking in a column.
+      dx = (Math.random() < 0.5 ? -1 : 1) * dxMax * (0.25 + Math.random() * 0.75);
       gap = 8.9 + Math.random() * 2.3 + clamp(idx / 80, 0, 1) * 0.5;
     }
 
