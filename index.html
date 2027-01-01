@@ -1886,8 +1886,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
     if (Math.abs(player.x) > B + VOID_MARGIN) {
       Sound.setHum(false);
-      die('LOST IN THE VOID');
-      return;
+      if (!challengeMode()) { die('LOST IN THE VOID'); return; }
+      bounceOffRail(); // Free mode: ricochet back in, launch continues
     }
 
     const speed0 = Math.hypot(player.vx, player.vy) || 1e-6;
@@ -2016,8 +2016,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     if (before > 0.1 && player.energy <= 0.1 && !energyWarn10) { energyWarn10 = true; Sound.warn(); }
 
-    // Free-flying probes are lost once they drift past either rail.
-    if (Math.abs(player.x) > B + VOID_MARGIN) { die('LOST IN THE VOID'); }
+    // Free-flying probes are lost once they drift past either rail (in Free mode the rails bounce you back).
+    if (Math.abs(player.x) > B + VOID_MARGIN) { if (challengeMode()) bounceOffRail(); else die('LOST IN THE VOID'); }
   }
 
   function updateFx(dt) {
@@ -2401,6 +2401,18 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // a brief grace window so gravity can't immediately re-stick you. The
   // lethal planet events are explosions: a latched cracked world shattering
   // under you, or a red giant's supernova blast.
+  // Free mode: the side Void just bounces you back into the playfield.
+  function bounceOffRail() {
+    const side = player.x >= 0 ? 1 : -1;
+    player.x = side * (B - 0.15);
+    if (Math.sign(player.vx) === side || player.vx === 0) player.vx = -side * Math.max(Math.abs(player.vx), 8);
+    impactFx(side * B, player.y, '#b45cff', 0.7);
+    Sound.thump(0.6);
+    vibrate(18);
+    calmT = 0;
+    addPopup(side * (B - 1.4), player.y + 1.6, 'VOID BOUNCE!', '#c49bff', 0.9, false);
+  }
+
   function bounceOffPlanet(h, cx, cy, d, effR) {
     const entrySp = Math.hypot(player.vx, player.vy);
     const nx = (player.x - cx) / (d || 1), ny = (player.y - cy) / (d || 1);
@@ -2494,7 +2506,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     // Only a FREE-flying probe is lost past the rails. A tethered probe may
     // safely swing beyond them (releaseTether enforces the rule on let-go).
-    if (!tethered && Math.abs(player.x) > B + VOID_MARGIN) { die('LOST IN THE VOID'); return; }
+    if (!tethered && Math.abs(player.x) > B + VOID_MARGIN) { if (challengeMode()) { bounceOffRail(); return; } die('LOST IN THE VOID'); return; }
     if (player.energy <= 0) { die('OUT OF ENERGY', [255, 100, 140]); return; }
   }
 
@@ -2702,8 +2714,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function die(reason, rgb) {
     if (gameState !== 'playing') return;
-    // Free mode: the Void (and slipping past the rails into it) is the only death.
-    if (challengeMode() && reason !== 'CONSUMED BY THE RISING VOID' && reason !== 'LOST IN THE VOID') return;
+    // Free mode: only the rising Void from below can kill you (the rails just bounce you back).
+    if (challengeMode() && reason !== 'CONSUMED BY THE RISING VOID') return;
     // Phoenix Core: death isn't final — rebirth once per level, per run.
     if (opOn('phoenix') && (upgrades.phoenix || 0) > phoenixUsed) {
       phoenixUsed++;
