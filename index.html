@@ -2448,7 +2448,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
             }
             if (breachCharges > 0 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y); return; }
             // Raw speed bursts straight through planets (no bounce, no charge spent).
-            if (speedNow >= 42 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y, true); return; }
+            if (speedNow >= 65 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y, true); return; }
             if (h.kind === 'blackhole') { // event horizons still kill (shield may save you)
               if (tryShieldSave(p.x, p.y)) return;
               die('CROSSED THE EVENT HORIZON', [150, 110, 255]);
@@ -3699,7 +3699,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         for (const p of bodyPoints(o)) {
           const dd = Math.hypot(p.x - px, p.y - py);
           if (dd < effR + PLAYER_R) {
-            endKind = ((breachCharges > 0 || sp >= 42) && o.kind !== 'blackhole') ? 'breach' : 'crash';
+            endKind = ((breachCharges > 0 || sp >= 65) && o.kind !== 'blackhole') ? 'breach' : 'crash';
             endX = px; endY = py; done = true; break;
           }
           if (o !== h && dd - effR <= tr) { endKind = 'catch'; endX = px; endY = py; done = true; break; }
@@ -4514,7 +4514,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       simDt *= 1 - 0.62 * Math.pow(Math.sin(fp * Math.PI), 1.15); // gentle dip to ~38% speed, smooth in/out
     }
     if (buffOn('chrono') && gameState === 'playing') simDt *= 0.65;
-    if (challengeMode() && gameState === 'playing') simDt *= 1.4; // whole game runs hot
+    if (challengeMode() && gameState === 'playing') simDt *= 1.15; // whole game runs hot (eased down from 1.4x)
     // Music intensity tracks the chain / Fever state.
     if (gameState === 'playing') {
       Sound.setMusic(supernovaTimer > 0 ? 3 : mult >= 5 ? 2 : mult >= 2 ? 1 : 0, true);
