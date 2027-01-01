@@ -231,7 +231,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   <div id="perkRail"></div>
   <div id="banner"><div class="label">Now entering</div><b id="bannerName"></b></div>
   <div id="toast" class="chip" role="status"></div>
-  <div id="hint" class="hide">HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash</div>
+  <div id="hint" class="hide">HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (35s cooldown)</div>
 
   <section id="titleScreen" class="screen" aria-label="Title screen">
     <div><div class="label">Orbital slingshot</div><h1><span>Solar</span><em>Drift</em></h1><p class="tagline">Hold to tether. Release to fly. Outrun the Void.</p></div>
@@ -3746,7 +3746,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
+          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, cool: DASH_COOLDOWN, t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
         };
       },
       start() { startGame(); },
@@ -4455,7 +4455,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
   let pressAt = 0, holdDashPending = false, dashDir = 0, dashChargeT = 0;
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
-  const DASH_COOLDOWN = 10; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
+  const DASH_COOLDOWN = 35; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
