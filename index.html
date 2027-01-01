@@ -87,7 +87,7 @@ h1{margin:0;font-weight:900;font-style:italic;text-transform:uppercase;line-heig
 h1 span,h1 em{display:block;font-size:clamp(52px,min(15vw,13vh),132px);padding:0 .12em}
 h1 span{letter-spacing:.03em;text-shadow:0 0 24px rgba(125,230,255,.6),0 6px 0 rgba(40,70,160,.55)}
 h1 em{letter-spacing:.14em;background:linear-gradient(100deg,#ff6bdc,#ffd0f4 40%,#8ff8ff 80%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(255,94,214,.45))}
-.tagline{margin:14px 0 0;font-size:14px;letter-spacing:.08em;text-shadow:0 2px 10px #000}
+.tagline{animation:fadeUp .7s .15s both;margin:14px 0 0;font-size:14px;letter-spacing:.08em;text-shadow:0 2px 10px #000}
 .stack{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(440px,100%)}
 .cta{width:100%;padding:17px;border:0;border-radius:18px;font-size:20px;font-weight:900;letter-spacing:.2em;color:#0b0724;background:linear-gradient(100deg,#8ff7ff,#ffe27a 55%,#ff8fdc);box-shadow:0 0 32px rgba(143,247,255,.4),0 6px 0 #4b2a86;transition:transform .12s}
 .cta:hover{transform:translateY(-2px)}.cta:active{transform:translateY(3px)}
@@ -166,7 +166,8 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .cost{font:800 11px var(--mono);color:var(--gold)}
 .chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
 .skin-btn{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:99px;padding:7px 13px;font:700 11px var(--mono)}
-.skin-btn.sel{border-color:var(--gold);color:var(--gold)}.skin-btn.locked{opacity:.5}
+.skin-btn.sel{border-color:var(--gold);color:var(--gold)}
+.skin-btn{transition:transform .15s,box-shadow .2s}.skin-btn:active{transform:scale(.93)}.skin-btn.locked{opacity:.5}
 .codex-item{display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:13px;padding:9px}
 .codex-item canvas{width:46px;height:46px;flex:0 0 46px}
 .codex-item b{display:block;font-size:12.5px}.codex-item span{font-size:10.5px;color:var(--dim);line-height:1.35;display:block}
@@ -385,6 +386,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const lerp = (a, b, t) => a + (b - a) * t;
   const mod = (a, n) => ((a % n) + n) % n;
   const damp = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
+  const easeOutCubic = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const easeOutBack = x => { x = clamp(x, 0, 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 
   // Star/planet palettes: rgb drives glows & transparent strokes, CSS colours drive the lit sphere.
   const PALETTES = {
@@ -1033,6 +1036,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   let chroma = 0;
   let latchSnap = 0;
   let zoomKick = 0; // transient camera punch (latch in, launch out, impacts)
+  let squashT = 0;  // signed hull squash: + latch/bounce squash, - dash stretch (decays to 0)
+  let camRoll = 0;
+  let scoreTween = null;
   let nearCooldown = new Map();
   let doomY = DOOM_START_Y;
   let doomWarned = false;
@@ -1675,6 +1681,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     shake = Math.min(1, shake + (isNew ? 0.14 : 0.06));
     Sound.latch(isNew);
     if (isNew) vibrate(12);
+    squashT = Math.max(squashT, isNew ? 1 : 0.55);
     // Attach punch: camera kick-in, micro-hitstop on new worlds, and a spark
     // shower right at the surface grab point.
     if (isNew) { zoomKick = Math.max(zoomKick, 0.04 + 0.035 * clamp(freeSpeed / 26, 0, 1)); hitstop = Math.max(hitstop, 0.012 + 0.014 * clamp(freeSpeed / 26, 0, 1)); }
@@ -2330,6 +2337,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     impactFx(cx + nx * effR, cy + ny * effR, '#ffffff', clamp(entrySp / 26, 0.35, 1.2));
     Sound.thump(clamp(entrySp / 38, 0.3, 1.1));
     vibrate(Math.round(clamp(entrySp * 1.4, 12, 45)));
+    squashT = Math.max(squashT, 0.85);
     const lastB = nearCooldown.get(h) || -9;
     if (simTime - lastB > 1.2) {
       nearCooldown.set(h, simTime);
@@ -2603,7 +2611,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function fillOverScreen(reason, final, alt, peak, best, isNew) {
     el.overCause.textContent = reason;
-    el.finalScore.textContent = Math.max(0, Math.floor(final)).toLocaleString('en-US');
+    el.finalScore.textContent = '0';
+    scoreTween = { to: Math.max(0, Math.floor(final)), t: 0 };
     el.finalAlt.textContent = Math.max(0, Math.floor(alt)).toLocaleString('en-US') + ' m';
     el.finalMult.textContent = '×' + peak;
     el.finalBest.textContent = padScore(best);
@@ -2898,6 +2907,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     chroma = chroma > 0.001 ? Math.max(0, chroma - rawDt * 2.2) : 0;
     latchSnap = latchSnap > 0.001 ? Math.max(0, latchSnap - rawDt * 4.5) : 0;
     zoomKick *= Math.exp(-rawDt * 7); if (Math.abs(zoomKick) < 0.001) zoomKick = 0;
+    squashT *= Math.exp(-rawDt * 6); if (Math.abs(squashT) < 0.01) squashT = 0;
 
     // Camera scroll velocity feeds directional motion blur (map smears
     // along its travel direction even at moderate probe speed).
@@ -2908,6 +2918,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       blurVecX = 0;
       blurVecY = camVelSmooth * baseScale * cam.zoom; // px/sec of background scroll (down-screen as camera climbs)
     }
+    // Camera roll: lean into horizontal velocity so the world tilts with you.
+    { const rollT = gameState === 'playing' ? clamp(-player.vx * 0.0016, -0.035, 0.035) : 0;
+      camRoll = lerp(camRoll, rollT, 1 - Math.exp(-rawDt * 3)); }
 
     // Speed tiers: crossing into a new regime pops a sonic-boom moment.
     {
@@ -2963,7 +2976,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       const span = H + 520;
       const wy = mod(dw.y0 * span + cam.y * baseScale * dw.par, span) - 260;
       const size = dw.sprite.width * (0.45 + dw.r * 5) * 0.8;
-      if (wy > -size && wy < H + size) c.drawImage(dw.sprite, dw.x * W - size / 2, wy - size / 2, size, size);
+      if (wy > -size && wy < H + size) { c.save(); c.translate(dw.x * W, wy); c.rotate(dw.ph + time * 0.02); c.drawImage(dw.sprite, -size / 2, -size / 2, size, size); c.restore(); }
     }
 
     // Three parallax star layers scrolling downward as the camera climbs.
@@ -2993,6 +3006,22 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       }
     }
     c.globalAlpha = 1;
+
+    // Occasional shooting star (pure function of time — no per-frame state).
+    if (autoScale >= 0.8 && meta.quality !== 'low') {
+      const cyc = time % 9, sIdx = Math.floor(time / 9);
+      if (cyc < 0.7) {
+        const p = cyc / 0.7;
+        const sx = W * (0.15 + 0.7 * ((sIdx * 0.61803) % 1)), sy = H * (0.08 + 0.3 * ((sIdx * 0.38197) % 1));
+        const hx = sx + p * 340, hy = sy + p * 130;
+        c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+        const sg = c.createLinearGradient(hx, hy, hx - 90, hy - 34);
+        sg.addColorStop(0, `rgba(220,245,255,${0.75 * (1 - p)})`); sg.addColorStop(1, 'rgba(220,245,255,0)');
+        c.strokeStyle = sg; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx - 90, hy - 34); c.stroke();
+        c.restore();
+      }
+    }
 
     // Per-biome signature weather/FX, cross-fading at each boundary.
     drawBiomeFx(c);
@@ -3166,6 +3195,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function drawPlanet(c, h, lw) {
     if (h.kind === 'binary') {
+      if (h.seenAt === undefined) h.seenAt = time; // shared with the per-frame sub-body copies
       for (const p of bodyPoints(h)) {
         const copy = { ...h, x: p.x, y: p.y, kind: 'normal', tutorial: false };
         drawBody(c, copy, lw);
@@ -3218,7 +3248,10 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   }
 
   function drawBody(c, h, lw) {
-    const R = hazardEffR(h), pal = h.pal;
+    // Spawn-in: planets scale up with an overshoot ease the first time they
+    // appear on screen (they generate ahead of view, so this is the reveal).
+    if (h.seenAt === undefined) h.seenAt = time;
+    const R = hazardEffR(h) * (0.35 + 0.65 * easeOutBack(clamp((time - h.seenAt) / 0.45, 0, 1))), pal = h.pal;
     let x = h.x, y = h.y;
     if (h.kind === 'cracked' && h.crackedFuse > 0) {
       const amp = clamp(h.crackedFuse / crackedFuseNow(), 0, 1) * 0.14;
@@ -3521,9 +3554,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const snap = clamp(latchSnap, 0, 1);
     const mx = (ax + rp.x) / 2, my = (ay + rp.y) / 2;
     const pxn = -(rp.y - ay) / d, pyn = (rp.x - ax) / d;
-    const bow = Math.sin(snap * Math.PI) * 1.5 * (orbitDir < 0 ? -1 : 1);
+    const bow = Math.sin(snap * Math.PI) * 1.5 * (orbitDir < 0 ? -1 : 1) + Math.sin(time * 26) * 0.12 * clamp((orbitSpeed || 0) / 37, 0, 1);
     c.beginPath(); c.moveTo(ax, ay);
-    if (snap > 0.02) c.quadraticCurveTo(mx + pxn * bow, my + pyn * bow, rp.x, rp.y);
+    if (snap > 0.02 || Math.abs(bow) > 0.03) c.quadraticCurveTo(mx + pxn * bow, my + pyn * bow, rp.x, rp.y);
     else c.lineTo(rp.x, rp.y);
     c.stroke();
     c.strokeStyle = 'rgba(255,255,255,0.65)'; c.lineWidth = lw(0.8);
@@ -3534,6 +3567,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       const a = Math.sin(Math.PI * t);
       c.fillStyle = rgbaArr(pal.rgb, 0.36 * a); c.beginPath(); c.arc(px, py, lw(8), 0, TAU); c.fill();
       c.fillStyle = `rgba(255,255,255,${0.88 * a})`; c.beginPath(); c.arc(px, py, lw(1.9), 0, TAU); c.fill();
+    }
+    // Motion arc trailing the probe along its orbit path at speed.
+    if (gameState === 'playing' && tethered === h && orbitSpeed > 14) {
+      const arcLen = clamp(orbitSpeed / 37, 0, 1) * 0.9;
+      c.strokeStyle = rgbaArr(pal.rgb, 0.22 + 0.2 * clamp(orbitSpeed / 37, 0, 1));
+      c.lineWidth = lw(2);
+      c.beginPath(); c.arc(lp.x, lp.y, orbitR, orbitAngle - orbitDir * arcLen, orbitAngle); c.stroke();
     }
     // Anchor ripples: energy rings pulsing off the grab point (flare on latch).
     for (let ri = 0; ri < 2; ri++) {
@@ -3699,10 +3739,12 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     // Speed stretch + orbit banking: the hull elongates and rolls into turns.
     { const spdP = Math.hypot(rp.vx, rp.vy);
       const stretch = clamp((spdP - 18) / 70, 0, 0.3);
-      c.scale(1 + stretch, 1 - stretch * 0.45);
+      const sq = squashT; // impact squash along the hull (volume-ish: stretch x, squash y)
+      c.scale((1 + stretch) * (1 + 0.2 * sq), (1 - stretch * 0.45) * (1 - 0.24 * sq));
       if (tethered) c.rotate(-orbitDir * 0.16 * clamp(orbitSpeed / 30, 0, 1)); }
     c.globalCompositeOperation = 'lighter';
-    const flame = 0.62 + 0.34 * Math.sin(time * 42);
+    const woundTierP = tethered ? clamp(Math.floor((tethered.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
+    const flame = (0.62 + 0.34 * Math.sin(time * 42)) * (1 + 0.16 * woundTierP); // anticipation: exhaust swells as charge builds
     const fg = c.createLinearGradient(-0.2, 0, -1.5 * flame, 0);
     if (selectedSkin === 'wraith') { fg.addColorStop(0, 'rgba(190,150,255,0.8)'); fg.addColorStop(0.5, 'rgba(120,60,220,0.4)'); fg.addColorStop(1, 'rgba(60,10,120,0)'); }
     else if (selectedSkin === 'mech') { fg.addColorStop(0, 'rgba(255,190,110,0.9)'); fg.addColorStop(0.5, 'rgba(255,110,50,0.45)'); fg.addColorStop(1, 'rgba(255,60,20,0)'); }
@@ -3919,7 +3961,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       const life = clamp(p.life / p.max, 0, 1);
       let alpha = clamp(p.life / (p.max * 0.38), 0, 1);
       if (!p.big) alpha *= 0.72; // minor score popups stay quiet; big moments keep full volume
-      const pop = 1 + 0.18 * Math.max(0, 1 - (1 - life) * 5);
+      const pop = reduceMotion ? 1 : 0.65 + 0.35 * easeOutBack(clamp(1 - life, 0, 1));
       c.font = `700 ${(basePx * (p.big ? 1.22 : 0.88) * pop).toFixed(1)}px ui-monospace, "Cascadia Code", Consolas, monospace`;
       c.globalAlpha = alpha;
       c.fillStyle = p.color;
@@ -4143,6 +4185,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const sc = baseScale * cam.zoom;
     c.save();
     c.translate(W / 2 + shakeX, H / 2 + shakeY);
+    c.rotate(camRoll);
     c.scale(sc, -sc); // world +y is up on screen (matches worldToScreen for popups)
     c.translate(0, -cam.y);
     drawWorld(c, rp, sc);
@@ -4225,6 +4268,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     watchPerformance(dt);
     updateVisuals(visualDt, dt);
     if (gameState !== 'paused' || resized) { render(); resized = false; }
+    if (scoreTween) { scoreTween.t += dt / 0.85; const k = clamp(scoreTween.t, 0, 1); el.finalScore.textContent = Math.round(scoreTween.to * easeOutCubic(k)).toLocaleString('en-US'); if (k >= 1) scoreTween = null; }
     updateHudDom();
     updateHint();
   }
@@ -5466,6 +5510,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     Sound.riser();
     Sound.release(player.vy, true);
     vibrate(saved ? [30, 30, 30, 30, 60] : [16, 30, 26]);
+    squashT = Math.min(squashT, -0.7); // dash stretches the hull forward
     track('dash');
   }
 
