@@ -2415,7 +2415,35 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       phoenixUsed++;
       player.energy = Math.max(player.energy, 0.5);
       player.x = clamp(player.x, -B + 2, B - 2);
-      player.vy = Math.max(player.vy, 13);
+      // Rescue dash: aim at the nearest world (preferring one above the Void
+      // line) and lift clear of the wall, so rebirth doesn't instantly re-die.
+      let tgt = null, tgtScore = Infinity, tgtX = player.x, tgtY = player.y + 10;
+      for (const h of hazards) {
+        if (h.dead) continue;
+        for (const p of bodyPoints(h)) {
+          const dd = Math.hypot(p.x - player.x, p.y - player.y);
+          const sc = dd - (p.y > player.y ? 4 : 0) + (p.y < doomY + 2 ? 1000 : 0);
+          if (sc < tgtScore) { tgtScore = sc; tgt = h; tgtX = p.x; tgtY = p.y; }
+        }
+      }
+      if (player.y < doomY + 7) player.y = doomY + 8;
+      if (tgt) {
+        let dx = tgtX - player.x, dy = tgtY - player.y;
+        const dd = Math.hypot(dx, dy) || 1;
+        dx /= dd; dy = Math.max(dy / dd, 0.22);
+        const dl = Math.hypot(dx, dy) || 1;
+        const dashSp = clamp(26 + dd * 0.35, 26, 38);
+        player.vx = dx / dl * dashSp;
+        player.vy = Math.max(dy / dl * dashSp, 13);
+        latchCooldown = 0.12;
+        const ba = Math.atan2(player.vy, player.vx) + Math.PI;
+        for (let ci = 0; ci < 20; ci++) {
+          const ca = ba + (Math.random() - 0.5) * 0.85, cs = 6 + Math.random() * 12;
+          particles.push({ x: player.x, y: player.y, vx: Math.cos(ca) * cs, vy: Math.sin(ca) * cs, life: 0.4 + Math.random() * 0.3, max: 0.7, size: 0.07 + Math.random() * 0.07, color: Math.random() < 0.4 ? '#ffffff' : '#ffb45c', kind: 'comet', drag: 1.5 });
+        }
+      } else {
+        player.vy = Math.max(player.vy, 13);
+      }
       invulnTimer = Math.max(invulnTimer, 2);
       slowmoTimer = Math.max(slowmoTimer, 0.35);
       goldTimer = Math.max(goldTimer, 1.2); hyperTimer = Math.max(hyperTimer, 0.8);
@@ -2424,7 +2452,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       burst(player.x, player.y, 44, ['#ffb45c', '#ffe27a', '#ff6a3d', '#ffffff'], 4, 18, 1.0, 'comet');
       waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 8, life: 0.55, max: 0.55, color: '#ffb45c', w: 0.18 });
       waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 5, life: 0.4, max: 0.4, color: '#ffffff', w: 0.1 });
-      zoomKick = Math.max(zoomKick, 0.07);
+      zoomKick = Math.min(zoomKick, -0.06);
       Sound.perfect(5); Sound.supernovaSfx();
       vibrate([40, 40, 40, 40, 90]);
       return;
