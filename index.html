@@ -2748,7 +2748,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
     // Camera scroll velocity feeds directional motion blur (map smears
     // along its travel direction even at moderate probe speed).
-    if (rawDt > 0) { const cv = (cam.y - prevCamYFast) / rawDt; camVelSmooth = lerp(camVelSmooth, clamp(cv, -70, 70), 0.25); prevCamYFast = cam.y; }
+    if (rawDt > 0) {
+      const cv = (cam.y - prevCamYFast) / rawDt;
+      camVelSmooth = lerp(camVelSmooth, clamp(cv, -70, 70), 0.25);
+      prevCamYFast = cam.y;
+      blurVecX = 0;
+      blurVecY = camVelSmooth * baseScale * cam.zoom * rawDt; // world scrolls down-screen as camera climbs
+    }
 
     // Probe afterimage history + high-speed streak particles.
     const rpNow = computeRenderPlayer();
@@ -2759,7 +2765,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     while (ghostHist.length > 14) ghostHist.shift();
     const spdNow = Math.hypot(player.vx, player.vy);
-    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && meta.particles && autoScale >= 0.8 && Math.random() < rawDt * 26) {
+    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && meta.particles && meta.speedfx && autoScale >= 0.8 && Math.random() < rawDt * 26) {
       particles.push({
         x: player.x - player.vx * 0.05, y: player.y - player.vy * 0.05,
         vx: player.vx * 0.25 + (Math.random() - 0.5) * 3, vy: player.vy * 0.25 + (Math.random() - 0.5) * 3,
@@ -3897,10 +3903,15 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     c.globalCompositeOperation = 'source-over';
     drawBackground(c);
 
-    // Motion blur: ghost last frame (scaled by speed) under the new world.
+    // Heavy directional motion blur: multi-tap smear of the previous frame
+    // along the camera's scroll vector (objects streak along travel).
     const mba = motionBlurAlpha();
     if (mba > 0 && prevFrameValid) {
       c.save();
+      c.globalAlpha = mba * 0.55;
+      c.drawImage(prevCv, blurVecX * 2, blurVecY * 2, W, H);
+      c.globalAlpha = mba * 0.8;
+      c.drawImage(prevCv, blurVecX, blurVecY, W, H);
       c.globalAlpha = mba;
       c.drawImage(prevCv, 0, 0, W, H);
       c.restore();
@@ -3928,29 +3939,6 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       c.globalCompositeOperation = 'lighter';
       c.fillStyle = `rgba(${flashRGB},${clamp(flash, 0, 0.6).toFixed(3)})`;
       c.fillRect(0, 0, W, H);
-      c.restore();
-    }
-
-    // Anime speed lines at high velocity.
-    const spd = Math.hypot(rp.vx, rp.vy);
-    if (spd > 19 && gameState === 'playing' && meta.quality !== 'low' && meta.speedfx) {
-      const k = clamp((spd - 19) / 18, 0, 1);
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      c.lineCap = 'round';
-      const cx = W / 2, cy = H / 2;
-      const baseA = Math.atan2(rp.vy, rp.vx);
-      for (let i = 0; i < 16; i++) {
-        const a = baseA + Math.PI + (i / 16 - 0.5) * 1.7 + Math.sin(i * 7.3) * 0.1;
-        const r0 = Math.min(W, H) * (0.42 + (i % 4) * 0.07);
-        const len = 26 + k * 70 + (i % 3) * 12;
-        c.strokeStyle = `rgba(190,240,255,${0.16 * k})`;
-        c.lineWidth = 1.4;
-        c.beginPath();
-        c.moveTo(cx + Math.cos(a) * r0, cy - Math.sin(a) * r0);
-        c.lineTo(cx + Math.cos(a) * (r0 + len), cy - Math.sin(a) * (r0 + len));
-        c.stroke();
-      }
       c.restore();
     }
 
@@ -4966,24 +4954,26 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const ghostHist = [];
   let skimTickT = 0;
   let prevCamYFast = 0, camVelSmooth = 0;
+  let blurVecX = 0, blurVecY = 0; // per-frame screen-space scroll displacement (px) for motion-blur taps
   let doomPulseT = 0;
   const prevCv = mkCanvas(2, 2), prevCtx = prevCv.getContext('2d');
   let prevFrameValid = false;
 
   function motionBlurAlpha() {
     if (!meta.motionblur || reduceMotion || meta.quality === 'low' || autoScale < 1) return 0;
-    if (gameState === 'title') return 0;
+    if (gameState === 'title') return 0.12;
     const sp = Math.hypot(player.vx, player.vy);
-    let a = 0.03 + clamp((sp - 9) / 28, 0, 1) * 0.16 + clamp(Math.abs(camVelSmooth) - 2, 0, 32) * 0.0048;
-    if (supernovaTimer > 0 || goldTimer > 0) a += 0.06;
-    return a < 0.055 ? 0 : clamp(a, 0, 0.34); // skip the full-screen pass when it'd be invisible
+    // Heavy blur: strong function of both probe speed and camera scroll speed.
+    let a = 0.1 + clamp((sp - 6) / 26, 0, 1) * 0.3 + clamp(Math.abs(camVelSmooth) - 1, 0, 34) * 0.009;
+    if (supernovaTimer > 0 || goldTimer > 0) a += 0.08;
+    return a < 0.07 ? 0 : clamp(a, 0, 0.62); // skip the full-screen passes when it'd be invisible
   }
 
   function capturePrevFrame() {
     if (motionBlurAlpha() <= 0 && !bloomOn()) return;
     // Half-resolution feedback buffer: motion-blur ghosts are soft by
     // nature, so quarter-pixels cost nothing visually and save bandwidth.
-    const pw = Math.max(2, Math.round(el.canvas.width * 0.35)), ph = Math.max(2, Math.round(el.canvas.height * 0.35));
+    const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
     if (prevCv.width !== pw || prevCv.height !== ph) {
       prevCv.width = pw; prevCv.height = ph;
     }
