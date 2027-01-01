@@ -3912,24 +3912,22 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     c.globalCompositeOperation = 'source-over';
     drawBackground(c);
 
-    // Background motion blur (velocity-gather, GPU-Gems style): smear THIS
-    // frame's backdrop along the scroll vector over a ~1/20s shutter.
-    // Zero temporal delay, and the gameplay layer drawn next stays sharp.
+    // Background motion blur (velocity-gather, GPU-Gems style): taps trail
+    // BEHIND the scroll direction only, so leading edges stay sharp and
+    // features streak like an open shutter — no symmetric defocus halo.
     captureBgFrame();
     const mba = motionBlurAlpha();
     if (mba > 0 && bgPrevValid) {
       const bvx = blurVecX / 60, bvy = blurVecY / 60; // px per 1/60s shutter step
       c.save();
-      if (mba > 0.3) {
-        c.globalAlpha = mba * 0.2;
-        c.drawImage(bgPrevCv, -bvx * 2, -bvy * 2, W, H);
-        c.globalAlpha = mba * 0.2;
-        c.drawImage(bgPrevCv, bvx * 2, bvy * 2, W, H);
+      if (mba > 0.28) {
+        c.globalAlpha = mba * 0.1;
+        c.drawImage(bgPrevCv, -bvx * 3, -bvy * 3, W, H);
       }
-      c.globalAlpha = mba * 0.32;
+      c.globalAlpha = mba * 0.18;
+      c.drawImage(bgPrevCv, -bvx * 2, -bvy * 2, W, H);
+      c.globalAlpha = mba * 0.3;
       c.drawImage(bgPrevCv, -bvx, -bvy, W, H);
-      c.globalAlpha = mba * 0.32;
-      c.drawImage(bgPrevCv, bvx, bvy, W, H);
       c.restore();
     }
 
@@ -4981,7 +4979,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // never smear planets, the probe, or UI (the old whole-frame feedback did).
   function captureBgFrame() {
     if (motionBlurAlpha() <= 0) return;
-    const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
+    const pw = Math.max(2, Math.round(el.canvas.width * 0.75)), ph = Math.max(2, Math.round(el.canvas.height * 0.75));
     if (bgPrevCv.width !== pw || bgPrevCv.height !== ph) { bgPrevCv.width = pw; bgPrevCv.height = ph; }
     bgPrevCtx.setTransform(1, 0, 0, 1, 0, 0);
     bgPrevCtx.globalCompositeOperation = 'source-over';
@@ -4992,13 +4990,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function motionBlurAlpha() {
     if (!meta.motionblur || reduceMotion || meta.quality === 'low' || autoScale < 1) return 0;
-    if (gameState === 'title') return 0.14;
+    if (gameState === 'title') return 0.08;
     const sp = Math.hypot(player.vx, player.vy);
     // Background shutter blur: driven mainly by camera scroll velocity
     // (how fast the backdrop itself streams past), plus probe speed.
-    let a = 0.05 + clamp(Math.abs(camVelSmooth) / 30, 0, 1) * 0.42 + clamp((sp - 10) / 30, 0, 1) * 0.18;
-    if (supernovaTimer > 0 || goldTimer > 0) a += 0.07;
-    return a < 0.08 ? 0 : clamp(a, 0, 0.6); // skip the full-screen passes when it'd be invisible
+    let a = 0.04 + clamp(Math.abs(camVelSmooth) / 28, 0, 1) * 0.34 + clamp((sp - 12) / 30, 0, 1) * 0.12;
+    if (supernovaTimer > 0 || goldTimer > 0) a += 0.05;
+    return a < 0.08 ? 0 : clamp(a, 0, 0.5); // skip the full-screen passes when it'd be invisible
   }
 
   function capturePrevFrame() {
