@@ -1569,7 +1569,7 @@ h1 em{filter:none}
       if (!firstSkimShown) { firstSkimShown = true; addPopup(player.x, player.y + 1.9, 'SKIMMING', '#8ff7ff', 0.95); }
     }
 
-    const typeBoost = h.kind === 'blackhole' ? 2.35 : h.kind === 'giant' ? 2.0 : h.kind === 'ice' ? 5.5 : h.kind === 'repulsor' ? 4 : ORBIT_BOOST;
+    const typeBoost = h.kind === 'blackhole' ? 2.35 : h.kind === 'giant' ? 2.0 : h.kind === 'ice' ? 5.5 : h.kind === 'repulsor' ? 4 : h.style === 'gas' ? 2.15 : h.style === 'rock' ? 1.6 : ORBIT_BOOST;
     if (h.kind === 'verdant') { player.energy = Math.min(1, player.energy + 0.45 * dt); energyWarn25 = energyWarn10 = false; }
     orbitSpeed = Math.min(MAX_ORBIT_SPEED, orbitSpeed + typeBoost * (skimming ? ORBIT_BOOST_SKIM : 1) * dt);
 
@@ -1801,12 +1801,49 @@ h1 em{filter:none}
     }
   }
 
+  // Per-kind ambient atmosphere: snow off frost worlds, embers off hot
+  // ones, spores off verdant, motes spiralling into the void, belt dust…
+  function spawnAmbient(h) {
+    const effR = hazardEffR(h);
+    const a = Math.random() * TAU;
+    let x = 0, y = 0, vx = 0, vy = 0, life = 0.9, size = 0.06, color = '#ffffff', kind = 'ember', drag = 1.2;
+    const surf = off => { x = h.x + Math.cos(a) * (effR + off); y = h.y + Math.sin(a) * (effR + off); };
+    switch (h.kind) {
+      case 'ice': surf(0.3); vx = (Math.random() - 0.5) * 1.2; vy = -(0.8 + Math.random() * 1.4); color = '#dff6ff'; life = 1.4; size = 0.055; drag = 0.25; break;
+      case 'giant': case 'booster': surf(0.25); vx = (Math.random() - 0.5) * 1.4; vy = 1.8 + Math.random() * 3.2; color = h.kind === 'booster' ? '#ffd76a' : '#ff9a4a'; life = 1.1; drag = 0.5; break;
+      case 'verdant': surf(0.4); vx = (Math.random() - 0.5) * 0.8; vy = 0.6 + Math.random() * 1.1; color = '#8dffb0'; life = 1.6; size = 0.05; drag = 0.4; break;
+      case 'blackhole': {
+        surf(2.6 + Math.random() * 2.6);
+        const rr = Math.hypot(x - h.x, y - h.y) || 1;
+        const tx = -(y - h.y) / rr, ty = (x - h.x) / rr;
+        vx = tx * 3 - (x - h.x) / rr * 2.2; vy = ty * 3 - (y - h.y) / rr * 2.2;
+        color = '#c49bff'; kind = 'spark'; drag = 0.6; life = 1.1; break;
+      }
+      case 'cracked': surf(0.15); vx = (Math.random() - 0.5) * 1.6; vy = (Math.random() - 0.5) * 1.6; color = '#c9a37e'; life = 0.8; size = 0.07; drag = 1.6; break;
+      case 'repulsor': surf(0.5); vx = Math.cos(a) * (1.2 + Math.random() * 1.6); vy = Math.sin(a) * (1.2 + Math.random() * 1.6); color = '#ff9bc4'; kind = 'spark'; drag = 0.8; break;
+      case 'pulsar': surf(0.3); vx = (Math.random() - 0.5) * 2; vy = (Math.random() - 0.5) * 2; color = '#d6c6ff'; kind = 'spark'; life = 0.5; break;
+      case 'asteroid': {
+        const ba = h.belt ? h.belt.angle + Math.random() * TAU : a;
+        const br = h.belt ? h.belt.radius + (Math.random() - 0.5) * 1.2 : effR + 0.4;
+        x = h.x + Math.cos(ba) * br; y = h.y + Math.sin(ba) * br;
+        vx = (Math.random() - 0.5) * 0.8; vy = (Math.random() - 0.5) * 0.8;
+        color = '#ffb45f'; life = 1.2; size = 0.05; drag = 0.5; break;
+      }
+      default: // normal worlds differ by surface style
+        if (h.style === 'rock') { surf(0.2); vx = (Math.random() - 0.5) * 1.2; vy = (Math.random() - 0.5) * 1.2; color = '#b8a58a'; drag = 1.8; size = 0.07; }
+        else if (h.style === 'gas') { surf(0.35); vx = Math.cos(a + Math.PI / 2) * (1 + Math.random() * 1.6); vy = Math.sin(a + Math.PI / 2) * (1 + Math.random() * 1.6); color = h.pal.light; kind = 'spark'; life = 1.2; }
+        else { surf(0.35); vx = (Math.random() - 0.5) * 0.8; vy = 0.5 + Math.random(); color = '#a8e8b0'; life = 1.4; size = 0.05; drag = 0.4; }
+    }
+    particles.push({ x, y, vx, vy, life, max: life, size, color, kind, drag });
+  }
+
   function updateHazards(dt) {
     let anyDead = false;
     for (const h of hazards) {
       if (h.dead) continue;
       if (h.belt) h.belt.angle += h.belt.omega * dt;
       if (h.kind === 'pulsar') h.beam += 1.15 * dt;
+      if (autoScale > 0.55 && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * 7) spawnAmbient(h);
       if (h.kind === 'binary') {
         h.binAngle += h.binOmega * dt;
         h.x = h.anchorX + Math.cos(h.binAngle) * h.binSep;
@@ -2486,7 +2523,7 @@ h1 em{filter:none}
     }
     while (ghostHist.length > 14) ghostHist.shift();
     const spdNow = Math.hypot(player.vx, player.vy);
-    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && Math.random() < rawDt * 26) {
+    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && autoScale >= 0.8 && Math.random() < rawDt * 26) {
       particles.push({
         x: player.x - player.vx * 0.05, y: player.y - player.vy * 0.05,
         vx: player.vx * 0.25 + (Math.random() - 0.5) * 3, vy: player.vy * 0.25 + (Math.random() - 0.5) * 3,
@@ -2508,7 +2545,7 @@ h1 em{filter:none}
     const off = mod(cam.y * baseScale * 0.035 + time * 1.5, bgTileH);
     c.drawImage(bgTile, 0, off - bgTileH, W, bgTileH + 1);
     c.drawImage(bgTile, 0, off, W, bgTileH);
-    for (const dw of distantWorlds) {
+    for (const dw of autoScale < 0.7 ? [] : distantWorlds) {
       const span = H + 520;
       const wy = mod(dw.y0 * span + cam.y * baseScale * dw.par, span) - 260;
       const size = dw.sprite.width * (0.45 + dw.r * 5) * 0.8;
@@ -2852,6 +2889,30 @@ h1 em{filter:none}
         const pr = 1.26 + 0.06 * Math.sin(time * 6 + h.phase);
         c.globalAlpha = 0.5;
         c.drawImage(sprites.halo, x - R * pr, y - R * pr, R * 2 * pr, R * 2 * pr);
+        c.restore();
+      }
+
+      // Fresnel rim light on the lit limb (stronger mirror shine on repulsors).
+      c.save();
+      c.lineCap = 'round';
+      c.strokeStyle = rgbaArr(pal.light, h.kind === 'repulsor' ? 0.5 : 0.2);
+      c.lineWidth = lw(h.kind === 'repulsor' ? 3 : 2);
+      c.beginPath(); c.arc(x, y, R * 0.985, Math.PI * 0.42, Math.PI * 1.06); c.stroke();
+      c.restore();
+
+      // Frost glints twinkling across frozen surfaces.
+      if (h.kind === 'ice') {
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.lineCap = 'round';
+        for (let gi = 0; gi < 3; gi++) {
+          const ga = h.rot + time * h.spin + gi * 2.13 + h.phase;
+          const gx = x + Math.cos(ga) * R * 0.62, gy = y + Math.sin(ga) * R * 0.62;
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(time * 2.2 + gi * 1.7 + h.phase));
+          const s = 0.16 + 0.1 * tw;
+          c.strokeStyle = `rgba(230,250,255,${0.5 * tw})`; c.lineWidth = lw(1.4);
+          c.beginPath(); c.moveTo(gx - s, gy); c.lineTo(gx + s, gy); c.moveTo(gx, gy - s); c.lineTo(gx, gy + s); c.stroke();
+        }
         c.restore();
       }
 
@@ -3332,6 +3393,7 @@ h1 em{filter:none}
 
   // Near-field dust streaming past the camera (foreground depth).
   function drawForegroundDust(c) {
+    if (autoScale < 0.8) return;
     c.save();
     for (const m of dustMotes) {
       const y = mod(m.y * H + cam.y * baseScale * 0.55, H + 10) - 5;
@@ -3449,6 +3511,7 @@ h1 em{filter:none}
 
     drawForegroundDust(c);
     drawDoom(c);
+    capturePrevFrame(); // snapshot BEFORE bloom: prevCv is pre-bloom, so bloom can safely sample it
     drawBloom(c);
     drawPopups(c);
 
@@ -3483,7 +3546,6 @@ h1 em{filter:none}
       c.restore();
     }
 
-    capturePrevFrame();
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -4138,7 +4200,7 @@ h1 em{filter:none}
   }
 
   function capturePrevFrame() {
-    if (motionBlurAlpha() <= 0) return;
+    if (motionBlurAlpha() <= 0 && !bloomOn()) return;
     // Half-resolution feedback buffer: motion-blur ghosts are soft by
     // nature, so quarter-pixels cost nothing visually and save bandwidth.
     const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
@@ -4179,10 +4241,10 @@ h1 em{filter:none}
     if (!bloomOn()) return;
     const w = Math.max(2, Math.round(W / 7)), h = Math.max(2, Math.round(H / 7));
     if (bloomCv.width !== w || bloomCv.height !== h) { bloomCv.width = w; bloomCv.height = h; }
-    // NOTE: bloom must sample the CURRENT frame. Sampling prevCv (last
-    // frame, which already contains bloom) compounds additively each frame
-    // and blows out to solid colour within seconds.
-    bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(el.canvas, 0, 0, w, h);
+    // Bloom samples prevCv, captured this same frame BEFORE bloom ran, so
+    // there is no cross-frame compounding (the old blowout bug) — but the
+    // source is already half-resolution, saving a full-frame downscale.
+    bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(prevFrameValid ? prevCv : el.canvas, 0, 0, w, h);
     bloomCtx.globalCompositeOperation = 'multiply'; bloomCtx.drawImage(bloomCv, 0, 0);
     const spdB = Math.hypot(player.vx, player.vy);
     const bloomA = clamp(0.19 + clamp((spdB - 14) / 24, 0, 1) * 0.16 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.45);
@@ -4263,7 +4325,7 @@ h1 em{filter:none}
   }
 
   /* ═══════════════ v3: adaptive quality ═══════════════ */
-  let autoScale = 1, slowTime = 0, frameAvg = 16.7, minDt = 16.7;
+  let autoScale = 1, slowTime = 0, fastTime = 0, frameAvg = 16.7, minDt = 16.7;
   // Refresh-aware budget: fastest observed frame ≈ vsync interval, so a
   // 144 Hz display gets a ~10 ms budget instead of the old flat 19 ms.
   const frameBudget = () => clamp(minDt * 1.5, 6.5, 17.5);
@@ -4272,13 +4334,17 @@ h1 em{filter:none}
     const ms = dt * 1000;
     minDt = ms < minDt ? ms : minDt + (ms - minDt) * 0.003;
     frameAvg = lerp(frameAvg, ms, 0.08);
-    slowTime = frameAvg > frameBudget() ? slowTime + dt : Math.max(0, slowTime - dt * 2);
-    if (slowTime > 0.8 && autoScale > 0.45) { autoScale *= 0.8; slowTime = 0; frameAvg = 16.7; applyLayout(false); }
+    const budget = frameBudget();
+    slowTime = frameAvg > budget ? slowTime + dt : Math.max(0, slowTime - dt * 2);
+    if (slowTime > 0.8 && autoScale > 0.45) { autoScale *= 0.8; slowTime = 0; fastTime = 0; frameAvg = 16.7; applyLayout(false); return; }
+    // Recover quality slowly when the scene lightens up.
+    fastTime = frameAvg < budget * 0.72 ? fastTime + dt : 0;
+    if (fastTime > 4 && autoScale < 1) { autoScale = Math.min(1, autoScale * 1.18); fastTime = 0; applyLayout(false); }
   }
   function targetDpr(w, h) {
     const q = meta.quality;
     const cap = q === 'low' ? 1 : 2;
-    const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(2400000 / (w * h)));
+    const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(1900000 / (w * h)));
     return Math.max(0.6, base * (q === 'auto' ? autoScale : 1));
   }
   const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1 && frameAvg < frameBudget() * 1.35;
