@@ -203,6 +203,25 @@ h1 em{filter:none}
 @keyframes pipCharge{50%{opacity:.45}}
 body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality="low"] .icon-btn,body[data-quality="low"] .nav button,body[data-quality="low"] .ghost,body[data-quality="low"] #toast{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 @keyframes pipIn{0%{transform:scale(.3)}60%{transform:scale(1.55)}100%{transform:scale(1)}}
+/* ═════ UI motion pass: staggered cards, shine sweeps, pulses ═════ */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0}}
+body[data-state="over"] #overScreen .card>*,body[data-state="paused"] #pauseScreen .card>*{animation:fadeUp .5s cubic-bezier(.2,1.3,.35,1) both}
+body[data-state="over"] #overScreen .card>*:nth-child(2),body[data-state="paused"] #pauseScreen .card>*:nth-child(2){animation-delay:.06s}
+body[data-state="over"] #overScreen .card>*:nth-child(3),body[data-state="paused"] #pauseScreen .card>*:nth-child(3){animation-delay:.12s}
+body[data-state="over"] #overScreen .card>*:nth-child(4),body[data-state="paused"] #pauseScreen .card>*:nth-child(4){animation-delay:.18s}
+body[data-state="over"] #overScreen .card>*:nth-child(5),body[data-state="paused"] #pauseScreen .card>*:nth-child(5){animation-delay:.24s}
+body[data-state="over"] #overScreen .card>*:nth-child(6),body[data-state="paused"] #pauseScreen .card>*:nth-child(6){animation-delay:.3s}
+body[data-state="over"] #overScreen .card>*:nth-child(n+7),body[data-state="paused"] #pauseScreen .card>*:nth-child(n+7){animation-delay:.36s}
+#modal.open{animation:fadeIn .25s ease both}
+.cta::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-160%) skewX(-18deg);animation:ctaShine 3.4s ease-in-out infinite;pointer-events:none}
+@keyframes ctaShine{0%,55%{transform:translateX(-160%) skewX(-18deg)}85%,100%{transform:translateX(340%) skewX(-18deg)}}
+.combo-wrap.super #comboFill{animation:comboPulse .8s ease-in-out infinite}
+@keyframes comboPulse{50%{opacity:.6}}
+h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
+@keyframes titleFloat{to{transform:translateY(-5px)}}
+.nav button:hover,.ghost:hover{transform:translateY(-1px)}
+#dashCd .bar i{transition:width .18s linear}
 </style>
 </head>
 <body data-state="title" data-muted="false">
@@ -1873,6 +1892,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       if (p.life <= 0) { popups[i] = popups[popups.length - 1]; popups.pop(); continue; }
       p.y += p.rise * dt;
     }
+    if (particles.length > 420) particles.splice(0, particles.length - 420); // hard cap: bursts can't spiral fill cost
   }
 
   // Per-kind ambient atmosphere: snow off frost worlds, embers off hot
@@ -2528,7 +2548,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
     pickups = []; meteors = []; comets = []; seekers = []; buffs = {}; perks = {}; runDone = [];
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
-    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999;
+    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999; dashChargeT = 0; perfGrace = 0; slowTime = 0;
     eventTimer = 16; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = bestAltMeters;
     $('banner').classList.remove('show');
 
@@ -2734,18 +2754,26 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     // Three parallax star layers scrolling downward as the camera climbs.
     const scrollBase = cam.y * baseScale + time * 2.0;
     for (const layer of starLayers) {
-      for (const s of layer.stars) {
-        const x = s.x * W;
-        const y = mod(s.y * H + scrollBase * layer.par, H + 8) - 4;
-        c.globalAlpha = s.a * (0.72 + 0.28 * Math.sin(time * s.tw + s.ph));
-        c.fillStyle = s.color;
-        if (s.big) {
-          const len = s.s * 2.4;
-          c.fillRect(x - len, y - 0.4, len * 2, 0.8);
-          c.fillRect(x - 0.4, y - len, 0.8, len * 2);
-          c.beginPath(); c.arc(x, y, s.s * 0.9, 0, TAU); c.fill();
-        } else {
-          c.fillRect(x - s.s * 0.5, y - s.s * 0.5, s.s, s.s);
+      // Grouped by colour (built once): one fillStyle parse per colour per
+      // layer instead of per star.
+      if (!layer.byColor) {
+        layer.byColor = new Map();
+        for (const s of layer.stars) { if (!layer.byColor.has(s.color)) layer.byColor.set(s.color, []); layer.byColor.get(s.color).push(s); }
+      }
+      for (const [col, stars] of layer.byColor) {
+        c.fillStyle = col;
+        for (const s of stars) {
+          const x = s.x * W;
+          const y = mod(s.y * H + scrollBase * layer.par, H + 8) - 4;
+          c.globalAlpha = s.a * (0.72 + 0.28 * Math.sin(time * s.tw + s.ph));
+          if (s.big) {
+            const len = s.s * 2.4;
+            c.fillRect(x - len, y - 0.4, len * 2, 0.8);
+            c.fillRect(x - 0.4, y - len, 0.8, len * 2);
+            c.beginPath(); c.arc(x, y, s.s * 0.9, 0, TAU); c.fill();
+          } else {
+            c.fillRect(x - s.s * 0.5, y - s.s * 0.5, s.s, s.s);
+          }
         }
       }
     }
@@ -2993,7 +3021,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     const haloR = R * (h.kind === 'blackhole' ? 2.9 : 2.2) * (1 + 0.025 * Math.sin(time * 2 + h.phase));
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = 0.76;
+    c.globalAlpha = autoScale < 0.85 ? 0.5 : 0.76; // halo overdraw is a top fill cost on weak GPUs
     c.drawImage(sprites.halo, x - haloR, y - haloR, haloR * 2, haloR * 2);
     if (h.kind === 'booster' || h.kind === 'repulsor') {
       // Corona spikes (booster) or outward pulses (mirror star).
@@ -4486,7 +4514,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     if (motionBlurAlpha() <= 0 && !bloomOn()) return;
     // Half-resolution feedback buffer: motion-blur ghosts are soft by
     // nature, so quarter-pixels cost nothing visually and save bandwidth.
-    const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
+    const pw = Math.max(2, Math.round(el.canvas.width * 0.35)), ph = Math.max(2, Math.round(el.canvas.height * 0.35));
     if (prevCv.width !== pw || prevCv.height !== ph) {
       prevCv.width = pw; prevCv.height = ph;
     }
@@ -4522,7 +4550,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   const bloomCv = mkCanvas(2, 2), bloomCtx = bloomCv.getContext('2d');
   function drawBloom(c) {
     if (!bloomOn()) return;
-    const w = Math.max(2, Math.round(W / 7)), h = Math.max(2, Math.round(H / 7));
+    const w = Math.max(2, Math.round(W / 9)), h = Math.max(2, Math.round(H / 9));
     if (bloomCv.width !== w || bloomCv.height !== h) { bloomCv.width = w; bloomCv.height = h; }
     // Bloom samples prevCv, captured this same frame BEFORE bloom ran, so
     // there is no cross-frame compounding (the old blowout bug) — but the
@@ -4537,11 +4565,12 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   }
 
   let lastRail = '', lastPips = '', lastDashCd = '';
+  let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null;
   function updateRail() {
     const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : (i === dashes ? 'charging' : '')}"></i>`).join('');
-    if (pips !== lastPips) { lastPips = pips; $('dashPips').innerHTML = pips; }
+    if (pips !== lastPips) { lastPips = pips; (dashPipsEl ||= $('dashPips')).innerHTML = pips; }
     // Cooldown readout: live countdown + fill bar for the next charge.
-    const cdEl = $('dashCd');
+    const cdEl = dashCdEl ||= $('dashCd');
     if (cdEl) {
       const full = dashes >= dashMax();
       const cdMax = dashCooldownNow();
@@ -4558,9 +4587,10 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
       + Object.keys(buffs).filter(buffOn).map(id => `<span class="timed">${PICKUPS[id].icon} ${Math.ceil(buffs[id])}s</span>`).join('')
       + (shieldCharges > 0 ? `<span>🛡 ${shieldCharges}</span>` : '');
-    if (html !== lastRail) { lastRail = html; $('perkRail').innerHTML = html; }
+    if (html !== lastRail) { lastRail = html; (perkRailEl ||= $('perkRail')).innerHTML = html; }
     const b = '◆ ' + bank;
-    if ($('bankHud').textContent !== b) $('bankHud').textContent = b;
+    const bh = bankHudEl ||= $('bankHud');
+    if (bh.textContent !== b) bh.textContent = b;
   }
   let runStartBest = 0;
 
@@ -4594,14 +4624,16 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       }
     }
     for (const dw of distantWorlds) {
-      const r = Math.min(W, H) * 0.12, cv = mkCanvas(Math.ceil(r * 4), Math.ceil(r * 4)), d = cv.getContext('2d');
+      const r = Math.min(W, H) * 0.12, sw = Math.ceil(r * 4);
+      if (dw.sprite && dw.spriteW === sw) continue; // reuse across tile rebuilds (adaptive steps stay cheap)
+      const cv = mkCanvas(sw, sw), d = cv.getContext('2d');
       d.translate(r * 2, r * 2);
       if (dw.ring) { d.strokeStyle = rgbaArr(dw.rgb, 0.15); d.lineWidth = r * 0.16; d.beginPath(); d.ellipse(0, 0, r * 1.85, r * 0.5, 0, 0, TAU); d.stroke(); }
       const gr = d.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.08, 0, 0, r * 1.05);
       gr.addColorStop(0, rgbaArr(dw.rgb, 0.3)); gr.addColorStop(0.55, rgbaArr(dw.rgb, 0.12)); gr.addColorStop(1, rgbaArr(dw.rgb, 0.03));
       d.fillStyle = gr; d.beginPath(); d.arc(0, 0, r, 0, TAU); d.fill();
       d.strokeStyle = rgbaArr(dw.rgb, 0.24); d.lineWidth = 1.2; d.stroke();
-      dw.sprite = cv;
+      dw.sprite = cv; dw.spriteW = sw;
     }
   }
 
@@ -4623,7 +4655,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   }
 
   /* ═══════════════ v3: adaptive quality ═══════════════ */
-  let autoScale = (window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 900) ? 0.8 : 1, slowTime = 0, fastTime = 0, frameAvg = 16.7, minDt = 16.7;
+  let autoScale = (window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 900) ? 0.8 : 1, slowTime = 0, fastTime = 0, scaleCooldown = 0, perfGrace = 99, frameAvg = 16.7, minDt = 16.7;
   // Refresh-aware budget: fastest observed frame ≈ vsync interval, so a
   // 144 Hz display gets a ~10 ms budget instead of the old flat 19 ms.
   const frameBudget = () => clamp(minDt * 1.5, 6.5, 17.5);
@@ -4632,18 +4664,20 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     const ms = dt * 1000;
     minDt = ms < minDt ? ms : minDt + (ms - minDt) * 0.003;
     frameAvg = lerp(frameAvg, ms, 0.08);
+    perfGrace += dt; scaleCooldown -= dt;
+    if (perfGrace < 2) { slowTime = 0; return; } // startup prewarm jank shouldn't tank resolution
     const budget = frameBudget();
     slowTime = frameAvg > budget ? slowTime + dt : Math.max(0, slowTime - dt * 2);
-    if (slowTime > 0.8 && autoScale > 0.45) { autoScale *= 0.8; slowTime = 0; fastTime = 0; frameAvg = 16.7; applyLayout(false); return; }
+    if (slowTime > 0.8 && autoScale > 0.45 && scaleCooldown <= 0) { autoScale *= 0.8; slowTime = 0; fastTime = 0; scaleCooldown = 2.5; frameAvg = 16.7; applyLayout(false); return; }
     // Recover quality slowly when the scene lightens up.
     fastTime = frameAvg < budget * 0.72 ? fastTime + dt : 0;
-    if (fastTime > 4 && autoScale < 1) { autoScale = Math.min(1, autoScale * 1.18); fastTime = 0; applyLayout(false); }
+    if (fastTime > 4 && autoScale < 1 && scaleCooldown <= 0) { autoScale = Math.min(1, autoScale * 1.18); fastTime = 0; scaleCooldown = 2.5; applyLayout(false); }
   }
   function targetDpr(w, h) {
     const q = meta.quality;
     const cap = q === 'low' ? 1 : 2;
-    const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt((q === 'low' ? 900000 : 1900000) / (w * h)));
-    return Math.max(0.6, base * (q === 'auto' ? autoScale : 1));
+    const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt((q === 'low' ? 800000 : 1600000) / (w * h)));
+    return Math.max(0.4, base * (q === 'auto' ? autoScale : 1));
   }
   const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1 && frameAvg < frameBudget() * 1.35;
 
