@@ -921,6 +921,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   let waves = [];              // expanding rings
   const trail = [];            // ribbon samples {x, y, age}
   let genCount = 0;
+  let runFirstX = 0, runFirstY = START_PLANET_Y; // per-run first-planet placement (randomized in resetRun)
   let genLast = null;
   // (flux per planet is tracked on each hazard as h.fluxLeft)
 
@@ -1318,13 +1319,13 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 
     // ── Radius, palette and spacing for this kind. ──
     let r, paletteKey, dx, gap, tutorial = false;
-    if (idx === 0) { r = 2.5; paletteKey = 'cyan'; dx = 0; gap = 0; }
-    else if (idx === 1) { r = 2.35; paletteKey = 'violet'; dx = Math.min(4.4, B * 0.45); gap = 9.7; }
-    else if (idx === 2) { r = 2.15; paletteKey = 'magenta'; dx = -Math.min(3.7, B * 0.37); gap = 10.1; }
-    else if (idx === 3) { r = 2.5; paletteKey = 'ember'; dx = Math.min(2.5, B * 0.27); gap = 10.4; tutorial = true; }
-    else if (idx === 4) { r = STARTER_ASTEROID_R; paletteKey = 'amber'; dx = 0; gap = 10.1; }
-    else if (idx === 5) { r = 2.3; paletteKey = 'cyan'; dx = Math.min(4.0, B * 0.43); gap = 10.0; }
-    else if (idx === 6) { r = 1.5; paletteKey = 'void'; dx = -Math.min(2.9, B * 0.31); gap = 10.3; }
+    if (idx === 0) { r = 2.5 * (0.94 + Math.random() * 0.12); paletteKey = 'cyan'; dx = 0; gap = 0; }
+    else if (idx === 1) { r = 2.35 * (0.92 + Math.random() * 0.16); paletteKey = pickNormalPalette(prev.paletteKey); dx = (Math.random() < 0.5 ? -1 : 1) * Math.min(4.4, B * 0.45) * (0.65 + Math.random() * 0.5); gap = 9.7; }
+    else if (idx === 2) { r = 2.15 * (0.92 + Math.random() * 0.16); paletteKey = pickNormalPalette(prev.paletteKey); dx = (Math.random() < 0.5 ? -1 : 1) * Math.min(3.7, B * 0.37) * (0.65 + Math.random() * 0.5); gap = 10.1; }
+    else if (idx === 3) { r = 2.5 * (0.94 + Math.random() * 0.12); paletteKey = 'ember'; dx = (Math.random() < 0.5 ? -1 : 1) * Math.min(2.5, B * 0.27) * (0.6 + Math.random() * 0.7); gap = 10.4; tutorial = true; }
+    else if (idx === 4) { r = STARTER_ASTEROID_R * (0.94 + Math.random() * 0.12); paletteKey = 'amber'; dx = (Math.random() * 2 - 1) * 2.2; gap = 10.1; }
+    else if (idx === 5) { r = 2.3 * (0.92 + Math.random() * 0.16); paletteKey = pickNormalPalette(prev.paletteKey); dx = (Math.random() < 0.5 ? -1 : 1) * Math.min(4.0, B * 0.43) * (0.65 + Math.random() * 0.5); gap = 10.0; }
+    else if (idx === 6) { r = 1.5 * (0.92 + Math.random() * 0.16); paletteKey = 'void'; dx = (Math.random() < 0.5 ? -1 : 1) * Math.min(2.9, B * 0.31) * (0.65 + Math.random() * 0.5); gap = 10.3; }
     else {
       const special = { verdant: 'verdant', ice: 'ice', booster: 'gold', pulsar: 'pulsar', repulsor: 'rose' }[kind];
       if (special) { r = kind === 'pulsar' ? 1.5 + Math.random() * 0.25 : 2.0 + Math.random() * 0.45; paletteKey = special; }
@@ -1370,7 +1371,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 
     let x, y;
     if (!prev) {
-      x = 0; y = START_PLANET_Y;
+      x = clamp(runFirstX, -B + 7.5, B - 7.5); y = runFirstY;
     } else {
       const lo = -B + margin, hi = B - margin;
       if (lo > hi) x = 0; else x = clamp(prev.x + dx, lo, hi);
@@ -2487,6 +2488,8 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     shieldCharges = upgrades.shield > 0 ? 1 : 0;
     doomY = DOOM_START_Y; doomWarned = false;
     genLast = null; genCount = 0;
+    runFirstX = (Math.random() * 2 - 1) * 2.6;
+    runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
     pickups = []; meteors = []; comets = []; seekers = []; buffs = {}; perks = {}; runDone = [];
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
     bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999;
