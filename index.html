@@ -167,6 +167,14 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .upg-grid,.codex{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .upg-btn{text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:13px;padding:11px;min-width:0}
 .upg-btn:disabled{opacity:.5;cursor:default}.upg-btn:hover:not(:disabled){border-color:var(--gold)}
+.op-card{display:flex;flex-direction:column;font:inherit}
+.upg-main{background:none;border:0;color:inherit;font:inherit;text-align:left;padding:0;width:100%;cursor:pointer}
+.upg-main:disabled{opacity:.5;cursor:default}
+.op-state{margin-top:7px;align-self:stretch;text-align:center;font:800 9.5px var(--mono);letter-spacing:.24em;padding:5px 0;border-radius:99px;cursor:pointer;transition:transform .15s,background-color .2s,border-color .2s}
+.op-state.on{color:#ffe9b0;border:1px solid rgba(255,214,120,.75);background:rgba(255,190,90,.16)}
+.op-state.off{color:#ff9bc4;border:1px solid rgba(255,120,190,.45);background:rgba(255,80,150,.08)}
+.op-state:active{transform:scale(.95)}
+.op-card.op-off{opacity:.55;filter:saturate(.45)}
 .upg-btn b,.upg-btn small{display:block}.upg-btn b{font-size:13px}.upg-btn small{font-size:10.5px;color:var(--dim);margin:3px 0 7px;min-height:26px}
 .pips{display:flex;gap:3px;margin-bottom:6px}.pips i{width:15px;height:4px;border-radius:9px;background:rgba(160,200,255,.18)}.pips i.on{background:linear-gradient(90deg,#5ff3ff,#ffe27a)}
 .cost{font:800 11px var(--mono);color:var(--gold)}
@@ -1070,6 +1078,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases supercharge dash recharge', max: 3, costs: [1100, 2200, 4000] },
     { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash recharges 2s faster per level', max: 3, costs: [1000, 2100, 3750] },
   ];
+  // OP upgrades (defs with their own costs arrays) can be individually
+  // disabled in the Hangar — effects check opOn() before applying.
+  const opOn = id => !(meta.opOff && meta.opOff[id]);
   const SKIN_DEFS = [
     { id: 'gold', name: 'Solar Gold', reqAlt: 0, cost: 0 },
     { id: 'cyan', name: 'Plasma Cyan', reqAlt: 3000, cost: 0 },
@@ -1252,6 +1263,11 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const ups = UPG_DEFS.map(d => {
       const lvl = upgrades[d.id] || 0, maxL = d.max || 5, maxed = lvl >= maxL, cost = maxed ? 0 : (d.costs ? d.costs[lvl] : UPG_COSTS[lvl]);
       const pips = Array.from({ length: maxL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+      if (d.costs) { // OP upgrades: card wrapper + enable/disable toggle once owned
+        const off = !opOn(d.id);
+        const tog = lvl > 0 ? `<button type="button" class="op-state ${off ? 'off' : 'on'}" data-optoggle="${d.id}" aria-pressed="${!off}">${off ? 'DISABLED' : 'ENABLED'}</button>` : '';
+        return `<div class="upg-btn op-card${off ? ' op-off' : ''}"><button type="button" class="upg-main" data-upg="${d.id}" ${maxed || bank < cost ? 'disabled' : ''}><b>${d.name}</b><small>${d.desc}</small><span class="pips">${pips}</span><span class="cost">${maxed ? 'MAXED' : '◆ ' + cost}</span></button>${tog}</div>`;
+      }
       return `<button type="button" class="upg-btn" data-upg="${d.id}" ${maxed || bank < cost ? 'disabled' : ''}><b>${d.name}</b><small>${d.desc}</small><span class="pips">${pips}</span><span class="cost">${maxed ? 'MAXED' : '◆ ' + cost}</span></button>`;
     }).join('');
     const skins = SKIN_DEFS.map(s => {
@@ -1273,6 +1289,15 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     persistMeta(); renderHangars(true);
     Sound.chime('mult', Math.min(10, 3 + lvl * 2));
     vibrate([12, 30, 12]);
+  }
+
+  function toggleOp(id) {
+    meta.opOff = meta.opOff || {};
+    meta.opOff[id] = !meta.opOff[id];
+    saveMeta();
+    renderHangars(true);
+    Sound.tick(meta.opOff[id] ? 2 : 9);
+    vibrate(10);
   }
 
   function buyOrSelectSkin(id) {
@@ -1927,7 +1952,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           particles.push({ x: player.x, y: player.y, vx: Math.cos(ca) * cs, vy: Math.sin(ca) * cs, life: 0.35 + Math.random() * 0.3, max: 0.65, size: 0.06 + Math.random() * 0.07, color: Math.random() < 0.4 ? '#ffffff' : '#ff9fe6', kind: 'comet', drag: 1.6 });
         } }
       Sound.release(sp, true);
-      if (perfect) { Sound.perfect(perfectStreak); shake = Math.min(1, shake + 0.12); vibrate([16, 30, 16, 30, 28]); if (upgrades.adrenal && dashes < dashMax()) dashChargeT = Math.min(dashCooldownNow(), dashChargeT + 2.5 * upgrades.adrenal); }
+      if (perfect) { Sound.perfect(perfectStreak); shake = Math.min(1, shake + 0.12); vibrate([16, 30, 16, 30, 28]); if (opOn('adrenal') && upgrades.adrenal && dashes < dashMax()) dashChargeT = Math.min(dashCooldownNow(), dashChargeT + 2.5 * upgrades.adrenal); }
     } else {
       // Fully charged sideways/downward releases still shoot out fast.
       if (chargedTier > 0) {
@@ -2460,7 +2485,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const raw = DOOM_BASE_SPEED
       + clamp(altM / 18000, 0, 1) * 3.2
       + clamp(simTime / 240, 0, 1) * 1.6;
-    return Math.min(raw, 7) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (upgrades.voidward || 0)) * (challengeMode() ? 1.5 : 1);
+    return Math.min(raw, 7) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (opOn('voidward') ? (upgrades.voidward || 0) : 0)) * (challengeMode() ? 1.5 : 1);
   }
 
   // Planets break faster deeper into a run (capped): cracked fuses shrink
@@ -2655,7 +2680,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   function die(reason, rgb) {
     if (gameState !== 'playing') return;
     // Phoenix Core: death isn't final — rebirth once per level, per run.
-    if ((upgrades.phoenix || 0) > phoenixUsed) {
+    if (opOn('phoenix') && (upgrades.phoenix || 0) > phoenixUsed) {
       phoenixUsed++;
       player.energy = Math.max(player.energy, 0.5);
       player.x = clamp(player.x, -B + 2, B - 2);
@@ -4445,7 +4470,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         };
       },
       start() { startGame(); },
-      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, warpList: warps.map(w => ({ x: w.x, y: w.y })), dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10 }; },
+      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, warpList: warps.map(w => ({ x: w.x, y: w.y })), dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10, opOff: meta.opOff || {} }; },
       place(x, y, vx = 0, vy = 0) {
         tethered = null; skimming = false; orbitR = 0; orbitSpeed = 0; latchCooldown = 0;
         player.x = x; player.y = y; player.vx = vx; player.vy = vy;
@@ -4767,7 +4792,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {} };
   const challengeMode = () => !!meta.challenge;
   const CHALLENGE_BREAK_TIME = 2.2; // seconds of orbiting before ANY planet breaks in challenge mode
   const LS_META = 'solarDrift.meta.v2';
@@ -4924,6 +4949,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     else if (d.act === 'play') { Sound.init(); startGame(); }
     else if (d.act === 'menu') toMenu();
     else if (d.act === 'resume') resumeGame();
+    else if (d.optoggle) toggleOp(d.optoggle);
     else if (d.upg) buyUpgrade(d.upg);
     else if (d.skin) buyOrSelectSkin(d.skin);
     else if (d.mode) { meta.challenge = d.mode === 'challenge'; saveMeta(); paintMode(); if (meta.challenge) vibrate([20, 40, 20]); }
@@ -4978,7 +5004,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // Point Defense (OP hangar upgrade): periodically zaps the nearest
   // meteor, mine, or seeker inside its radius for bonus points.
   function updatePointDefense(dt) {
-    const lvl = upgrades.ward || 0;
+    const lvl = opOn('ward') ? (upgrades.ward || 0) : 0;
     if (!lvl || gameState !== 'playing') return;
     pdTimer -= dt;
     if (pdTimer > 0) return;
@@ -5560,7 +5586,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
   const DASH_COOLDOWN = 15; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
-  const dashCooldownNow = () => challengeMode() ? 0.5 : Math.max(7, DASH_COOLDOWN - 2 * (upgrades.overdrive || 0));
+  const dashCooldownNow = () => challengeMode() ? 0.5 : Math.max(7, DASH_COOLDOWN - 2 * (opOn('overdrive') ? (upgrades.overdrive || 0) : 0));
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
   // holding instead latches. Tap side picks the bounce direction: tap on
