@@ -1567,7 +1567,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     if (isNew) vibrate(12);
     // Attach punch: camera kick-in, micro-hitstop on new worlds, and a spark
     // shower right at the surface grab point.
-    if (isNew) { zoomKick = Math.max(zoomKick, 0.055); hitstop = Math.max(hitstop, 0.018); }
+    if (isNew) { zoomKick = Math.max(zoomKick, 0.04 + 0.035 * clamp(freeSpeed / 26, 0, 1)); hitstop = Math.max(hitstop, 0.012 + 0.014 * clamp(freeSpeed / 26, 0, 1)); }
     else zoomKick = Math.max(zoomKick, 0.028);
     { const ddx = player.x - h.x, ddy = player.y - h.y, dd = Math.hypot(ddx, ddy) || 1;
       burst(h.x + ddx / dd * (effR + 0.1), h.y + ddy / dd * (effR + 0.1), isNew ? 12 : 6, [h.pal.accent, '#ffffff'], 2, 7, 0.45, 'spark'); }
@@ -1581,7 +1581,9 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     const effR = hazardEffR(h);
     const minR = effR + ORBIT_FLOOR;
     const wasSkimming = skimming;
-    orbitR = Math.max(minR, orbitR - SPIRAL_IN * (h.kind === 'ice' ? 0.16 : 1) * dt);
+    // Reel-in is velocity-based: quick bite at low orbit speed, gentler
+    // (wider, faster) arcs once you're carrying real momentum.
+    orbitR = Math.max(minR, orbitR - SPIRAL_IN * (h.kind === 'ice' ? 0.16 : 1) * clamp(17 / Math.max(orbitSpeed, 6), 0.72, 1.55) * dt);
     skimming = orbitR <= effR + SKIM_BAND + 1e-6;
     if (skimming && !wasSkimming) {
       // Entering the faint inner ring: a near-miss tremor + one-time cue.
@@ -1591,7 +1593,11 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 
     const typeBoost = h.kind === 'blackhole' ? 2.35 : h.kind === 'giant' ? 2.0 : h.kind === 'ice' ? 5.5 : h.kind === 'repulsor' ? 4 : h.style === 'gas' ? 2.15 : h.style === 'rock' ? 1.6 : ORBIT_BOOST;
     if (h.kind === 'verdant') { player.energy = Math.min(1, player.energy + 0.45 * dt); energyWarn25 = energyWarn10 = false; }
-    orbitSpeed = Math.min(MAX_ORBIT_SPEED, orbitSpeed + typeBoost * (skimming ? ORBIT_BOOST_SKIM : 1) * dt);
+    // Velocity-based pump: builds harder as speed grows, tapers near the cap
+    // instead of slamming into it.
+    const spdFrac = clamp(orbitSpeed / MAX_ORBIT_SPEED, 0, 1);
+    const pumpCurve = (0.5 + 1.1 * spdFrac) * (1 - 0.5 * spdFrac * spdFrac);
+    orbitSpeed = Math.min(MAX_ORBIT_SPEED, orbitSpeed + typeBoost * pumpCurve * (skimming ? ORBIT_BOOST_SKIM : 1) * dt);
 
     // ω = v_t / R  (rad/s); sign is orbit direction. θ += ω·dt.
     const omega = orbitDir * orbitSpeed / orbitR;
@@ -1721,7 +1727,8 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     if (perfect) { perfectStreak++; track('perfect'); track('streak', perfectStreak); } else perfectStreak = 0;
 
     if (boosted) {
-      let boost = SLING_BOOST * (wasSkim ? SKIM_SLING_EXTRA : 1);
+      // Velocity-based launch: faster orbits fling proportionally harder.
+      let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.22)) * (wasSkim ? SKIM_SLING_EXTRA : 1);
       if (perfect) boost *= PERFECT_BOOST;
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
       if (forged) { hyperTimer = 1.4; goldTimer = 0.9; }
@@ -1729,7 +1736,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
         releasedFrom.spent = true; boost *= 1.15; score += 120 * mult; track('charged');
         addPopup(player.x, player.y + 3, 'CHARGED LAUNCH', '#8dffb0', 1, true);
       }
-      const sp = Math.min(perfect || forged ? HYPER_CAP : MAX_SPEED, speed0 * boost);
+      const sp = Math.min(perfect || forged ? HYPER_CAP : MAX_SPEED, speed0 * boost + 1.6); // + flat kick so gentle releases still punch
       const k = sp / speed0;
       player.vx *= k; player.vy *= k;
       const pts = (perfect ? 150 * Math.min(5, perfectStreak) : wasSkim ? SKIM_SLING_SCORE : SLING_SCORE) * mult;
@@ -1745,16 +1752,17 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       }
       burst(player.x, player.y, 16, ['#8ff7ff', '#ffffff', '#ff7ade'], 4, 12, 0.6, 'comet');
       waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 4.0, life: 0.36, max: 0.36, color: wasSkim ? '#ffe27a' : '#8ff7ff', w: 0.11 });
-      shake = Math.min(1, shake + (wasSkim ? 0.26 : 0.2));
+      shake = Math.min(1, shake + (wasSkim ? 0.26 : 0.2) + clamp(sp * 0.003, 0, 0.12));
       flashRGB = wasSkim ? '255,224,150' : '130,235,255';
       flash = Math.max(flash, wasSkim ? 0.08 : 0.05);
       
       launches++;
       if (firstLaunchAt < 0) firstLaunchAt = simTime;
       // Launch punch: brief zoom-out kick + a cone of debris opposite the fling.
-      zoomKick = Math.min(zoomKick, perfect ? -0.07 : -0.04);
+      zoomKick = Math.min(zoomKick, -(perfect ? clamp(0.05 + sp * 0.0011, 0.06, 0.11) : clamp(0.03 + sp * 0.0008, 0.04, 0.08)));
       { const ba = Math.atan2(player.vy, player.vx) + Math.PI;
-        for (let ci = 0; ci < 12; ci++) {
+        const coneN = Math.round(clamp(10 + sp * 0.45, 12, 28));
+        for (let ci = 0; ci < coneN; ci++) {
           const ca = ba + (Math.random() - 0.5) * 0.9, cs = sp * (0.22 + Math.random() * 0.38);
           particles.push({ x: player.x, y: player.y, vx: Math.cos(ca) * cs, vy: Math.sin(ca) * cs, life: 0.35 + Math.random() * 0.3, max: 0.65, size: 0.06 + Math.random() * 0.07, color: Math.random() < 0.4 ? '#ffffff' : '#ff9fe6', kind: 'comet', drag: 1.6 });
         } }
@@ -1785,12 +1793,17 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       ax += dx / d * a; ay += dy / d * a;
     }
     const am = Math.hypot(ax, ay);
-    if (am > 14) { ax *= 14 / am; ay *= 14 / am; }
+    const sp0 = Math.hypot(player.vx, player.vy);
+    const capA = 11 + Math.min(11, sp0 * 0.32); // fast flybys can be bent harder
+    if (am > capA) { ax *= capA / am; ay *= capA / am; }
     player.vx += ax * dt; player.vy += ay * dt;
 
     const sp = Math.hypot(player.vx, player.vy);
     const capNow = maxSpeedNow();
-    if (sp > capNow) { const k = capNow / sp; player.vx *= k; player.vy *= k; }
+    if (sp > capNow) { // soft cap: bleed excess over ~0.4s instead of a hard wall
+      const spT = capNow + (sp - capNow) * Math.exp(-dt * 2.4);
+      const k = spT / sp; player.vx *= k; player.vy *= k;
+    }
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
@@ -2031,7 +2044,8 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     waves.push({ x: s.x, y: s.y, r0: 0.2, r1: 2.8, life: 0.35, max: 0.35, color: '#ffe27a', w: 0.08 });
     shake = Math.min(1, shake + 0.18);
     flashRGB = '255,224,150'; flash = Math.max(flash, 0.07);
-    
+    hitstop = Math.max(hitstop, clamp(0.018 + Math.hypot(player.vx, player.vy) * 0.0007, 0.018, 0.042));
+
     Sound.chime('shard', mult);
     Sound.tick(4 + mult);
     impactFx(s.x, s.y, '#ffe27a', 0.32);
@@ -2050,8 +2064,17 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     dx /= d; dy /= d;
     player.x = cx + dx * (hazardEffR(tethered || { kind: 'normal', r: 2 }) + 1.6);
     player.y = cy + dy * (hazardEffR(tethered || { kind: 'normal', r: 2 }) + 1.6);
-    const sp = Math.max(Math.hypot(player.vx, player.vy), 15);
-    player.vx = dx * sp; player.vy = dy * sp;
+    // Momentum bounce: reflect incoming velocity off the impact normal
+    // (plus a push), so saves fling you back the way you came in.
+    const ivx = player.vx, ivy = player.vy;
+    const vn = ivx * dx + ivy * dy;
+    let rvx, rvy;
+    if (vn < 0) { rvx = ivx - 2 * vn * dx; rvy = ivy - 2 * vn * dy; }
+    else { const isp = Math.max(Math.hypot(ivx, ivy), 15); rvx = dx * isp; rvy = dy * isp; }
+    rvx = rvx * 1.1 + dx * 4; rvy = rvy * 1.1 + dy * 4;
+    const rsp = Math.hypot(rvx, rvy);
+    if (rsp > HYPER_CAP) { rvx *= HYPER_CAP / rsp; rvy *= HYPER_CAP / rsp; }
+    player.vx = rvx; player.vy = rvy;
     player.energy = Math.max(0.18, player.energy - 0.2);
     addPopup(player.x, player.y + 1.9, 'SHIELD SAVE!', '#5ff3ff', 1.2, true);
     burst(player.x, player.y, 34, ['#9beaff', '#ffffff', '#5ff3ff'], 4, 16, 0.8, 'spark');
@@ -2069,12 +2092,14 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     const pts = 250 * mult;
     score += pts;
     addPopup(ax, ay + 1.2, 'SMASH +' + pts, '#ffb45c', 1.0, true);
-    burst(ax, ay, 26, ['#ffb45c', '#ff8a5c', '#ffe0a0', '#ffffff'], 3, 15, 0.8, 'comet');
+    const isp = Math.hypot(player.vx, player.vy);
+    burst(ax, ay, 26, ['#ffb45c', '#ff8a5c', '#ffe0a0', '#ffffff'], 3, 15 + isp * 0.5, 0.8, 'comet');
     waves.push({ x: ax, y: ay, r0: 0.3, r1: 3.2, life: 0.35, max: 0.35, color: '#ffb45c', w: 0.12 });
-    shake = Math.min(1, shake + 0.42);
+    shake = Math.min(1, shake + 0.42 + clamp(isp * 0.004, 0, 0.18));
+    hitstop = Math.max(hitstop, clamp(isp * 0.0012, 0.015, 0.05));
     chroma = Math.max(chroma, 0.5);
     Sound.crunch();
-    impactFx(ax, ay, '#ffb45c', 0.85);
+    impactFx(ax, ay, '#ffb45c', clamp(0.7 + isp / 45, 0.7, 1.7));
     vibrate([25, 20, 25]);
     Sound.explosion(0.55);
     addComboEvent(0.2);
@@ -2347,13 +2372,15 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     Sound.setHum(false);
 
     if (rgb) flashRGB = rgb.join(',');
-    hitstop = Math.max(hitstop, 0.05);
+    // Impact scales with how fast you hit: faster crash, bigger freeze + debris.
+    const ispD = Math.hypot(player.vx, player.vy);
+    hitstop = Math.max(hitstop, clamp(0.04 + ispD * 0.0012, 0.05, 0.09));
     shake = 1; flash = Math.max(flash, 0.3);
 
     // Probe shatters into comet shards + embers.
-    burst(player.x, player.y, 48, ['#8ff7ff', '#ffffff', '#7c9cff', '#ff6ad5'], 4, 20, 1.1, 'comet');
-    burst(player.x, player.y, 30, ['#ff6ad5', '#ffb0ee', '#8ff7ff'], 2, 11, 1.35, 'ember');
-    waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 7.5, life: 0.65, max: 0.65, color: '#8ff7ff', w: 0.26 });
+    burst(player.x, player.y, 48, ['#8ff7ff', '#ffffff', '#7c9cff', '#ff6ad5'], 4, 20 + ispD * 0.45, 1.1, 'comet');
+    burst(player.x, player.y, 30, ['#ff6ad5', '#ffb0ee', '#8ff7ff'], 2, 11 + ispD * 0.25, 1.35, 'ember');
+    waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 7.5 + ispD * 0.08, life: 0.65, max: 0.65, color: '#8ff7ff', w: 0.26 });
     waves.push({ x: player.x, y: player.y, r0: 0.2, r1: 4.2, life: 0.5, max: 0.5, color: '#ff6ad5', w: 0.16 });
 
     if (final > highScore) { highScore = final; newBest = true; saveHighScore(highScore); }
