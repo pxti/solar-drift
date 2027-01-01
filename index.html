@@ -353,7 +353,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const ORBIT_BOOST = 1.8;               // tangential acceleration while orbiting, wu/s²
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
   const MAX_ORBIT_SPEED = 48;
-  const MAX_SPEED = 110;
+  const MAX_SPEED = 76;                  // soft speed cap ≈ 5,500 km/h on the speedometer (wu/s × 72)
   const SLING_BOOST = 1.42;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
@@ -2887,9 +2887,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const spdNow = Math.hypot(player.vx, player.vy);
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
     setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
-    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / 120, 0, 1).toFixed(3) + ')';
+    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / 76, 0, 1).toFixed(3) + ')';
     el.speedo.classList.toggle('hi', kmh >= 3600);
-    el.speedo.classList.toggle('max', kmh >= 7200);
+    el.speedo.classList.toggle('max', kmh >= 5000);
   }
 
   function updateHint() {
