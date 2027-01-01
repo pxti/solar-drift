@@ -2034,7 +2034,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (p.life <= 0) { popups[i] = popups[popups.length - 1]; popups.pop(); continue; }
       p.y += p.rise * dt;
     }
-    const pCap = autoScale < 0.8 ? 180 : 420;
+    const pCap = challengeMode() ? 170 : (autoScale < 0.8 ? 180 : 420);
     if (particles.length > pCap) particles.splice(0, particles.length - pCap); // hard cap: bursts can't spiral fill cost
   }
 
@@ -2080,7 +2080,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (h.dead) continue;
       if (h.belt) h.belt.angle += h.belt.omega * dt;
       if (h.kind === 'pulsar') h.beam += 1.15 * dt;
-      if (autoScale > 0.55 && meta.quality !== 'low' && meta.particles && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * 7) spawnAmbient(h);
+      if (autoScale > 0.55 && meta.quality !== 'low' && meta.particles && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * (challengeMode() ? 3 : 7)) spawnAmbient(h);
       if (h.kind === 'binary') {
         h.binAngle += h.binOmega * dt;
         h.x = h.anchorX + Math.cos(h.binAngle) * h.binSep;
@@ -2798,6 +2798,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     pickups = []; meteors = []; comets = []; seekers = []; darters = []; snipers = []; bolts = []; buffs = {}; perks = {}; runDone = [];
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
     bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999; dashChargeT = 0; breachCharges = 0; perfGrace = 0; slowTime = 0;
+    if (challengeMode()) autoScale = Math.min(autoScale, 0.8); // challenge starts lean (no bloom/blur), earns quality back if frames allow
     eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = bestAltMeters;
     seekerTimer = 6; darterTimer = 5; sniperTimer = 9; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
     $('banner').classList.remove('show');
@@ -3008,7 +3009,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
     while (ghostHist.length > 14) ghostHist.shift();
     const spdNow = Math.hypot(player.vx, player.vy);
-    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && meta.particles && meta.speedfx && autoScale >= 0.8 && Math.random() < rawDt * 26) {
+    if (gameState === 'playing' && spdNow > 20 && !reduceMotion && meta.particles && meta.speedfx && autoScale >= 0.8 && Math.random() < rawDt * (challengeMode() ? 11 : 26)) {
       particles.push({
         x: player.x - player.vx * 0.05, y: player.y - player.vy * 0.05,
         vx: player.vx * 0.25 + (Math.random() - 0.5) * 3, vy: player.vy * 0.25 + (Math.random() - 0.5) * 3,
@@ -5132,7 +5133,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       sk.vx += (dx / dd * want - sk.vx) * Math.min(1, dt * 1.6);
       sk.vy += (dy / dd * want - sk.vy) * Math.min(1, dt * 1.6);
       sk.x += sk.vx * dt; sk.y += sk.vy * dt;
-      if (Math.random() < dt * 14) particles.push({ x: sk.x, y: sk.y, vx: -sk.vx * 0.2, vy: -sk.vy * 0.2, life: 0.35, max: 0.35, size: 0.07, color: '#ff3b3b', kind: 'ember', drag: 1 });
+      if (Math.random() < dt * (challengeMode() ? 7 : 14)) particles.push({ x: sk.x, y: sk.y, vx: -sk.vx * 0.2, vy: -sk.vy * 0.2, life: 0.35, max: 0.35, size: 0.07, color: '#ff3b3b', kind: 'ember', drag: 1 });
       if (dd < 0.9 + PLAYER_R) { seekers.splice(i, 1); hitHazardObject(sk.x, sk.y, 'STUNG BY A SEEKER'); if (gameState !== 'playing') return; continue; }
       if (sk.age > 14 || sk.y < doomY - 2) seekers.splice(i, 1);
     }
@@ -5148,7 +5149,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (dn.warn > 0) { dn.warn -= dt; if (dn.y < doomY - 2) darters.splice(i, 1); continue; }
       dn.x += dn.vx * dt;
       dn.y += Math.sin(time * 7 + dn.phase) * 1.1 * dt;
-      if (Math.random() < dt * 34) particles.push({ x: dn.x - dn.vx * 0.04, y: dn.y, vx: -dn.vx * 0.25, vy: (Math.random() - 0.5) * 2, life: 0.35, max: 0.35, size: 0.08, color: '#ff3b3b', kind: 'ember', drag: 1 });
+      if (Math.random() < dt * (challengeMode() ? 15 : 34)) particles.push({ x: dn.x - dn.vx * 0.04, y: dn.y, vx: -dn.vx * 0.25, vy: (Math.random() - 0.5) * 2, life: 0.35, max: 0.35, size: 0.08, color: '#ff3b3b', kind: 'ember', drag: 1 });
       if (Math.hypot(dn.x - player.x, dn.y - player.y) < 0.85 + PLAYER_R) { darters.splice(i, 1); hitHazardObject(dn.x, dn.y, 'IMPALED BY A DARTER'); if (gameState !== 'playing') return; continue; }
       if (Math.abs(dn.x) > B + 4 || dn.y < doomY - 2) darters.splice(i, 1);
     }
@@ -5182,7 +5183,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      if (Math.random() < dt * 36) particles.push({ x: b.x, y: b.y, vx: -b.vx * 0.15, vy: -b.vy * 0.15, life: 0.3, max: 0.3, size: 0.07, color: '#ff5040', kind: 'ember', drag: 1 });
+      if (Math.random() < dt * (challengeMode() ? 15 : 36)) particles.push({ x: b.x, y: b.y, vx: -b.vx * 0.15, vy: -b.vy * 0.15, life: 0.3, max: 0.3, size: 0.07, color: '#ff5040', kind: 'ember', drag: 1 });
       if (Math.hypot(b.x - player.x, b.y - player.y) < 0.55 + PLAYER_R) { bolts.splice(i, 1); hitHazardObject(b.x, b.y, 'SHOT DOWN BY A SNIPER'); if (gameState !== 'playing') return; continue; }
       if (b.life <= 0 || Math.abs(b.x) > B + 5 || b.y < doomY - 2) bolts.splice(i, 1);
     }
@@ -5194,7 +5195,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         continue;
       }
       m.y -= 24 * dt;
-      if (Math.random() < dt * 50) particles.push({ x: m.x + (Math.random() - 0.5), y: m.y + 0.6, vx: 0, vy: 4, life: 0.4, max: 0.4, size: 0.13, color: '#ff9a4a', kind: 'ember', drag: 1 });
+      if (Math.random() < dt * (challengeMode() ? 20 : 50)) particles.push({ x: m.x + (Math.random() - 0.5), y: m.y + 0.6, vx: 0, vy: 4, life: 0.4, max: 0.4, size: 0.13, color: '#ff9a4a', kind: 'ember', drag: 1 });
       if (Math.hypot(m.x - player.x, m.y - player.y) < 0.75 + PLAYER_R) { meteors.splice(i, 1); hitHazardObject(m.x, m.y, 'FLATTENED BY A METEOR'); if (gameState !== 'playing') return; continue; }
       if (m.y < cam.y - viewHNow() * 0.7) meteors.splice(i, 1);
     }
