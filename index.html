@@ -573,6 +573,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     let musicLevel = 0, musicPlaying = false, musicStep = 0, nextNoteT = 0;
     let chimeStep = 0, chimeLastT = -9;
     const MASTER_LEVEL = 0.62;
+    const volScale = () => (meta.masterVol ?? 80) / 80; // master volume setting (0..100 -> 0..1.25)
     const midi = n => 440 * Math.pow(2, (n - 69) / 12);
 
     function resumeAc() {
@@ -587,7 +588,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       try { ac = new AC(); } catch (_) { ac = null; return; }
 
       master = ac.createGain();
-      master.gain.value = muted ? 0 : MASTER_LEVEL;
+      master.gain.value = muted ? 0 : MASTER_LEVEL * volScale();
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -16; comp.knee.value = 20; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.22;
       master.connect(comp); comp.connect(ac.destination);
@@ -629,7 +630,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (!ostAudio) return;
       const want = musicPlaying && meta.music && !muted;
       if (want) {
-        ostAudio.volume = clamp((0.38 + musicLevel * 0.05) * ((meta.musicVol ?? 80) / 80), 0, 0.65);
+        ostAudio.volume = clamp((0.38 + musicLevel * 0.05) * ((meta.musicVol ?? 80) / 80) * volScale(), 0, 0.65);
         if (ostAudio.paused) { const p = ostAudio.play(); if (p && p.catch) p.catch(() => {}); }
       } else if (!ostAudio.paused) ostAudio.pause();
     }
@@ -727,8 +728,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (ac && master) {
         const t = ac.currentTime;
         master.gain.cancelScheduledValues(t);
-        master.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL, t, 0.025);
+        master.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL * volScale(), t, 0.025);
       }
+      syncOst();
+    }
+
+    function setMasterVol() {
+      if (ac && master && !muted) master.gain.setTargetAtTime(MASTER_LEVEL * volScale(), ac.currentTime, 0.03);
       syncOst();
     }
 
@@ -962,7 +968,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       tone({ freq: 52, slideTo: 30, type: 'sine', t: t + 0.16, dur: 0.18, gain: g * 0.7, attack: 0.008, wet: 0.1 });
     }
 
-    return { init, setMuted, setMusic, chime, latch, release, setHum, beep, warn, explosion, death, shatter, supernovaSfx, perfect, riser, crunch, whoosh, tick, doomPulse, thump, zap, setWind, ostState: () => ostAudio ? { ready: ostReady, paused: ostAudio.paused, t: Math.round(ostAudio.currentTime * 10) / 10, dur: Math.round(ostAudio.duration || 0) } : null };
+    return { init, setMuted, setMusic, chime, latch, release, setHum, beep, warn, explosion, death, shatter, supernovaSfx, perfect, riser, crunch, whoosh, tick, doomPulse, thump, zap, setWind, setMasterVol, ostState: () => ostAudio ? { ready: ostReady, paused: ostAudio.paused, t: Math.round(ostAudio.currentTime * 10) / 10, dur: Math.round(ostAudio.duration || 0), vol: Math.round((ostAudio.volume || 0) * 100) / 100 } : null };
   })();
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -4212,7 +4218,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         };
       },
       start() { startGame(); },
-      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10 }; },
+      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10 }; },
       place(x, y, vx = 0, vy = 0) {
         tethered = null; skimming = false; orbitR = 0; orbitSpeed = 0; latchCooldown = 0;
         player.x = x; player.y = y; player.vx = vx; player.vy = vy;
@@ -4534,7 +4540,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80 };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80 };
   const LS_META = 'solarDrift.meta.v2';
 
   function newMission() {
@@ -4625,7 +4631,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       body.innerHTML = meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
     } else if (modalKind === 'settings') {
       const row = (id, name, on) => `<button type="button" class="ghost toggle" style="width:100%" data-set="${id}"><span>${name}</span><span>${on ? 'ON' : 'OFF'}</span></button>`;
-      body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span>${meta.quality.toUpperCase()}</span></button>`;
+      body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + `<div class="ghost toggle slider-row"><span>Master volume</span><input type="range" min="0" max="100" step="1" value="${meta.masterVol ?? 80}" data-vol="master" aria-label="Master volume"><b>${meta.masterVol ?? 80}%</b></div>` + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span>${meta.quality.toUpperCase()}</span></button>`;
     } else {
       body.innerHTML = '<div class="codex">' + CODEX.map(e => `<div class="codex-item"><canvas width="92" height="92" data-k="${e[0]}"></canvas><div><b>${meta.seen.includes(e[0]) ? e[1] : '???'}</b><span>${meta.seen.includes(e[0]) ? e[2] : 'Climb higher to discover it.'}</span></div></div>`).join('') + '</div>';
       for (const cv of body.querySelectorAll('canvas')) {
@@ -4666,10 +4672,15 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       meta.musicVol = clamp(parseInt(s.value, 10) || 0, 0, 100);
       const b = s.nextElementSibling;
       if (b) b.textContent = meta.musicVol + '%';
+    } else if (s && s.dataset && s.dataset.vol === 'master') {
+      meta.masterVol = clamp(parseInt(s.value, 10) || 0, 0, 100);
+      const b = s.nextElementSibling;
+      if (b) b.textContent = meta.masterVol + '%';
+      Sound.setMasterVol();
     }
   });
   document.addEventListener('change', e => {
-    if (e.target && e.target.dataset && e.target.dataset.vol === 'music') saveMeta();
+    if (e.target && e.target.dataset && e.target.dataset.vol) saveMeta();
   });
 
   document.addEventListener('click', e => {
