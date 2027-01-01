@@ -127,7 +127,7 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .stats-row span{display:block;font:700 8px var(--mono);letter-spacing:.18em;color:var(--dim)}
 .stats-row b{font:800 15px var(--mono)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mission{text-align:left;background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
+.mission{text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:8px 11px}
 .mission>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;margin-bottom:6px}
 .mission b{color:var(--gold);white-space:nowrap;font-family:var(--mono)}
 .mission.done{border-color:var(--gold)}
@@ -152,7 +152,7 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.modal-head .btn-row{align-items:center}
 .bank-pill{font:800 12px var(--mono);color:var(--gold);border:1px solid rgba(255,214,120,.4);border-radius:99px;padding:4px 10px;white-space:nowrap}
 .upg-grid,.codex{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.upg-btn{text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:13px;padding:11px;min-width:0}
+.upg-btn{text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:13px;padding:11px;min-width:0}
 .upg-btn:disabled{opacity:.5;cursor:default}.upg-btn:hover:not(:disabled){border-color:var(--gold)}
 .upg-btn b,.upg-btn small{display:block}.upg-btn b{font-size:13px}.upg-btn small{font-size:10.5px;color:var(--dim);margin:3px 0 7px;min-height:26px}
 .pips{display:flex;gap:3px;margin-bottom:6px}.pips i{width:15px;height:4px;border-radius:9px;background:rgba(160,200,255,.18)}.pips i.on{background:linear-gradient(90deg,#5ff3ff,#ffe27a)}
@@ -160,7 +160,7 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
 .skin-btn{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:99px;padding:7px 13px;font:700 11px var(--mono)}
 .skin-btn.sel{border-color:var(--gold);color:var(--gold)}.skin-btn.locked{opacity:.5}
-.codex-item{display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:13px;padding:9px}
+.codex-item{display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:13px;padding:9px}
 .codex-item canvas{width:46px;height:46px;flex:0 0 46px}
 .codex-item b{display:block;font-size:12.5px}.codex-item span{font-size:10.5px;color:var(--dim);line-height:1.35;display:block}
 .toggle{display:flex;justify-content:space-between}
@@ -170,22 +170,23 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important}#banner.show{animation-duration:2.8s!important}}
 body:not([data-state="playing"]) #banner{display:none}.card .stack>.mission,.mission{width:100%;flex-shrink:0}#altitude{white-space:pre-line;line-height:1.5}.card>*{flex-shrink:0}
 /* ═════ Liquid glass ═════ */
-:root{--line:rgba(255,255,255,.18);--glass:linear-gradient(145deg,rgba(255,255,255,.15),rgba(255,255,255,.045) 42%,rgba(140,170,255,.08));
---rim:inset 1px 1px 0 rgba(255,255,255,.34),inset -1px -1px 0 rgba(255,255,255,.1),inset 0 12px 24px rgba(255,255,255,.04),0 10px 30px rgba(0,0,8,.35)}
+:root{--line:rgba(255,255,255,.27);--glass:linear-gradient(145deg,rgba(255,255,255,.085),rgba(255,255,255,.02) 42%,rgba(140,170,255,.05));
+--rim:inset 1px 1px 0 rgba(255,255,255,.42),inset -1px -1px 0 rgba(255,255,255,.14),inset 0 14px 28px rgba(255,255,255,.06),0 10px 30px rgba(0,0,8,.32)}
 .chip,.icon-btn,.nav button,.ghost,.card,.mission,.upg-btn,.skin-btn,.codex-item,.bank-pill,#perkRail span,.stats-row div{background:var(--glass);border:1px solid var(--line);box-shadow:var(--rim)}
-.chip,.icon-btn,#perkRail span{background-color:rgba(18,16,46,.38);backdrop-filter:none;-webkit-backdrop-filter:none}
+.chip,.icon-btn,#perkRail span{background-color:rgba(18,16,46,.26);backdrop-filter:none;-webkit-backdrop-filter:none}
 .chip{border-radius:22px}.icon-btn{border-radius:50%;width:40px;height:40px}
-.card{position:relative;border-radius:34px;background-color:rgba(20,18,52,.42);backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7)}
-.nav button,.ghost{border-radius:99px;background-color:rgba(24,20,60,.4);padding:13px 8px;transition:transform .18s,background-color .18s}
-.nav button:hover,.ghost:hover{background-color:rgba(120,130,220,.3);border-color:rgba(255,255,255,.4)}
+.card{position:relative;border-radius:34px;background-color:rgba(20,18,52,.28);backdrop-filter:blur(22px) saturate(1.9) brightness(1.06);-webkit-backdrop-filter:blur(22px) saturate(1.9) brightness(1.06)}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.11),transparent 36%);pointer-events:none}
+.nav button,.ghost{border-radius:99px;background-color:rgba(24,20,60,.26);padding:13px 8px;transition:transform .18s,background-color .18s}
+.nav button:hover,.ghost:hover{background-color:rgba(120,130,220,.22);border-color:rgba(255,255,255,.5)}
 .nav button:active,.ghost:active,.icon-btn:active{transform:scale(.95)}
 .nav button,#titleScreen .chip{backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6)}
 .cta{position:relative;overflow:hidden;flex-shrink:0;border-radius:99px;color:#fff;text-shadow:0 1px 8px rgba(0,0,30,.6);border:1px solid rgba(255,255,255,.45);
-background:linear-gradient(110deg,rgba(90,220,255,.42),rgba(150,120,255,.42) 55%,rgba(255,110,205,.42));box-shadow:var(--rim)}
+background:linear-gradient(110deg,rgba(90,220,255,.30),rgba(150,120,255,.30) 55%,rgba(255,110,205,.30));box-shadow:var(--rim)}
 .cta::before{content:"";position:absolute;left:8%;right:8%;top:2px;height:42%;border-radius:99px;background:linear-gradient(rgba(255,255,255,.2),transparent);pointer-events:none}
 #toast{white-space:normal;width:max-content;max-width:92vw;text-align:center}body[data-state="paused"] #toast{display:none}
 .upg-btn,.codex-item,.mission{border-radius:20px}.stats-row div{border-radius:18px}.rank-badge{border-radius:50%}
-.dim,#modal{background:rgba(4,3,18,.42)}
+.dim,#modal{background:rgba(4,3,18,.32)}
 h1 span{text-shadow:0 0 14px rgba(125,230,255,.35),0 4px 0 rgba(40,70,160,.4)}
 h1 em{filter:none}
 #score{text-shadow:0 0 12px rgba(102,226,255,.3),0 2px 8px #000}
@@ -1016,7 +1017,7 @@ h1 em{filter:none}
   }, { passive: false });
 
   function releasePointer(e) {
-    if (activePointers.delete(e.pointerId)) { syncInput(); if (!inputDown) lastReleaseAt = performance.now(); }
+    if (activePointers.delete(e.pointerId)) { syncInput(); if (!inputDown) onPlayRelease(); }
   }
   window.addEventListener('pointerup', releasePointer);
   window.addEventListener('pointercancel', releasePointer);
@@ -1045,12 +1046,13 @@ h1 em{filter:none}
 
   window.addEventListener('keyup', e => {
     if (!PRIMARY_KEYS.has(e.code)) return;
-    if (heldPrimary.delete(e.code)) { syncInput(); if (!inputDown) lastReleaseAt = performance.now(); }
+    if (heldPrimary.delete(e.code)) { syncInput(); if (!inputDown) onPlayRelease(); }
   });
 
   function dropAllInputs() {
     activePointers.clear();
     heldPrimary.clear();
+    holdDashPending = false;
     syncInput();
   }
   window.addEventListener('blur', () => { dropAllInputs(); if (gameState === 'playing') pauseGame(); });
@@ -2183,7 +2185,9 @@ h1 em{filter:none}
       if (!inputDown) releaseTether();
       else updateOrbit(dt);
     } else if (inputDown && latchCooldown <= 0) {
-      if (tryLatch()) updateOrbit(dt);
+      // A held press that outlasts the tap window is a latch, not a dash.
+      if (holdDashPending && performance.now() - pressAt > DASH_TAP_MS) holdDashPending = false;
+      if (!holdDashPending && tryLatch()) updateOrbit(dt);
     }
     if (gameState !== 'playing') { updateFx(dt); return; }
     // Combo decay: skim events refresh the timer in updateOrbit; expiry drops one tier.
@@ -4244,11 +4248,29 @@ h1 em{filter:none}
 
   /* ═══════════════ v3: dash, bumpers, mines, warps ═══════════════ */
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
+  let pressAt = 0, holdDashPending = false;
+  const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
   const dashMax = () => 1 + pk('dash');
 
+  // A press shortly after letting go only *arms* the dash. Releasing it as a
+  // quick tap fires the boost; holding it lets the tether latch instead.
   function onPlayPress() {
-    if (gameState !== 'playing' || tethered || dashes < 1) return;
+    if (gameState !== 'playing' || tethered || dashes < 1 || holdDashPending) return;
     if (performance.now() - lastReleaseAt > 300) return;
+    pressAt = performance.now(); holdDashPending = true;
+  }
+
+  function onPlayRelease() {
+    let dashed = false;
+    if (holdDashPending) {
+      const dur = performance.now() - pressAt;
+      holdDashPending = false;
+      if (dur < DASH_TAP_MS && gameState === 'playing' && !tethered && dashes >= 1) { doDash(); dashed = true; }
+    }
+    if (!dashed) lastReleaseAt = performance.now();
+  }
+
+  function doDash() {
     dashes--; lastReleaseAt = -9999; latchCooldown = 0.28;
     player.vy = Math.min(HYPER_CAP, Math.max(player.vy, 4) + 11);
     player.vx *= 0.75;
