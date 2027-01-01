@@ -53,7 +53,8 @@ body[data-mode="challenge"] .mode-badge{display:inline-block}
 #modeBest{text-align:center}
 body[data-state="title"] .boon-next,body[data-state="over"] .boon-next{display:none}
 .mode-panel-note{font-size:11px;line-height:1.4;color:#ffb06a;background:rgba(255,120,70,.09);border:1px solid rgba(255,140,90,.32);border-radius:12px;padding:8px 11px;text-align:left}
-#voidMeter{position:absolute;z-index:5;left:50%;bottom:max(44px,calc(env(safe-area-inset-bottom) + 38px));transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:4px 11px;border-radius:99px;background:rgba(10,7,32,.55);border:1px solid var(--line);font:700 9px var(--mono);letter-spacing:.12em;color:rgba(198,216,245,.8);pointer-events:none;transition:opacity .3s,border-color .25s,background-color .25s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#voidMeter{--vg:0;position:absolute;z-index:5;left:50%;bottom:max(44px,calc(env(safe-area-inset-bottom) + 38px));transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:4px 11px;border-radius:99px;background:rgba(10,7,32,.55);border:1px solid var(--line);font:700 9px var(--mono);letter-spacing:.12em;color:rgba(198,216,245,.8);pointer-events:none;transition:opacity .3s,border-color .25s,background-color .25s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#voidMeter::before{content:"";position:absolute;inset:-12px;border-radius:99px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(200,130,255,.78) 0%,rgba(150,80,245,.42) 46%,rgba(120,50,220,0) 76%);filter:blur(5px);opacity:var(--vg,0)}
 body[data-state="title"] #voidMeter,body[data-state="over"] #voidMeter{opacity:0;visibility:hidden}
 #voidMeter .void-ico{color:#b45cff;font-size:9px}
 #voidMeter .void-cap{color:rgba(212,172,255,.9)}
@@ -3012,10 +3013,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const gapVoid = Math.max(0, player.y - doomY);
     const vm = voidMeterEl ||= $('voidMeter');
     if (vm) {
-      (voidFillEl ||= $('voidFill')).style.transform = 'scaleX(' + (1 - clamp(gapVoid / 36, 0, 1)).toFixed(3) + ')';
+      const closeness = clamp(1 - gapVoid / 36, 0, 1);
+      (voidFillEl ||= $('voidFill')).style.transform = 'scaleX(' + closeness.toFixed(3) + ')';
       setText(voidDistEl ||= $('voidDist'), Math.round(gapVoid * METERS_PER_UNIT).toLocaleString('en-US') + ' m');
       vm.classList.toggle('warn', gapVoid < 15 && gapVoid >= 7.5);
       vm.classList.toggle('danger', gapVoid < 7.5);
+      // Purple halo intensity ramps with proximity (plus a faster pulse up close).
+      const glow = Math.pow(closeness, 1.5) * (0.82 + 0.18 * Math.sin(time * (4 + 8 * closeness)));
+      if (Math.abs(glow - voidGlowShown) > 0.004) { voidGlowShown = glow; vm.style.setProperty('--vg', glow.toFixed(3)); }
     }
   }
 
@@ -5754,7 +5759,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   let lastRail = '', lastPips = '', lastDashCd = '';
   let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null, boonNextEl = null;
-  let voidMeterEl = null, voidFillEl = null, voidDistEl = null;
+  let voidMeterEl = null, voidFillEl = null, voidDistEl = null, voidGlowShown = -1;
   function updateRail() {
     const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : (i === dashes ? 'charging' : '')}"></i>`).join('');
     if (pips !== lastPips) { lastPips = pips; (dashPipsEl ||= $('dashPips')).innerHTML = pips; }
