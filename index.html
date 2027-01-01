@@ -178,12 +178,12 @@ body:not([data-state="playing"]) #banner{display:none}.card .stack>.mission,.mis
 .chip,.icon-btn,.nav button,.ghost,.card,.mission,.upg-btn,.skin-btn,.codex-item,.bank-pill,#perkRail span,.stats-row div{background:var(--glass);border:1px solid var(--line);box-shadow:var(--rim)}
 .chip,.icon-btn,#perkRail span{background-color:rgba(18,16,46,.26);backdrop-filter:none;-webkit-backdrop-filter:none}
 .chip{border-radius:22px}.icon-btn{border-radius:50%;width:40px;height:40px}
-.card{position:relative;border-radius:34px;background-color:rgba(20,18,52,.28);backdrop-filter:blur(22px) saturate(1.9) brightness(1.06);-webkit-backdrop-filter:blur(22px) saturate(1.9) brightness(1.06)}
+.card{position:relative;border-radius:34px;background-color:rgba(20,18,52,.28);backdrop-filter:blur(14px) saturate(1.7) brightness(1.05);-webkit-backdrop-filter:blur(14px) saturate(1.7) brightness(1.05)}
 .card::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.11),transparent 36%);pointer-events:none}
 .nav button,.ghost{border-radius:99px;background-color:rgba(24,20,60,.26);padding:13px 8px;transition:transform .18s,background-color .18s}
 .nav button:hover,.ghost:hover{background-color:rgba(120,130,220,.22);border-color:rgba(255,255,255,.5)}
 .nav button:active,.ghost:active,.icon-btn:active{transform:scale(.95)}
-.nav button,#titleScreen .chip{backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6)}
+.nav button,#titleScreen .chip{backdrop-filter:blur(10px) saturate(1.5);-webkit-backdrop-filter:blur(10px) saturate(1.5)}
 .cta{position:relative;overflow:hidden;flex-shrink:0;border-radius:99px;color:#fff;text-shadow:0 1px 8px rgba(0,0,30,.6);border:1px solid rgba(255,255,255,.45);
 background:linear-gradient(110deg,rgba(90,220,255,.30),rgba(150,120,255,.30) 55%,rgba(255,110,205,.30));box-shadow:var(--rim)}
 .cta::before{content:"";position:absolute;left:8%;right:8%;top:2px;height:42%;border-radius:99px;background:linear-gradient(rgba(255,255,255,.2),transparent);pointer-events:none}
@@ -1929,7 +1929,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (p.life <= 0) { popups[i] = popups[popups.length - 1]; popups.pop(); continue; }
       p.y += p.rise * dt;
     }
-    if (particles.length > 420) particles.splice(0, particles.length - 420); // hard cap: bursts can't spiral fill cost
+    const pCap = autoScale < 0.8 ? 180 : 420;
+    if (particles.length > pCap) particles.splice(0, particles.length - pCap); // hard cap: bursts can't spiral fill cost
   }
 
   // Per-kind ambient atmosphere: snow off frost worlds, embers off hot
@@ -2822,7 +2823,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
             const len = s.s * 2.4;
             c.fillRect(x - len, y - 0.4, len * 2, 0.8);
             c.fillRect(x - 0.4, y - len, 0.8, len * 2);
-            c.beginPath(); c.arc(x, y, s.s * 0.9, 0, TAU); c.fill();
+            if (autoScale >= 0.8) { c.beginPath(); c.arc(x, y, s.s * 0.9, 0, TAU); c.fill(); }
           } else {
             c.fillRect(x - s.s * 0.5, y - s.s * 0.5, s.s, s.s);
           }
@@ -3068,7 +3069,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     c.save();
     c.globalCompositeOperation = 'lighter';
     c.globalAlpha = autoScale < 0.85 ? 0.5 : 0.76; // halo overdraw is a top fill cost on weak GPUs
-    c.drawImage(sprites.halo, x - haloR, y - haloR, haloR * 2, haloR * 2);
+    if (!(autoScale < 0.6 && tethered !== h)) c.drawImage(sprites.halo, x - haloR, y - haloR, haloR * 2, haloR * 2);
     if (h.kind === 'booster' || h.kind === 'repulsor') {
       // Corona spikes (booster) or outward pulses (mirror star).
       if (h.kind === 'booster') {
@@ -3920,7 +3921,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (mba > 0 && bgPrevValid) {
       const bvx = blurVecX / 60, bvy = blurVecY / 60; // px per 1/60s shutter step
       c.save();
-      if (mba > 0.28) {
+      if (mba > 0.38) {
         c.globalAlpha = mba * 0.1;
         c.drawImage(bgPrevCv, -bvx * 3, -bvy * 3, W, H);
       }
@@ -4251,6 +4252,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   function drawBiomeWash(c) {
     const altM = cam.y * METERS_PER_UNIT;
     const [i, f] = biomeWeights(altM);
+    if (i === 0 && f === 0) return; // spawn zone: tile alone is the look (saves a full-screen pass)
     const drawPal = (p, alpha) => {
       if (alpha <= 0.01) return;
       const g = c.createLinearGradient(0, 0, 0, H);
@@ -4979,7 +4981,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   // never smear planets, the probe, or UI (the old whole-frame feedback did).
   function captureBgFrame() {
     if (motionBlurAlpha() <= 0) return;
-    const pw = Math.max(2, Math.round(el.canvas.width * 0.75)), ph = Math.max(2, Math.round(el.canvas.height * 0.75));
+    const pw = Math.max(2, Math.round(el.canvas.width * 0.6)), ph = Math.max(2, Math.round(el.canvas.height * 0.6));
     if (bgPrevCv.width !== pw || bgPrevCv.height !== ph) { bgPrevCv.width = pw; bgPrevCv.height = ph; }
     bgPrevCtx.setTransform(1, 0, 0, 1, 0, 0);
     bgPrevCtx.globalCompositeOperation = 'source-over';
@@ -5039,7 +5041,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const bloomCv = mkCanvas(2, 2), bloomCtx = bloomCv.getContext('2d');
   function drawBloom(c) {
     if (!bloomOn()) return;
-    const w = Math.max(2, Math.round(W / 9)), h = Math.max(2, Math.round(H / 9));
+    const w = Math.max(2, Math.round(W / 11)), h = Math.max(2, Math.round(H / 11));
     if (bloomCv.width !== w || bloomCv.height !== h) { bloomCv.width = w; bloomCv.height = h; }
     // Bloom samples prevCv, captured this same frame BEFORE bloom ran, so
     // there is no cross-frame compounding (the old blowout bug) — but the
@@ -5157,7 +5159,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (perfGrace < 2) { slowTime = 0; return; } // startup prewarm jank shouldn't tank resolution
     const budget = frameBudget();
     slowTime = frameAvg > budget ? slowTime + dt : Math.max(0, slowTime - dt * 2);
-    if (slowTime > 0.8 && autoScale > 0.45 && scaleCooldown <= 0) { autoScale *= 0.8; slowTime = 0; fastTime = 0; scaleCooldown = 2.5; frameAvg = 16.7; applyLayout(false); return; }
+    if (slowTime > 0.5 && autoScale > 0.45 && scaleCooldown <= 0) { autoScale *= 0.75; slowTime = 0; fastTime = 0; scaleCooldown = 2.5; frameAvg = 16.7; applyLayout(false); return; }
     // Recover quality slowly when the scene lightens up.
     fastTime = frameAvg < budget * 0.72 ? fastTime + dt : 0;
     if (fastTime > 4 && autoScale < 1 && scaleCooldown <= 0) { autoScale = Math.min(1, autoScale * 1.18); fastTime = 0; scaleCooldown = 2.5; applyLayout(false); }
@@ -5168,7 +5170,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt((q === 'low' ? 800000 : 1600000) / (w * h)));
     return Math.max(0.4, base * (q === 'auto' ? autoScale : 1));
   }
-  const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1 && frameAvg < frameBudget() * 1.35;
+  const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1 && frameAvg < frameBudget() * 1.15;
 
   /* ═══════════════ v3: dash, bumpers, mines, warps ═══════════════ */
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
