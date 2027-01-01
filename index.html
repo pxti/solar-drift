@@ -353,7 +353,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const ORBIT_BOOST = 1.8;               // tangential acceleration while orbiting, wu/s²
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
   const MAX_ORBIT_SPEED = 48;
-  const MAX_SPEED = 76;                  // soft speed cap ≈ 5,500 km/h on the speedometer (wu/s × 72)
+  const MAX_SPEED = 76;                  // Free-mode soft speed cap ≈ 5,500 km/h (wu/s × 72)
+  const NORMAL_SOFT_CAP = 5000 / 72;     // Normal-mode soft cap = 5,000 km/h
   const SLING_BOOST = 1.42;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
@@ -1095,7 +1096,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const tetherRangeNow = () => TETHER_RANGE + 0.38 * (upgrades.magnet || 0) + 0.7 * pk('reach');
   const comboWindow = () => COMBO_WINDOW + 2 * pk('combo');
   const shieldMaxNow = () => upgrades.shield > 0 ? 1 + Math.floor(upgrades.shield / 2) : 0;
-  const maxSpeedNow = () => hyperTimer > 0 ? HYPER_CAP : MAX_SPEED;
+  const maxSpeedNow = () => hyperTimer > 0 ? HYPER_CAP : (challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP);
   let maxAlt = 0;
   let maxMult = 1;
   let launches = 0;
@@ -1922,7 +1923,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (chargedTier > 0) boost *= CHARGED_MULT[chargedTier];
       if (forged) { hyperTimer = 1.4; goldTimer = 0.9; }
       if (chargedTier > 0) { hyperTimer = Math.max(hyperTimer, 0.5 + 0.35 * chargedTier); goldTimer = Math.max(goldTimer, 0.4 + 0.3 * chargedTier); }
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? HYPER_CAP : MAX_SPEED, speed0 * boost + 2.6); // + flat kick so gentle releases still punch
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? HYPER_CAP : maxSpeedNow(), speed0 * boost + 2.6); // + flat kick so gentle releases still punch
       const k = sp / speed0;
       player.vx *= k; player.vy *= k;
       const pts = (perfect ? 150 * Math.min(5, perfectStreak) : wasSkim ? SKIM_SLING_SCORE : SLING_SCORE) * mult;
@@ -2204,7 +2205,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       tethered = null; skimming = false; latchCooldown = 0.3;
       player.vx += nx * 6; player.vy += ny * 6;
       const sp = Math.hypot(player.vx, player.vy);
-      if (sp > MAX_SPEED) { player.vx *= MAX_SPEED / sp; player.vy *= MAX_SPEED / sp; }
+      const shoveCap = maxSpeedNow(); if (sp > shoveCap) { player.vx *= shoveCap / sp; player.vy *= shoveCap / sp; }
       Sound.setHum(false);
     }
 
@@ -2892,7 +2893,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const spdNow = Math.hypot(player.vx, player.vy);
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
     setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
-    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / 76, 0, 1).toFixed(3) + ')';
+    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / (challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP), 0, 1).toFixed(3) + ')';
     el.speedo.classList.toggle('hi', kmh >= 3600);
     el.speedo.classList.toggle('max', kmh >= 5000);
   }
@@ -3662,13 +3663,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (perfect) boost *= PERFECT_BOOST;
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
       if (chargedTier > 0) boost *= CM[chargedTier];
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? HYPER_CAP : MAX_SPEED, speed0 * boost + 2.6);
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? HYPER_CAP : maxSpeedNow(), speed0 * boost + 2.6);
       const k = sp / speed0; vx *= k; vy *= k;
     } else if (chargedTier > 0) {
       const csp = Math.min(HYPER_CAP, speed0 * CM[chargedTier] + 2);
       const k = csp / speed0; vx *= k; vy *= k;
     }
-    const capNow = (perfect || forged || chargedTier > 0 || hyperTimer > 0) ? HYPER_CAP : MAX_SPEED;
+    const capNow = (perfect || forged || chargedTier > 0 || hyperTimer > 0) ? HYPER_CAP : (challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP);
     const sdt = meta.quality === 'low' ? 1 / 30 : 1 / 45;
     const steps = meta.quality === 'low' ? 36 : 54;
     const tr = tetherRangeNow();
