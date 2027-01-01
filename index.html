@@ -3065,24 +3065,31 @@ h1 em{filter:none}
     c.save();
     c.globalCompositeOperation = 'lighter';
     c.lineCap = 'round'; c.lineJoin = 'round';
+    // Batch segments into quantized style buckets: one stroke per bucket
+    // (Path2D) instead of one beginPath/stroke per segment.
     for (let pass = 0; pass < 2; pass++) {
+      const buckets = new Map();
       for (let i = 1; i < trail.length; i++) {
         const p0 = trail[i - 1], p1 = trail[i];
         const a0 = clamp(p0.age / TRAIL_LIFE, 0, 1), a1 = clamp(p1.age / TRAIL_LIFE, 0, 1);
         const age = (a0 + a1) * 0.5;
         const fade = Math.pow(1 - age, 1.35);
         if (fade <= 0.01) continue;
-        const w0 = lerp(0.34, 0.04, a0), w1 = lerp(0.34, 0.04, a1);
-        const col = trailRgb(age);
-        if (pass === 0) {
-          c.strokeStyle = rgbaArr(col, 0.1 * fade);
-          c.lineWidth = Math.max(lw(1), (w0 + w1) * 0.5 * 3.2);
-        } else {
-          c.strokeStyle = rgbaArr(col, 0.8 * fade);
-          c.lineWidth = Math.max(lw(0.7), (w0 + w1) * 0.5);
+        const key = Math.min(5, Math.floor(fade * 6)) * 8 + Math.min(5, Math.floor(age * 6));
+        let b = buckets.get(key);
+        if (!b) {
+          const w0 = lerp(0.34, 0.04, a0), w1 = lerp(0.34, 0.04, a1);
+          const col = trailRgb(age);
+          b = {
+            path: new Path2D(),
+            style: pass === 0 ? rgbaArr(col, 0.1 * fade) : rgbaArr(col, 0.8 * fade),
+            width: pass === 0 ? Math.max(lw(1), (w0 + w1) * 0.5 * 3.2) : Math.max(lw(0.7), (w0 + w1) * 0.5),
+          };
+          buckets.set(key, b);
         }
-        c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+        b.path.moveTo(p0.x, p0.y); b.path.lineTo(p1.x, p1.y);
       }
+      for (const b of buckets.values()) { c.strokeStyle = b.style; c.lineWidth = b.width; c.stroke(b.path); }
     }
     c.restore();
   }
@@ -3423,7 +3430,7 @@ h1 em{filter:none}
 
     // Motion blur: ghost last frame (scaled by speed) under the new world.
     const mba = motionBlurAlpha();
-    if (mba > 0 && prevFrameValid && prevCv.width === el.canvas.width) {
+    if (mba > 0 && prevFrameValid) {
       c.save();
       c.globalAlpha = mba;
       c.drawImage(prevCv, 0, 0, W, H);
@@ -3590,7 +3597,7 @@ h1 em{filter:none}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(),
+          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale },
         };
       },
       start() { startGame(); },
@@ -3701,16 +3708,35 @@ h1 em{filter:none}
   }
 
   // Spinning globe: longitude strips are compressed toward the limb.
-  function drawGlobe(c, x, y, R, tex, spin, lw) {
-    const N = clamp(Math.round(R / lw(1) / 5), 8, 18), over = lw(0.8);
-    c.save();
-    c.beginPath(); c.arc(x, y, R, 0, TAU); c.clip();
-    const off = mod(spin, 1) * 256;
+  // Globes are quantized into 36 spin buckets and cached as single sprites
+  // (LRU, ~56 entries): one drawImage per planet per frame instead of 8–18
+  // texture strips. Spin advances slowly, so hit rate is very high.
+  const globeCache = new Map();
+  const texIds = new WeakMap();
+  let texSeq = 0;
+  function globeSprite(tex, bucket) {
+    let gid = texIds.get(tex);
+    if (!gid) { gid = ++texSeq; texIds.set(tex, gid); }
+    const ck = gid + '|' + bucket;
+    let spr = globeCache.get(ck);
+    if (spr) { globeCache.delete(ck); globeCache.set(ck, spr); return spr; }
+    const S = 256, cv = mkCanvas(S, S), g = cv.getContext('2d');
+    const R = S / 2, off = bucket / 36 * 256, N = 16, over = 2;
+    g.beginPath(); g.arc(R, R, R, 0, TAU); g.clip();
     for (let i = 0; i < N; i++) {
       const a0 = -Math.PI / 2 + Math.PI * i / N, a1 = -Math.PI / 2 + Math.PI * (i + 1) / N;
       const x0 = Math.sin(a0) * R, x1 = Math.sin(a1) * R;
-      c.drawImage(tex, off + i * 128 / N, 0, 128 / N, 128, x + x0, y - R, x1 - x0 + over, R * 2);
+      g.drawImage(tex, off + i * 128 / N, 0, 128 / N, 128, R + x0, 0, x1 - x0 + over, S);
     }
+    globeCache.set(ck, cv);
+    if (globeCache.size > 56) globeCache.delete(globeCache.keys().next().value);
+    return cv;
+  }
+  function drawGlobe(c, x, y, R, tex, spin, lw) {
+    const spr = globeSprite(tex, Math.floor(mod(spin, 1) * 36));
+    c.save();
+    c.beginPath(); c.arc(x, y, R, 0, TAU); c.clip();
+    c.drawImage(spr, x - R, y - R, R * 2, R * 2);
     c.restore();
   }
 
@@ -4104,22 +4130,25 @@ h1 em{filter:none}
 
   function motionBlurAlpha() {
     if (!meta.motionblur || reduceMotion || meta.quality === 'low' || autoScale < 1) return 0;
-    if (gameState === 'title') return 0.07;
+    if (gameState === 'title') return 0;
     const sp = Math.hypot(player.vx, player.vy);
     let a = 0.04 + clamp((sp - 9) / 28, 0, 1) * 0.2;
     if (supernovaTimer > 0 || goldTimer > 0) a += 0.07;
-    return clamp(a, 0, 0.3);
+    return a < 0.055 ? 0 : clamp(a, 0, 0.3); // skip the full-screen pass when it'd be invisible
   }
 
   function capturePrevFrame() {
     if (motionBlurAlpha() <= 0) return;
-    if (prevCv.width !== el.canvas.width || prevCv.height !== el.canvas.height) {
-      prevCv.width = el.canvas.width; prevCv.height = el.canvas.height;
+    // Half-resolution feedback buffer: motion-blur ghosts are soft by
+    // nature, so quarter-pixels cost nothing visually and save bandwidth.
+    const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
+    if (prevCv.width !== pw || prevCv.height !== ph) {
+      prevCv.width = pw; prevCv.height = ph;
     }
     prevCtx.setTransform(1, 0, 0, 1, 0, 0);
     prevCtx.globalCompositeOperation = 'source-over';
     prevCtx.globalAlpha = 1;
-    prevCtx.drawImage(el.canvas, 0, 0);
+    prevCtx.drawImage(el.canvas, 0, 0, pw, ph);
     prevFrameValid = true;
   }
 
@@ -4148,9 +4177,9 @@ h1 em{filter:none}
   const bloomCv = mkCanvas(2, 2), bloomCtx = bloomCv.getContext('2d');
   function drawBloom(c) {
     if (!bloomOn()) return;
-    const w = Math.max(2, Math.round(W / 5)), h = Math.max(2, Math.round(H / 5));
+    const w = Math.max(2, Math.round(W / 7)), h = Math.max(2, Math.round(H / 7));
     if (bloomCv.width !== w || bloomCv.height !== h) { bloomCv.width = w; bloomCv.height = h; }
-    bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(el.canvas, 0, 0, w, h);
+    bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(prevFrameValid && meta.motionblur ? prevCv : el.canvas, 0, 0, w, h);
     bloomCtx.globalCompositeOperation = 'multiply'; bloomCtx.drawImage(bloomCv, 0, 0);
     const spdB = Math.hypot(player.vx, player.vy);
     const bloomA = clamp(0.19 + clamp((spdB - 14) / 24, 0, 1) * 0.16 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.55);
@@ -4231,12 +4260,17 @@ h1 em{filter:none}
   }
 
   /* ═══════════════ v3: adaptive quality ═══════════════ */
-  let autoScale = 1, slowTime = 0, frameAvg = 16.7;
+  let autoScale = 1, slowTime = 0, frameAvg = 16.7, minDt = 16.7;
+  // Refresh-aware budget: fastest observed frame ≈ vsync interval, so a
+  // 144 Hz display gets a ~10 ms budget instead of the old flat 19 ms.
+  const frameBudget = () => clamp(minDt * 1.5, 6.5, 17.5);
   function watchPerformance(dt) {
     if (meta.quality !== 'auto' || gameState !== 'playing' || dt <= 0) return;
-    frameAvg = lerp(frameAvg, dt * 1000, 0.05);
-    slowTime = frameAvg > 20 ? slowTime + dt : Math.max(0, slowTime - dt);
-    if (slowTime > 1.5 && autoScale > 0.55) { autoScale *= 0.82; slowTime = 0; frameAvg = 16.7; applyLayout(false); }
+    const ms = dt * 1000;
+    minDt = ms < minDt ? ms : minDt + (ms - minDt) * 0.003;
+    frameAvg = lerp(frameAvg, ms, 0.08);
+    slowTime = frameAvg > frameBudget() ? slowTime + dt : Math.max(0, slowTime - dt * 2);
+    if (slowTime > 0.8 && autoScale > 0.45) { autoScale *= 0.8; slowTime = 0; frameAvg = 16.7; applyLayout(false); }
   }
   function targetDpr(w, h) {
     const q = meta.quality;
@@ -4244,7 +4278,7 @@ h1 em{filter:none}
     const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(2400000 / (w * h)));
     return Math.max(0.6, base * (q === 'auto' ? autoScale : 1));
   }
-  const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1;
+  const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1 && frameAvg < frameBudget() * 1.35;
 
   /* ═══════════════ v3: dash, bumpers, mines, warps ═══════════════ */
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
