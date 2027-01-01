@@ -4382,7 +4382,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (c) c.classList.toggle('sel', !!meta.challenge);
     const hint = $('hint');
     if (hint) hint.textContent = meta.challenge
-      ? 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (1s cooldown) · CHALLENGE: every planet breaks — keep moving!'
+      ? 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (0.5s cooldown) · CHALLENGE: every planet breaks — keep moving!'
       : 'HOLD to tether · RELEASE to fling · DOUBLE-TAP to dash (15s cooldown)';
   }
 
@@ -5560,7 +5560,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
   const DASH_COOLDOWN = 15; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
-  const dashCooldownNow = () => challengeMode() ? 1 : Math.max(7, DASH_COOLDOWN - 2 * (upgrades.overdrive || 0));
+  const dashCooldownNow = () => challengeMode() ? 0.5 : Math.max(7, DASH_COOLDOWN - 2 * (upgrades.overdrive || 0));
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
   // holding instead latches. Tap side picks the bounce direction: tap on
