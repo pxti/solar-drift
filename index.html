@@ -326,7 +326,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const SPIRAL_IN = 1.75;                // tether reels the probe inward, wu/s
   const ORBIT_BOOST = 1.8;               // tangential acceleration while orbiting, wu/s²
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
-  const MAX_ORBIT_SPEED = 32;
+  const MAX_ORBIT_SPEED = 37;
   const MAX_SPEED = 48;
   const SLING_BOOST = 1.42;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
@@ -1577,21 +1577,19 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     let vt = Math.abs(L) / Math.max(dist, 0.01);
     const freeSpeed = Math.hypot(player.vx, player.vy);
     // Radial or slow arrivals still receive a lively orbit (never a dead stop).
-    vt = clamp(Math.max(vt, freeSpeed * 0.62, 8.5), 5.5, 28);
+    vt = clamp(Math.max(vt, freeSpeed * 0.62, 8.5), 5.5, 32);
 
-    // Orbit radius = distance from body centre. The magnetic tether clamps it
-    // to [core + ORBIT_FLOOR, core + LATCH_ORBIT_CAP]; arriving anywhere inside
-    // TETHER_RANGE pulls the probe straight in to that safe orbit. Clamping
-    // below the full tether length is what guarantees orbit zones never reach
-    // a neighbour's core or belt ring (see clearance rules in generateNext).
-    let maxR = effR + LATCH_ORBIT_CAP;
-    if (h.kind === 'asteroid' && h.belt) maxR = Math.min(maxR, h.belt.radius - 2.3);
-    maxR = Math.max(maxR, effR + ORBIT_FLOOR);
-    const R = clamp(dist, effR + ORBIT_FLOOR, maxR);
+    // Orbit radius = distance from body centre. NO radial snap on latch:
+    // start at the true distance and reel smoothly down to the safe orbit
+    // cap in updateOrbit (fast while above the cap, gentle spiral below).
+    // The cap still guarantees orbit zones never reach a neighbour's core
+    // or belt ring (see clearance rules in generateNext).
+    const R = Math.max(dist, effR + ORBIT_FLOOR);
 
     orbitR = R; orbitDir = dir; orbitSpeed = vt; orbitAngle = ang; skimming = false;
     player.x = cx + Math.cos(ang) * R;
     player.y = cy + Math.sin(ang) * R;
+    prevPlayer.x = player.x; prevPlayer.y = player.y; // kill render-interpolation streak
     latchSnap = 1;
     // Tangent for CCW motion = d/dθ (cosθ, sinθ) = (−sinθ, cosθ); CW flips both.
     player.vx = -Math.sin(ang) * vt * dir;
@@ -1638,9 +1636,19 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const effR = hazardEffR(h);
     const minR = effR + ORBIT_FLOOR;
     const wasSkimming = skimming;
-    // Reel-in is velocity-based: quick bite at low orbit speed, gentler
-    // (wider, faster) arcs once you're carrying real momentum.
-    orbitR = Math.max(minR, orbitR - SPIRAL_IN * (h.kind === 'ice' ? 0.16 : 1) * clamp(17 / Math.max(orbitSpeed, 6), 0.72, 1.55) * dt);
+    // Reel-in: while above the orbit cap (just latched from range) the
+    // tether winches in fast (exponential), then settles into the gentle
+    // velocity-based spiral below the cap (ice worlds barely tighten).
+    {
+      let capR = effR + LATCH_ORBIT_CAP;
+      if (h.kind === 'asteroid' && h.belt) capR = Math.min(capR, h.belt.radius - 2.3);
+      capR = Math.max(capR, minR);
+      const over = orbitR - capR;
+      const reel = over > 0
+        ? Math.max(SPIRAL_IN, over * 3.5)
+        : SPIRAL_IN * (h.kind === 'ice' ? 0.16 : 1) * clamp(17 / Math.max(orbitSpeed, 6), 0.72, 1.55);
+      orbitR = Math.max(minR, orbitR - reel * dt);
+    }
     skimming = orbitR <= effR + SKIM_BAND + 1e-6;
     if (skimming && !wasSkimming) {
       // Entering the faint inner ring: a near-miss tremor + one-time cue.
@@ -1654,7 +1662,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     // instead of slamming into it.
     const spdFrac = clamp(orbitSpeed / MAX_ORBIT_SPEED, 0, 1);
     const pumpCurve = (0.5 + 1.1 * spdFrac) * (1 - 0.5 * spdFrac * spdFrac);
-    orbitSpeed = Math.min(MAX_ORBIT_SPEED, orbitSpeed + typeBoost * pumpCurve * (skimming ? ORBIT_BOOST_SKIM : 1) * dt);
+    orbitSpeed = Math.min(MAX_ORBIT_SPEED, orbitSpeed + typeBoost * 1.15 * pumpCurve * (skimming ? ORBIT_BOOST_SKIM : 1) * dt); // +15% spin rate
 
     // ω = v_t / R  (rad/s); sign is orbit direction. θ += ω·dt.
     const omega = orbitDir * orbitSpeed / orbitR;
@@ -2753,7 +2761,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       camVelSmooth = lerp(camVelSmooth, clamp(cv, -70, 70), 0.25);
       prevCamYFast = cam.y;
       blurVecX = 0;
-      blurVecY = camVelSmooth * baseScale * cam.zoom * rawDt; // world scrolls down-screen as camera climbs
+      blurVecY = camVelSmooth * baseScale * cam.zoom; // px/sec of background scroll (down-screen as camera climbs)
     }
 
     // Probe afterimage history + high-speed streak particles.
@@ -3904,17 +3912,24 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     c.globalCompositeOperation = 'source-over';
     drawBackground(c);
 
-    // Heavy directional motion blur: multi-tap smear of the previous frame
-    // along the camera's scroll vector (objects streak along travel).
+    // Background motion blur (velocity-gather, GPU-Gems style): smear THIS
+    // frame's backdrop along the scroll vector over a ~1/20s shutter.
+    // Zero temporal delay, and the gameplay layer drawn next stays sharp.
+    captureBgFrame();
     const mba = motionBlurAlpha();
-    if (mba > 0 && prevFrameValid) {
+    if (mba > 0 && bgPrevValid) {
+      const bvx = blurVecX / 60, bvy = blurVecY / 60; // px per 1/60s shutter step
       c.save();
-      c.globalAlpha = mba * 0.55;
-      c.drawImage(prevCv, blurVecX * 2, blurVecY * 2, W, H);
-      c.globalAlpha = mba * 0.8;
-      c.drawImage(prevCv, blurVecX, blurVecY, W, H);
-      c.globalAlpha = mba;
-      c.drawImage(prevCv, 0, 0, W, H);
+      if (mba > 0.3) {
+        c.globalAlpha = mba * 0.2;
+        c.drawImage(bgPrevCv, -bvx * 2, -bvy * 2, W, H);
+        c.globalAlpha = mba * 0.2;
+        c.drawImage(bgPrevCv, bvx * 2, bvy * 2, W, H);
+      }
+      c.globalAlpha = mba * 0.32;
+      c.drawImage(bgPrevCv, -bvx, -bvy, W, H);
+      c.globalAlpha = mba * 0.32;
+      c.drawImage(bgPrevCv, bvx, bvy, W, H);
       c.restore();
     }
 
@@ -4955,19 +4970,35 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const ghostHist = [];
   let skimTickT = 0;
   let prevCamYFast = 0, camVelSmooth = 0;
-  let blurVecX = 0, blurVecY = 0; // per-frame screen-space scroll displacement (px) for motion-blur taps
+  let blurVecX = 0, blurVecY = 0; // screen-space scroll velocity (px/sec) for motion-blur taps
   let doomPulseT = 0;
   const prevCv = mkCanvas(2, 2), prevCtx = prevCv.getContext('2d');
   let prevFrameValid = false;
+  const bgPrevCv = mkCanvas(2, 2), bgPrevCtx = bgPrevCv.getContext('2d');
+  let bgPrevValid = false;
+  // Background-only snapshot for motion blur, taken right after
+  // drawBackground and BEFORE the gameplay layer — taps of this buffer can
+  // never smear planets, the probe, or UI (the old whole-frame feedback did).
+  function captureBgFrame() {
+    if (motionBlurAlpha() <= 0) return;
+    const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
+    if (bgPrevCv.width !== pw || bgPrevCv.height !== ph) { bgPrevCv.width = pw; bgPrevCv.height = ph; }
+    bgPrevCtx.setTransform(1, 0, 0, 1, 0, 0);
+    bgPrevCtx.globalCompositeOperation = 'source-over';
+    bgPrevCtx.globalAlpha = 1;
+    bgPrevCtx.drawImage(el.canvas, 0, 0, pw, ph);
+    bgPrevValid = true;
+  }
 
   function motionBlurAlpha() {
     if (!meta.motionblur || reduceMotion || meta.quality === 'low' || autoScale < 1) return 0;
-    if (gameState === 'title') return 0.12;
+    if (gameState === 'title') return 0.14;
     const sp = Math.hypot(player.vx, player.vy);
-    // Heavy blur: strong function of both probe speed and camera scroll speed.
-    let a = 0.1 + clamp((sp - 6) / 26, 0, 1) * 0.3 + clamp(Math.abs(camVelSmooth) - 1, 0, 34) * 0.009;
-    if (supernovaTimer > 0 || goldTimer > 0) a += 0.08;
-    return a < 0.07 ? 0 : clamp(a, 0, 0.62); // skip the full-screen passes when it'd be invisible
+    // Background shutter blur: driven mainly by camera scroll velocity
+    // (how fast the backdrop itself streams past), plus probe speed.
+    let a = 0.05 + clamp(Math.abs(camVelSmooth) / 30, 0, 1) * 0.42 + clamp((sp - 10) / 30, 0, 1) * 0.18;
+    if (supernovaTimer > 0 || goldTimer > 0) a += 0.07;
+    return a < 0.08 ? 0 : clamp(a, 0, 0.6); // skip the full-screen passes when it'd be invisible
   }
 
   function capturePrevFrame() {
