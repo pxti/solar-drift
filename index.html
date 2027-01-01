@@ -195,6 +195,9 @@ h1 em{filter:none}
 #banner b{text-shadow:0 0 14px rgba(143,247,255,.5),0 2px 12px #000}
 #dashPips{display:flex;gap:5px;justify-content:center;margin-top:3px}
 #dashPips i{width:18px;height:5px;border-radius:9px;background:rgba(255,255,255,.16);animation:pipIn .3s cubic-bezier(.2,1.6,.35,1)}#dashPips i.on{background:#8ff7ff;box-shadow:0 0 8px rgba(143,247,255,.7)}
+#dashPips i.charging{background:rgba(143,247,255,.35);animation:pipCharge 1s ease-in-out infinite}
+@keyframes pipCharge{50%{opacity:.45}}
+body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality="low"] .icon-btn,body[data-quality="low"] .nav button,body[data-quality="low"] .ghost,body[data-quality="low"] #toast{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 @keyframes pipIn{0%{transform:scale(.3)}60%{transform:scale(1.55)}100%{transform:scale(1)}}
 </style>
 </head>
@@ -485,6 +488,7 @@ h1 em{filter:none}
     el.canvas.style.width = W + 'px';
     el.canvas.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    document.body.dataset.quality = meta.quality;
 
     // Fit a 23 × 35 unit reference viewport inside the window.
     baseScale = Math.min(W / WIDTH_UNITS, H / HEIGHT_UNITS);
@@ -1016,7 +1020,7 @@ h1 em{filter:none}
     try { el.canvas.setPointerCapture(e.pointerId); } catch (_) {}
     syncInput();
     Sound.init();
-    onPlayPress();
+    onPlayPress(e.clientX);
     handleFreshPress();
   }, { passive: false });
 
@@ -1549,7 +1553,7 @@ h1 em{filter:none}
     }
 
     discover(h.kind);
-    if (isNew) dashes = dashMax();
+    if (isNew) dashChargeT = Math.max(dashChargeT, DASH_COOLDOWN * 0.55); // latch speeds dash recharge (no instant refill)
     if (isNew) { track('latch'); if (h.kind === 'verdant') track('oasis'); }
     burst(player.x, player.y, isNew ? 14 : 7, [h.pal.accent, h.pal.light, '#ffffff'], 3, 8, 0.5, 'spark');
     waves.push({ x: h.x, y: h.y, r0: effR + 0.3, r1: effR + 3.4, life: 0.36, max: 0.36, color: h.pal.accent, w: 0.09 });
@@ -1861,7 +1865,7 @@ h1 em{filter:none}
       if (h.dead) continue;
       if (h.belt) h.belt.angle += h.belt.omega * dt;
       if (h.kind === 'pulsar') h.beam += 1.15 * dt;
-      if (autoScale > 0.55 && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * 7) spawnAmbient(h);
+      if (autoScale > 0.55 && meta.quality !== 'low' && Math.abs(h.y - cam.y) < viewHNow() * 0.66 + 6 && Math.random() < dt * 7) spawnAmbient(h);
       if (h.kind === 'binary') {
         h.binAngle += h.binOmega * dt;
         h.x = h.anchorX + Math.cos(h.binAngle) * h.binSep;
@@ -2238,6 +2242,7 @@ h1 em{filter:none}
     if (hyperTimer > 0) hyperTimer = Math.max(0, hyperTimer - dt);
     if (goldTimer > 0) goldTimer = Math.max(0, goldTimer - dt);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+    if (dashes < dashMax()) { dashChargeT += dt; if (dashChargeT >= DASH_COOLDOWN) { dashes++; dashChargeT = 0; } }
 
     if (tethered) {
       if (!inputDown) releaseTether();
@@ -2548,6 +2553,10 @@ h1 em{filter:none}
     latchSnap = latchSnap > 0.001 ? Math.max(0, latchSnap - rawDt * 4.5) : 0;
     zoomKick *= Math.exp(-rawDt * 7); if (Math.abs(zoomKick) < 0.001) zoomKick = 0;
 
+    // Camera scroll velocity feeds directional motion blur (map smears
+    // along its travel direction even at moderate probe speed).
+    if (rawDt > 0) { const cv = (cam.y - prevCamYFast) / rawDt; camVelSmooth = lerp(camVelSmooth, clamp(cv, -70, 70), 0.25); prevCamYFast = cam.y; }
+
     // Probe afterimage history + high-speed streak particles.
     const rpNow = computeRenderPlayer();
     ghostHist.push({ x: rpNow.x, y: rpNow.y, a: Math.atan2(rpNow.vy, rpNow.vx), age: 0, sp: Math.hypot(rpNow.vx, rpNow.vy) });
@@ -2579,7 +2588,7 @@ h1 em{filter:none}
     const off = mod(cam.y * baseScale * 0.035 + time * 1.5, bgTileH);
     c.drawImage(bgTile, 0, off - bgTileH, W, bgTileH + 1);
     c.drawImage(bgTile, 0, off, W, bgTileH);
-    for (const dw of autoScale < 0.7 ? [] : distantWorlds) {
+    for (const dw of (autoScale < 0.7 || meta.quality === 'low') ? [] : distantWorlds) {
       const span = H + 520;
       const wy = mod(dw.y0 * span + cam.y * baseScale * dw.par, span) - 260;
       const size = dw.sprite.width * (0.45 + dw.r * 5) * 0.8;
@@ -3214,7 +3223,7 @@ h1 em{filter:none}
     c.globalCompositeOperation = 'source-over';
 
     // Hull shield bubble (one per charge) + supernova aura.
-    if (shieldCharges > 0 && gameState === 'playing') {
+    if ((shieldCharges > 0 || invulnTimer > 0) && gameState === 'playing') {
       const shPulse = 0.75 + 0.25 * Math.sin(time * 6);
       c.save();
       c.globalCompositeOperation = 'lighter';
@@ -3439,7 +3448,7 @@ h1 em{filter:none}
 
   // Near-field dust streaming past the camera (foreground depth).
   function drawForegroundDust(c) {
-    if (autoScale < 0.8) return;
+    if (autoScale < 0.8 || meta.quality === 'low') return;
     c.save();
     for (const m of dustMotes) {
       const y = mod(m.y * H + cam.y * baseScale * 0.55, H + 10) - 5;
@@ -3571,7 +3580,7 @@ h1 em{filter:none}
 
     // Anime speed lines at high velocity.
     const spd = Math.hypot(rp.vx, rp.vy);
-    if (spd > 19 && gameState === 'playing') {
+    if (spd > 19 && gameState === 'playing' && meta.quality !== 'low') {
       const k = clamp((spd - 19) / 18, 0, 1);
       c.save();
       c.globalCompositeOperation = 'lighter';
@@ -3705,7 +3714,7 @@ h1 em{filter:none}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000 },
+          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
         };
       },
       start() { startGame(); },
@@ -3828,7 +3837,7 @@ h1 em{filter:none}
     const ck = gid + '|' + bucket;
     let spr = globeCache.get(ck);
     if (spr) { globeCache.delete(ck); globeCache.set(ck, spr); return spr; }
-    const S = 256, cv = mkCanvas(S, S), g = cv.getContext('2d');
+    const S = meta.quality === 'low' ? 128 : 256, cv = mkCanvas(S, S), g = cv.getContext('2d');
     const R = S / 2, off = bucket / 36 * 256, N = 16, over = 2;
     g.beginPath(); g.arc(R, R, R, 0, TAU); g.clip();
     for (let i = 0; i < N; i++) {
@@ -4232,6 +4241,7 @@ h1 em{filter:none}
   /* ═══════════════ Motion blur + probe afterimages ═══════════════ */
   const ghostHist = [];
   let skimTickT = 0;
+  let prevCamYFast = 0, camVelSmooth = 0;
   let doomPulseT = 0;
   const prevCv = mkCanvas(2, 2), prevCtx = prevCv.getContext('2d');
   let prevFrameValid = false;
@@ -4240,9 +4250,9 @@ h1 em{filter:none}
     if (!meta.motionblur || reduceMotion || meta.quality === 'low' || autoScale < 1) return 0;
     if (gameState === 'title') return 0;
     const sp = Math.hypot(player.vx, player.vy);
-    let a = 0.04 + clamp((sp - 9) / 28, 0, 1) * 0.2;
-    if (supernovaTimer > 0 || goldTimer > 0) a += 0.07;
-    return a < 0.055 ? 0 : clamp(a, 0, 0.3); // skip the full-screen pass when it'd be invisible
+    let a = 0.03 + clamp((sp - 9) / 28, 0, 1) * 0.16 + clamp(Math.abs(camVelSmooth) - 2, 0, 32) * 0.0048;
+    if (supernovaTimer > 0 || goldTimer > 0) a += 0.06;
+    return a < 0.055 ? 0 : clamp(a, 0, 0.34); // skip the full-screen pass when it'd be invisible
   }
 
   function capturePrevFrame() {
@@ -4301,7 +4311,7 @@ h1 em{filter:none}
 
   let lastRail = '', lastPips = '';
   function updateRail() {
-    const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : ''}"></i>`).join('');
+    const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : (i === dashes ? 'charging' : '')}"></i>`).join('');
     if (pips !== lastPips) { lastPips = pips; $('dashPips').innerHTML = pips; }
     const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
       + Object.keys(buffs).filter(buffOn).map(id => `<span class="timed">${PICKUPS[id].icon} ${Math.ceil(buffs[id])}s</span>`).join('')
@@ -4371,7 +4381,7 @@ h1 em{filter:none}
   }
 
   /* ═══════════════ v3: adaptive quality ═══════════════ */
-  let autoScale = 1, slowTime = 0, fastTime = 0, frameAvg = 16.7, minDt = 16.7;
+  let autoScale = (window.matchMedia && matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 900) ? 0.8 : 1, slowTime = 0, fastTime = 0, frameAvg = 16.7, minDt = 16.7;
   // Refresh-aware budget: fastest observed frame ≈ vsync interval, so a
   // 144 Hz display gets a ~10 ms budget instead of the old flat 19 ms.
   const frameBudget = () => clamp(minDt * 1.5, 6.5, 17.5);
@@ -4390,23 +4400,26 @@ h1 em{filter:none}
   function targetDpr(w, h) {
     const q = meta.quality;
     const cap = q === 'low' ? 1 : 2;
-    const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(1900000 / (w * h)));
+    const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt((q === 'low' ? 900000 : 1900000) / (w * h)));
     return Math.max(0.6, base * (q === 'auto' ? autoScale : 1));
   }
   const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1 && frameAvg < frameBudget() * 1.35;
 
   /* ═══════════════ v3: dash, bumpers, mines, warps ═══════════════ */
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
-  let pressAt = 0, holdDashPending = false;
+  let pressAt = 0, holdDashPending = false, dashDir = 0, dashChargeT = 0;
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
+  const DASH_COOLDOWN = 5.5; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
 
-  // A press shortly after letting go only *arms* the dash. Releasing it as a
-  // quick tap fires the boost; holding it lets the tether latch instead.
-  function onPlayPress() {
+  // A quick tap while airborne only *arms* the dash (releasing it fires);
+  // holding instead latches. Tap side picks the bounce direction: tap on
+  // the left half of the screen and you bounce RIGHT, and vice versa.
+  // Keyboard/center taps fall back to escaping the nearest world.
+  function onPlayPress(x) {
     if (gameState !== 'playing' || tethered || dashes < 1 || holdDashPending) return;
-    if (performance.now() - lastReleaseAt > 300) return;
     pressAt = performance.now(); holdDashPending = true;
+    dashDir = (typeof x === 'number' && W > 0 && Math.abs(x / W - 0.5) > 0.08) ? (x < W * 0.5 ? 1 : -1) : 0;
   }
 
   function onPlayRelease() {
@@ -4421,14 +4434,47 @@ h1 em{filter:none}
 
   function doDash() {
     dashes--; lastReleaseAt = -9999; latchCooldown = 0.28;
-    player.vy = Math.min(HYPER_CAP, Math.max(player.vy, 4) + 11);
-    player.vx *= 0.75;
-    hyperTimer = Math.max(hyperTimer, 0.6);
-    addPopup(player.x, player.y + 1.6, 'DASH', '#8ff7ff', 0.8, true);
-    burst(player.x, player.y - 0.4, 18, ['#8ff7ff', '#ffffff'], 3, 11, 0.5, 'comet');
-    waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 3, life: 0.3, max: 0.3, color: '#8ff7ff', w: 0.12 });
-    track('dash');
+    if (dashes < dashMax()) dashChargeT = 0;
+    const saved = player.vy < -6 || player.y - doomY < 7;
+    let dir = dashDir;
+    if (!dir) {
+      let bestD = Infinity, away = player.x <= 0 ? 1 : -1;
+      for (const h of hazards) {
+        if (h.dead) continue;
+        const dd = Math.abs(h.x - player.x);
+        if (dd < bestD) { bestD = dd; away = player.x >= h.x ? 1 : -1; }
+      }
+      dir = away;
+    }
+    // Directional burst: mostly up, strongly sideways — a genuine save move.
+    const curSp = Math.hypot(player.vx, player.vy);
+    const dashSp = clamp(curSp + 17, 26, 42);
+    const tx = dir * 0.62 * dashSp, ty = 0.78 * dashSp;
+    player.vx = lerp(player.vx, tx, 0.78);
+    player.vy = lerp(player.vy, ty, 0.82);
+    const nsp = Math.hypot(player.vx, player.vy);
+    if (nsp > HYPER_CAP) { player.vx *= HYPER_CAP / nsp; player.vy *= HYPER_CAP / nsp; }
+    hyperTimer = Math.max(hyperTimer, 0.9);
+    goldTimer = Math.max(goldTimer, saved ? 0.9 : 0.55);
+    invulnTimer = Math.max(invulnTimer, saved ? 0.55 : 0.35); // phase through trouble briefly
+    zoomKick = Math.min(zoomKick, -0.08);
+    chroma = Math.max(chroma, saved ? 0.85 : 0.55);
+    flashRGB = '140,240,255'; flash = Math.max(flash, saved ? 0.2 : 0.12);
+    shake = Math.min(1, shake + (saved ? 0.4 : 0.24));
+    addPopup(player.x, player.y + 1.7, saved ? 'SAVE DASH!' : 'DASH!', saved ? '#ffe27a' : '#8ff7ff', saved ? 1.2 : 0.85, true);
+    // Directional debris cone opposite the dash + double shockwave.
+    const ba = Math.atan2(player.vy, player.vx) + Math.PI;
+    for (let ci = 0; ci < 22; ci++) {
+      const ca = ba + (Math.random() - 0.5) * 0.85, cs = 6 + Math.random() * 13;
+      particles.push({ x: player.x, y: player.y - 0.3, vx: Math.cos(ca) * cs, vy: Math.sin(ca) * cs, life: 0.4 + Math.random() * 0.35, max: 0.75, size: 0.07 + Math.random() * 0.08, color: Math.random() < 0.45 ? '#ffffff' : '#8ff7ff', kind: 'comet', drag: 1.5 });
+    }
+    waves.push({ x: player.x, y: player.y, r0: 0.35, r1: 4.6, life: 0.38, max: 0.38, color: '#8ff7ff', w: 0.16 });
+    waves.push({ x: player.x, y: player.y, r0: 0.25, r1: 3.1, life: 0.3, max: 0.3, color: '#ffffff', w: 0.1 });
+    Sound.whoosh();
+    Sound.riser();
     Sound.release(player.vy, true);
+    vibrate(saved ? [30, 30, 30, 30, 60] : [16, 30, 26]);
+    track('dash');
   }
 
   function grantBoon() {
