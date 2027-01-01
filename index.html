@@ -2562,7 +2562,12 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const raw = DOOM_BASE_SPEED
       + clamp(altM / 18000, 0, 1) * 3.2
       + clamp(simTime / 240, 0, 1) * 1.6;
-    return Math.min(raw, 7) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (opOn('voidward') ? (upgrades.voidward || 0) : 0)) * (challengeMode() ? 5 : 1); // Free mode: the Void is the only killer, and much faster
+    const ward = (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (opOn('voidward') ? (upgrades.voidward || 0) : 0));
+    // Free Mode: the Void is the only killer and never plateaus — on top of
+    // its ×5 base it keeps accelerating with run time (doubling every ~70s),
+    // so free runs always come to a head.
+    if (challengeMode()) return raw * 5 * (1 + simTime / 70) * ward;
+    return Math.min(raw, 7) * ward;
   }
 
   // Planets break faster deeper into a run (capped): cracked fuses shrink
