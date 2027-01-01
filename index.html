@@ -3091,7 +3091,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (h.kind === 'blackhole') {
       drawBlackHole(c, h, R, lw);
     } else {
-      drawGlobe(c, x, y, R, planetTexture(h.style, h.paletteKey, h.variant), h.rot / TAU + time * (0.018 + Math.abs(h.spin) * 0.25), lw);
+      drawGlobe(c, x, y, R, planetTexture(h.style, h.paletteKey, h.variant), h.rot / TAU + time * (0.055 + h.spin * 0.85) * (h.kind === 'giant' ? 1.6 : h.kind === 'booster' ? 1.4 : h.kind === 'ice' ? 0.7 : 1), lw);
       c.save(); c.translate(x, y); c.scale(1, -1); c.drawImage(sprites.shade, -R, -R, R * 2, R * 2); c.restore();
       if (h.kind === 'giant' && h.lit) {
         const k = 1 - clamp(h.fuse / GIANT_FUSE, 0, 1);
@@ -4173,7 +4173,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   // Spinning globe: longitude strips are compressed toward the limb.
   // Globes are quantized into 36 spin buckets and cached as single sprites
-  // (LRU, ~56 entries): one drawImage per planet per frame instead of 8–18
+  // (LRU, ~80 entries): one drawImage per planet per frame instead of 8–18
   // texture strips. Spin advances slowly, so hit rate is very high.
   const globeCache = new Map();
   const texIds = new WeakMap();
@@ -4193,7 +4193,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       g.drawImage(tex, off + i * 128 / N, 0, 128 / N, 128, R + x0, 0, x1 - x0 + over, S);
     }
     globeCache.set(ck, cv);
-    if (globeCache.size > 56) globeCache.delete(globeCache.keys().next().value);
+    if (globeCache.size > 80) globeCache.delete(globeCache.keys().next().value);
     return cv;
   }
   function drawGlobe(c, x, y, R, tex, spin, lw) {
