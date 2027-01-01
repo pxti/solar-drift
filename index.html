@@ -320,7 +320,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
   const HYPER_CAP = 54;                  // speed cap while HYPER (after Perfect / Boost Gate)
-  const CRACKED_FUSE = 0.92;             // seconds of orbiting before a Cracked planet shatters into shards
+  const CRACKED_FUSE = 0.78;             // seconds of orbiting before a Cracked planet shatters into shards
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
   const DOOM_BASE_SPEED = 2.05;          // wu/s at sea level, escalates with altitude (see doomSpeedNow)
   const UPG_COSTS = [15, 30, 55, 90, 140];
@@ -329,7 +329,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   const LS_BEST_ALT = 'solarDrift.bestAlt.v1';
   const LS_SKINS = 'solarDrift.skins.v1';
   const LS_SKIN_SEL = 'solarDrift.skinSel.v1';
-  const GIANT_FUSE = 4.24;               // seconds from ignition to supernova (keeps tickling if released)
+  const GIANT_FUSE = 3.6;                // seconds from ignition to supernova (keeps tickling if released)
   const GIANT_MIN_SCALE = 0.72;
   const SHARD_ENERGY = 0.34;
   const SHARD_RADIUS = 1.32;
@@ -953,6 +953,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   let distantWorlds = [];
   let dustMotes = [];
   let shardsRun = 0;
+  let phoenixUsed = 0, pdTimer = 0;
   let shieldCharges = 0;
   let bank = 0;
   let bestAltMeters = 0;
@@ -964,6 +965,11 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     { id: 'vacuum', name: 'Shard Vacuum', desc: 'pulls nearby shards in' },
     { id: 'core', name: 'Supernova Core', desc: 'slower drain, faster Fever' },
     { id: 'shield', name: 'Hull Shield', desc: 'absorbs a crash, recharges on new worlds' },
+    { id: 'phoenix', name: 'Phoenix Core', desc: '✦ OP: rebirth on death, once per level per run', max: 3, costs: [250, 500, 900] },
+    { id: 'ward', name: 'Point Defense', desc: '✦ OP: auto-destroys nearby meteors, mines & seekers', max: 3, costs: [200, 400, 700] },
+    { id: 'voidward', name: 'Doomward Plating', desc: '✦ OP: the Rising Void climbs 12% slower per level', max: 3, costs: [180, 360, 640] },
+    { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases supercharge dash recharge', max: 3, costs: [220, 440, 800] },
+    { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash recharges 2s faster per level', max: 3, costs: [200, 420, 750] },
   ];
   const SKIN_DEFS = [
     { id: 'gold', name: 'Solar Gold', reqAlt: 0, cost: 0 },
@@ -1127,8 +1133,8 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 
   function hangarHtml() {
     const ups = UPG_DEFS.map(d => {
-      const lvl = upgrades[d.id] || 0, maxed = lvl >= 5, cost = maxed ? 0 : UPG_COSTS[lvl];
-      const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+      const lvl = upgrades[d.id] || 0, maxL = d.max || 5, maxed = lvl >= maxL, cost = maxed ? 0 : (d.costs ? d.costs[lvl] : UPG_COSTS[lvl]);
+      const pips = Array.from({ length: maxL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
       return `<button type="button" class="upg-btn" data-upg="${d.id}" ${maxed || bank < cost ? 'disabled' : ''}><b>${d.name}</b><small>${d.desc}</small><span class="pips">${pips}</span><span class="cost">${maxed ? 'MAXED' : '◆ ' + cost}</span></button>`;
     }).join('');
     const skins = SKIN_DEFS.map(s => {
@@ -1141,8 +1147,10 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 
   function buyUpgrade(id) {
     const lvl = upgrades[id] || 0;
-    if (lvl >= 5) return;
-    const cost = UPG_COSTS[lvl];
+    const def = UPG_DEFS.find(x => x.id === id);
+    const maxL = (def && def.max) || 5;
+    if (lvl >= maxL) return;
+    const cost = def && def.costs ? def.costs[lvl] : UPG_COSTS[lvl];
     if (bank < cost) { Sound.warn(); return; }
     bank -= cost; upgrades[id] = lvl + 1;
     persistMeta(); renderHangars(true);
@@ -1558,7 +1566,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     }
 
     discover(h.kind);
-    if (isNew) dashChargeT = Math.max(dashChargeT, DASH_COOLDOWN * 0.55); // latch speeds dash recharge (no instant refill)
+    if (isNew) dashChargeT = Math.max(dashChargeT, dashCooldownNow() * 0.55); // latch speeds dash recharge (no instant refill)
     if (isNew) { track('latch'); if (h.kind === 'verdant') track('oasis'); }
     burst(player.x, player.y, isNew ? 14 : 7, [h.pal.accent, h.pal.light, '#ffffff'], 3, 8, 0.5, 'spark');
     waves.push({ x: h.x, y: h.y, r0: effR + 0.3, r1: effR + 3.4, life: 0.36, max: 0.36, color: h.pal.accent, w: 0.09 });
@@ -1767,7 +1775,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
           particles.push({ x: player.x, y: player.y, vx: Math.cos(ca) * cs, vy: Math.sin(ca) * cs, life: 0.35 + Math.random() * 0.3, max: 0.65, size: 0.06 + Math.random() * 0.07, color: Math.random() < 0.4 ? '#ffffff' : '#ff9fe6', kind: 'comet', drag: 1.6 });
         } }
       Sound.release(sp, true);
-      if (perfect) { Sound.perfect(perfectStreak); vibrate([16, 30, 16, 30, 28]); }
+      if (perfect) { Sound.perfect(perfectStreak); vibrate([16, 30, 16, 30, 28]); if (upgrades.adrenal && dashes < dashMax()) dashChargeT = Math.min(dashCooldownNow(), dashChargeT + 2.5 * upgrades.adrenal); }
     } else {
       burst(player.x, player.y, 7, ['#8595ff', '#c7d3ff'], 2, 6, 0.4, 'spark');
       shake = Math.min(1, shake + 0.06);
@@ -2180,7 +2188,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   // to camp on: keep climbing or be consumed. Worlds it swallows are lost.
   function doomSpeedNow() {
     const altM = maxAlt * METERS_PER_UNIT;
-    return (DOOM_BASE_SPEED + clamp(altM / 9000, 0, 1) * 2.35) * (1 - 0.15 * pk('anchor'));
+    return (DOOM_BASE_SPEED + clamp(altM / 9000, 0, 1) * 2.35) * (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (upgrades.voidward || 0));
   }
 
   function updateDoom(dt) {
@@ -2272,7 +2280,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     if (hyperTimer > 0) hyperTimer = Math.max(0, hyperTimer - dt);
     if (goldTimer > 0) goldTimer = Math.max(0, goldTimer - dt);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
-    if (dashes < dashMax()) { dashChargeT += dt; if (dashChargeT >= DASH_COOLDOWN) { dashes++; dashChargeT = 0; } }
+    if (dashes < dashMax()) { dashChargeT += dt; if (dashChargeT >= dashCooldownNow()) { dashes++; dashChargeT = 0; } }
 
     if (tethered) {
       if (!inputDown) releaseTether();
@@ -2308,6 +2316,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     updateShards(dt);
     updateGates();
     updateExtras(dt);
+    updatePointDefense(dt);
     if (gameState === 'playing') updateToys(dt);
     if (gameState !== 'playing') { updateFx(dt); return; }
 
@@ -2365,6 +2374,25 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 
   function die(reason, rgb) {
     if (gameState !== 'playing') return;
+    // Phoenix Core: death isn't final — rebirth once per level, per run.
+    if ((upgrades.phoenix || 0) > phoenixUsed) {
+      phoenixUsed++;
+      player.energy = Math.max(player.energy, 0.5);
+      player.x = clamp(player.x, -B + 2, B - 2);
+      player.vy = Math.max(player.vy, 13);
+      invulnTimer = Math.max(invulnTimer, 2);
+      slowmoTimer = Math.max(slowmoTimer, 0.35);
+      goldTimer = Math.max(goldTimer, 1.2); hyperTimer = Math.max(hyperTimer, 0.8);
+      chroma = 1; flashRGB = '255,190,90'; flash = Math.max(flash, 0.3);
+      addPopup(player.x, player.y + 2.2, 'PHOENIX REBIRTH!', '#ffb45c', 1.5, true);
+      burst(player.x, player.y, 44, ['#ffb45c', '#ffe27a', '#ff6a3d', '#ffffff'], 4, 18, 1.0, 'comet');
+      waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 8, life: 0.55, max: 0.55, color: '#ffb45c', w: 0.18 });
+      waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 5, life: 0.4, max: 0.4, color: '#ffffff', w: 0.1 });
+      zoomKick = Math.max(zoomKick, 0.07);
+      Sound.perfect(5); Sound.supernovaSfx();
+      vibrate([40, 40, 40, 40, 90]);
+      return;
+    }
     const final = Math.max(0, Math.floor(score));
     dropAllInputs();
     gameState = 'dead'; deadTime = 0; cause = reason;
@@ -2419,11 +2447,13 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     hazards = []; shards = []; particles = []; popups = []; waves = []; gates = []; trail.length = 0;
     multTier = 0; comboTimer = 0; comboCount = 0; supernovaTimer = 0; hyperTimer = 0; goldTimer = 0;
     slowmoTimer = 0; invulnTimer = 0; chroma = 0; latchSnap = 0; shardsRun = 0;
+    phoenixUsed = 0; pdTimer = 0;
     nearCooldown.clear();
     shieldCharges = upgrades.shield > 0 ? 1 : 0;
     doomY = DOOM_START_Y; doomWarned = false;
     genLast = null; genCount = 0;
-    pickups = []; meteors = []; comets = []; buffs = {}; perks = {}; runDone = [];
+    pickups = []; meteors = []; comets = []; seekers = []; buffs = {}; perks = {}; runDone = [];
+    seekerTimer = 6; showerT = 0; showerSpawnT = 0;
     bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999;
     eventTimer = 16; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = bestAltMeters;
     $('banner').classList.remove('show');
@@ -3746,11 +3776,11 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
-          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, cool: DASH_COOLDOWN, t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
+          ost: Sound.ostState(), perf: { avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth) } },
         };
       },
       start() { startGame(); },
-      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, lastBoonId, perks: { ...perks } }; },
+      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, lastBoonId, perks: { ...perks } }; },
       place(x, y, vx = 0, vy = 0) {
         tethered = null; skimming = false; orbitR = 0; orbitSpeed = 0; latchCooldown = 0;
         player.x = x; player.y = y; player.vx = vx; player.vy = vy;
@@ -4106,7 +4136,8 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     frenzy: { icon: '◆', color: '#ffe27a', name: 'SHARD FRENZY', time: 9 },
     repel: { icon: '▲', color: '#8dffb0', name: 'VOID PUSHBACK', time: 0 },
   };
-  let pickups = [], meteors = [], comets = [], buffs = {}, eventTimer = 18, perfectStreak = 0;
+  let pickups = [], meteors = [], comets = [], seekers = [], buffs = {}, eventTimer = 18, perfectStreak = 0;
+  let seekerTimer = 6, showerT = 0, showerSpawnT = 0;
   const buffOn = id => (buffs[id] || 0) > 0;
 
   function placePickup(prev, h) {
@@ -4136,6 +4167,36 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     die(reason, [255, 150, 90]);
   }
 
+  // Point Defense (OP hangar upgrade): periodically zaps the nearest
+  // meteor, mine, or seeker inside its radius for bonus points.
+  function updatePointDefense(dt) {
+    const lvl = upgrades.ward || 0;
+    if (!lvl || gameState !== 'playing') return;
+    pdTimer -= dt;
+    if (pdTimer > 0) return;
+    pdTimer = Math.max(0.35, 1.1 - 0.2 * lvl);
+    const range = 8 + lvl * 1.5;
+    const zap = (x, y, pts, label) => {
+      burst(x, y, 16, ['#8ff7ff', '#ffffff'], 3, 11, 0.55, 'spark');
+      waves.push({ x, y, r0: 0.3, r1: 2.6, life: 0.3, max: 0.3, color: '#8ff7ff', w: 0.1 });
+      score += pts * mult;
+      addPopup(x, y + 1.1, label + ' +' + pts * mult, '#8ff7ff', 0.85, false);
+      Sound.tick(9);
+    };
+    for (let i = meteors.length - 1; i >= 0; i--) {
+      const m = meteors[i];
+      if (m.fall && Math.hypot(m.x - player.x, m.y - player.y) < range) { meteors.splice(i, 1); zap(m.x, m.y, 100, 'DEFLECTED'); return; }
+    }
+    for (let i = seekers.length - 1; i >= 0; i--) {
+      const sk = seekers[i];
+      if (sk.warn <= 0 && Math.hypot(sk.x - player.x, sk.y - player.y) < range) { seekers.splice(i, 1); zap(sk.x, sk.y, 200, 'INTERCEPTED'); return; }
+    }
+    for (let i = mines.length - 1; i >= 0; i--) {
+      const mn = mines[i];
+      if (Math.hypot(mn.x - player.x, mn.y - player.y) < range) { mines.splice(i, 1); zap(mn.x, mn.y, 100, 'DEFUSED'); return; }
+    }
+  }
+
   function updateExtras(dt) {
     for (const k in buffs) if (buffs[k] > 0) buffs[k] -= dt;
     for (let i = pickups.length - 1; i >= 0; i--) {
@@ -4148,7 +4209,13 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     if (eventTimer <= 0) {
       eventTimer = 13 + Math.random() * 12;
       const vh = viewHNow();
-      if (altM > 2000 && Math.random() < 0.65) {
+      if (altM > 3000 && Math.random() < 0.22) {
+        // Meteor shower: rapid staggered falls for ~6 seconds.
+        showerT = 6; showerSpawnT = 0;
+        toast('☄ METEOR SHOWER — take cover!');
+        addPopup(player.x, player.y + 2.6, 'METEOR SHOWER!', '#ff9a4a', 1.4, true);
+        Sound.warn();
+      } else if (altM > 2000 && Math.random() < 0.65) {
         // Meteors: each marks its column for 1.4 s before it falls.
         const count = altM > 7000 ? 3 : altM > 4000 ? 2 : 1;
         for (let i = 0; i < count; i++) meteors.push({ x: clamp(player.x + (Math.random() - 0.5) * 12, -B + 1, B - 1), y: 0, warn: 1.4 + i * 0.4, fall: false });
@@ -4158,6 +4225,36 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
         comets.push({ x: side * (B + 2), y: player.y + vh * (0.15 + Math.random() * 0.2), vx: -side * 7 });
         toast('☄ Golden comet! Catch it for bonus shards');
       }
+    }
+    // Meteor shower: rapid staggered falls for a few seconds.
+    if (showerT > 0) {
+      showerT -= dt; showerSpawnT -= dt;
+      if (showerSpawnT <= 0) {
+        showerSpawnT = 0.7;
+        meteors.push({ x: clamp(player.x + (Math.random() - 0.5) * 16, -B + 1, B - 1), y: 0, warn: 0.9, fall: false });
+      }
+    }
+    // Seeker drones: homing hunters that spawn at altitude after a warning blink.
+    seekerTimer -= dt;
+    if (altM > 1500 && seekerTimer <= 0 && seekers.length < 2) {
+      seekerTimer = 11 + Math.random() * 6;
+      const sdSide = Math.random() < 0.5 ? -1 : 1;
+      seekers.push({ x: sdSide * (B - 1), y: player.y + viewHNow() * 0.45, vx: -sdSide * 3, vy: -2, age: 0, warn: 1.2 });
+      toast('⚠ Seeker drone inbound!');
+      Sound.warn();
+    }
+    for (let i = seekers.length - 1; i >= 0; i--) {
+      const sk = seekers[i];
+      if (sk.warn > 0) { sk.warn -= dt; continue; }
+      sk.age += dt;
+      const dx = player.x - sk.x, dy = player.y - sk.y, dd = Math.hypot(dx, dy) || 1;
+      const want = 9 + Math.min(5, sk.age * 0.35);
+      sk.vx += (dx / dd * want - sk.vx) * Math.min(1, dt * 1.6);
+      sk.vy += (dy / dd * want - sk.vy) * Math.min(1, dt * 1.6);
+      sk.x += sk.vx * dt; sk.y += sk.vy * dt;
+      if (Math.random() < dt * 14) particles.push({ x: sk.x, y: sk.y, vx: -sk.vx * 0.2, vy: -sk.vy * 0.2, life: 0.35, max: 0.35, size: 0.07, color: '#ff6a9a', kind: 'ember', drag: 1 });
+      if (dd < 0.9 + PLAYER_R) { seekers.splice(i, 1); hitHazardObject(sk.x, sk.y, 'STUNG BY A SEEKER'); if (gameState !== 'playing') return; continue; }
+      if (sk.age > 14 || sk.y < doomY - 2) seekers.splice(i, 1);
     }
     for (let i = meteors.length - 1; i >= 0; i--) {
       const m = meteors[i];
@@ -4260,6 +4357,23 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
       }
       c.restore();
     }
+    for (const sk of seekers) {
+      c.save(); c.translate(sk.x, sk.y);
+      if (sk.warn > 0) {
+        const a = 0.4 + 0.6 * Math.abs(Math.sin(time * 10));
+        c.strokeStyle = `rgba(255,80,120,${a})`; c.lineWidth = lw(2.5);
+        c.beginPath(); c.moveTo(0, -1.1); c.lineTo(0.95, 0.75); c.lineTo(-0.95, 0.75); c.closePath(); c.stroke();
+        c.scale(1, -1); c.fillStyle = `rgba(255,120,160,${a})`; c.font = `900 ${lw(26)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', 0, 0.15);
+      } else {
+        c.rotate(Math.atan2(sk.vy, sk.vx));
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = 'rgba(255,80,140,.9)'; c.lineWidth = lw(2.2); c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(0.95, 0); c.lineTo(-0.7, 0.62); c.lineTo(-0.4, 0); c.lineTo(-0.7, -0.62); c.closePath(); c.stroke();
+        c.fillStyle = 'rgba(255,60,110,.95)'; c.beginPath(); c.arc(0.25, 0, 0.18, 0, TAU); c.fill();
+        c.fillStyle = 'rgba(255,120,170,.5)'; c.beginPath(); c.arc(-0.75, 0, 0.28, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
     for (const m of comets) {
       c.save(); c.globalCompositeOperation = 'lighter';
       const tx = m.x - m.vx * 0.7, g = c.createLinearGradient(m.x, m.y, tx, m.y);
@@ -4349,14 +4463,15 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
     const cdEl = $('dashCd');
     if (cdEl) {
       const full = dashes >= dashMax();
-      const remain = clamp(DASH_COOLDOWN - dashChargeT, 0, DASH_COOLDOWN);
+      const cdMax = dashCooldownNow();
+      const remain = clamp(cdMax - dashChargeT, 0, cdMax);
       const cdKey = full ? 'ready' : 'cd' + remain.toFixed(1);
       if (cdKey !== lastDashCd) {
         lastDashCd = cdKey;
         cdEl.className = full ? 'ready' : 'cd';
         cdEl.innerHTML = full
           ? `DASH READY <span class="bar"><i style="width:100%"></i></span>`
-          : `NEXT DASH ${remain.toFixed(1)}s <span class="bar"><i style="width:${(clamp(dashChargeT / DASH_COOLDOWN, 0, 1) * 100).toFixed(1)}%"></i></span>`;
+          : `NEXT DASH ${remain.toFixed(1)}s <span class="bar"><i style="width:${(clamp(dashChargeT / cdMax, 0, 1) * 100).toFixed(1)}%"></i></span>`;
       }
     }
     const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
@@ -4457,6 +4572,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
   const DASH_COOLDOWN = 15; // seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
   const dashMax = () => 1 + pk('dash');
+  const dashCooldownNow = () => Math.max(7, DASH_COOLDOWN - 2 * (upgrades.overdrive || 0));
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
   // holding instead latches. Tap side picks the bounce direction: tap on
