@@ -373,6 +373,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const WOUND_PER_TIER = TAU;            // orbit angle (1 revolution) per charge tier — full charge at 3 revolutions
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
   const DOOM_BASE_SPEED = 2.05;          // wu/s at sea level, escalates with altitude (see doomSpeedNow)
+  const FREE_VOID_HEADSTART = 1.0;       // Free Mode: seconds at run start before the Void begins to rise
   const UPG_COSTS = [30, 60, 110, 180, 280];
   const LS_BANK = 'solarDrift.bank.v1';
   const LS_UPG = 'solarDrift.upgrades.v1';
@@ -2564,9 +2565,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       + clamp(simTime / 240, 0, 1) * 1.6;
     const ward = (1 - 0.15 * pk('anchor')) * (1 - 0.12 * (opOn('voidward') ? (upgrades.voidward || 0) : 0));
     // Free Mode: the Void is the only killer and never plateaus — on top of
-    // its ×5 base it keeps accelerating with run time (doubling every ~70s),
-    // so free runs always come to a head.
-    if (challengeMode()) return raw * 5 * (1 + simTime / 70) * ward;
+    // its ×7 base it keeps accelerating with run time (doubling every ~45s),
+    // so free runs always come to a head fast.
+    if (challengeMode()) return raw * 7 * (1 + simTime / 45) * ward;
     return Math.min(raw, 7) * ward;
   }
 
@@ -2577,6 +2578,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const giantFuseRate = () => 1 / (1 - 0.3 * breakAltFrac());
 
   function updateDoom(dt) {
+    // Free Mode gives a 1 s headstart: the wall holds perfectly still (no rise,
+    // no catch-up floor) while you get moving.
+    if (challengeMode() && simTime < FREE_VOID_HEADSTART) return;
     // Never let the Void fall hopelessly far behind: the pressure stays on.
     doomY = Math.max(doomY + doomSpeedNow() * dt, maxAlt - 48);
 
