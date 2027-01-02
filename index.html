@@ -6628,6 +6628,29 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     c.restore();
   }
 
+  // Low-energy warning: amber-red vignette pulses when Normal Mode energy
+  // gets critical, so running dry is felt before it kills you.
+  let lowENVig = null, lowEnKey = '';
+  function drawEnergyWarn(c) {
+    if (challengeMode() || gameState !== 'playing') return;
+    const e = clamp(player.energy, 0, 1);
+    if (e >= 0.28) return;
+    const k = 1 - e / 0.28;
+    const pulse = 0.6 + 0.4 * Math.sin(time * (6 + 8 * k));
+    const vk = W + 'x' + H;
+    if (!lowENVig || lowEnKey !== vk) {
+      lowEnKey = vk;
+      lowENVig = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.72);
+      lowENVig.addColorStop(0, 'rgba(255,110,60,0)');
+      lowENVig.addColorStop(1, 'rgba(255,110,60,1)');
+    }
+    c.save();
+    c.globalAlpha = k * 0.22 * pulse;
+    c.fillStyle = lowENVig;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+
   // The Rising Void: animated, jagged wall of darkness climbing from below.
   function drawDoom(c) {
     if (gameState === 'title') return;
@@ -6731,6 +6754,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     drawDangerFlash(c);
     drawThreatSense(c);
     drawVoidPressure(c);
+    drawEnergyWarn(c);
     drawPostFx(c);
     drawBloom(c); // samples the pre-bloom main canvas directly (no half-res frame copy)
     drawPopups(c);
