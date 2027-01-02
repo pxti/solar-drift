@@ -7196,7 +7196,8 @@ document.addEventListener('pointerdown', e => {
     else if (p.type === 'nova') {
       // NOVA BURST: huge shockwave that shreds every enemy object on screen
       // and briefly supercharges you.
-      const rr = Math.max(W, H) * 0.6 + 12;
+      const scNow = baseScale * cam.zoom;
+      const rr = Math.hypot(W, H) / scNow * 0.62;
       const killed = shredThreatsNear(player.x, player.y, rr, '#ff9f43');
       supernovaTimer = Math.max(supernovaTimer, 1.1);
       hyperTimer = Math.max(hyperTimer, 1.1); goldTimer = Math.max(goldTimer, 1.1);
