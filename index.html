@@ -1779,7 +1779,8 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   let flashRGB = '160,240,255';
   let ringPulse = 0;           // energy ring refill flash
   let shakeX = 0, shakeY = 0;
-  const cam = { y: 0, zoom: 1 };
+  const cam = { y: 0, zoom: 1, ox: 0 }; // ox = subtle horizontal lead (world units)
+  let camLeadY = 0;                     // smoothed vertical velocity look-ahead
 
   let hazards = [];            // planets, red giants, black holes, asteroid-belt worlds
   let shards = [];             // star shards
@@ -4020,7 +4021,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     shake = 0; flash = 0; flashRGB = '160,240,255'; ringPulse = 0;
     simTime = 0;
 
-    cam.zoom = 1;
+    cam.zoom = 1; cam.ox = 0; camLeadY = 0;
     cam.y = player.y + (0.5 - ANCHOR_FROM_BOTTOM) * viewHNow();
     ensureWorld(player.y + viewHNow() * 0.78 + 8.5);
     prevPlayer.x = player.x; prevPlayer.y = player.y;
@@ -4154,26 +4155,43 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     if (gameState === 'title') {
       cam.zoom = damp(cam.zoom, 1.0, 2.5, rawDt);
       cam.y = damp(cam.y, titleCamY(), 2.5, rawDt);
+      cam.ox = damp(cam.ox, 0, 2.5, rawDt);
+      camLeadY = damp(camLeadY, 0, 2.5, rawDt);
       ensureWorld(cam.y + viewHNow() * 0.62 + 8);
     } else if (gameState === 'playing' && dt > 0) {
-      // Dynamic zoom: out at high free-flight speed, in while tightly orbiting.
+      // Dynamic zoom: pull out at high free-flight speed, push in while tightly
+      // orbiting, lean in near close worlds, plus event punches (zoomKick).
       let zTarget;
       if (tethered) {
         const effR = hazardEffR(tethered);
         const tight = clamp(1 - (orbitR - effR - ORBIT_FLOOR) / (TETHER_RANGE - ORBIT_FLOOR), 0, 1);
-        zTarget = 1.03 + 0.02 * tight + (skimming ? 0.035 : 0) - 0.04 * clamp((orbitSpeed - 18) / 12, 0, 1);
+        zTarget = 1.04 + 0.03 * tight + (skimming ? 0.045 : 0) - 0.04 * clamp((orbitSpeed - 18) / 12, 0, 1);
       } else {
         const sp = Math.hypot(player.vx, player.vy);
-        zTarget = 1.0 - 0.15 * clamp((sp - 15.5) / 17, 0, 1);
+        zTarget = 1.0 - 0.19 * clamp((sp - 15.5) / 17, 0, 1);
+        // Lean in when threading close to a world's surface.
+        let nearSurf = 1e9;
+        for (const h of hazards) {
+          if (h.dead) continue;
+          if (Math.abs(h.y - player.y) > 30) continue;
+          const dS = Math.hypot(h.x - player.x, h.y - player.y) - hazardEffR(h);
+          if (dS < nearSurf) nearSurf = dS;
+        }
+        if (nearSurf < 12) zTarget += 0.055 * clamp(1 - nearSurf / 12, 0, 1);
       }
       if (reduceMotion) zTarget = 1 + (zTarget - 1) * 0.35;
       zTarget = clamp(zTarget + zoomKick, 0.8, effMaxZoom + 0.03);
-      cam.zoom = damp(cam.zoom, zTarget, tethered ? 2.6 : 2.1, dt);
+      cam.zoom = damp(cam.zoom, zTarget, tethered ? 3.2 : 2.6, dt);
 
       const vh = viewHNow();
-      // Anchor the probe at 36% from the bottom; velocity feed-forward cancels
-      // most of the smoothing lag so rising quickly doesn't push it off-anchor.
-      let targetY = player.y + (0.5 - ANCHOR_FROM_BOTTOM) * vh + clamp(player.vy / 6.5, -2.2, 3.4) * 0.8;
+      // Smoothed velocity look-ahead: the camera leads your climb and trails
+      // your fall, so the probe visibly glides on screen as momentum changes.
+      const leadT = reduceMotion ? 0 : clamp(player.vy * 0.2, -5.5, 7.5);
+      camLeadY = damp(camLeadY, leadT, 3.4, dt);
+      let targetY = player.y + (0.5 - ANCHOR_FROM_BOTTOM) * vh + camLeadY;
+      // Subtle horizontal look-ahead (kept within rail margin so rails stay in view).
+      const oxT = reduceMotion ? 0 : clamp(player.x * 0.1 + player.vx * 0.07, -1.35, 1.35);
+      cam.ox = damp(cam.ox, oxT, 4.5, dt);
       // Void Mode: keep the real Rising Void in frame for longer. If the wall
       // would slip below the screen, hold the camera low so the probe rides
       // higher and the wall's edge stays visible at the bottom of the view.
@@ -5493,7 +5511,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
   function worldToScreen(x, y) {
     const sc = baseScale * cam.zoom;
-    return { x: W / 2 + x * sc + shakeX, y: H / 2 - (y - cam.y) * sc + shakeY };
+    return { x: W / 2 + (x - cam.ox) * sc + shakeX, y: H / 2 - (y - cam.y) * sc + shakeY };
   }
 
   function drawPopups(c) {
@@ -5800,7 +5818,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     const rp = computeRenderPlayer();
     const sc = baseScale * cam.zoom;
     c.save();
-    c.translate(W / 2 + shakeX, H / 2 + shakeY);
+    c.translate(W / 2 + shakeX - cam.ox * sc, H / 2 + shakeY);
     c.rotate(camRoll);
     c.scale(sc, -sc); // world +y is up on screen (matches worldToScreen for popups)
     c.translate(0, -cam.y);
@@ -5942,7 +5960,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
     // Start in attract mode: same world, probe auto-orbits the first planet.
     gameState = 'title';
-    cam.zoom = 1;
+    cam.zoom = 1; cam.ox = 0; camLeadY = 0;
     cam.y = titleCamY();
     ensureWorld(cam.y + viewHNow() * 0.62 + 8);
     document.body.dataset.state = 'title';
@@ -6446,7 +6464,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     persistMeta();
     resetRun();
     setState('title');
-    cam.zoom = 1; cam.y = titleCamY();
+    cam.zoom = 1; cam.ox = 0; camLeadY = 0; cam.y = titleCamY();
     el.overScreen.setAttribute('aria-hidden', 'true');
     el.titleScreen.setAttribute('aria-hidden', 'false');
     paintRank($('rankTitle'));
