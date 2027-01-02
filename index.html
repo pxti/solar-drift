@@ -4441,6 +4441,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // creditBank applies the Void Mode 50% practice rate.
     runBonus = creditBank(Math.floor(altM / 200));
     meta.stats.runs++; meta.stats.shards += shardsRun; meta.stats.dist += altM;
+    if (perfectStreak > (meta.stats.bestStreak || 0)) meta.stats.bestStreak = perfectStreak;
+    if (maxMult > (meta.stats.bestMult || 1)) meta.stats.bestMult = maxMult;
     saveMeta();
     persistMeta();
     renderHangars();
@@ -7286,7 +7288,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     sector: { text: n => `Reach ${n} sectors in one run`, base: 2, step: 1, single: true },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {}, joy: true, stats: { runs: 0, shards: 0, dist: 0 } };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {}, joy: true, stats: { runs: 0, shards: 0, dist: 0, bestStreak: 0, bestMult: 1 } };
   const challengeMode = () => !!meta.challenge;
   const voidLvl = id => (meta.voidUpg && meta.voidUpg[id]) || 0;
   const CHALLENGE_BREAK_TIME = 3.5; // seconds of orbiting before ANY planet breaks in challenge mode (longer, so 4 charge tiers are reachable)
@@ -7306,7 +7308,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     meta.voidBank = Math.max(0, Math.floor(+meta.voidBank || 0));
     meta.voidUpg = (meta.voidUpg && typeof meta.voidUpg === 'object') ? meta.voidUpg : {};
     for (const a of VOID_ARTS) meta.voidUpg[a.id] = clamp(parseInt(meta.voidUpg[a.id], 10) || 0, 0, 3);
-    meta.stats = Object.assign({ runs: 0, shards: 0, dist: 0 }, meta.stats || {});
+    meta.stats = Object.assign({ runs: 0, shards: 0, dist: 0, bestStreak: 0, bestMult: 1 }, meta.stats || {});
     meta.missions = (meta.missions || []).filter(m => MISSIONS[m.type]);
     while (meta.missions.length < 3) meta.missions.push(newMission());
     saveMeta();
@@ -7385,7 +7387,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — purple shards feed ✧ Void Shards, spent on Void Arts below. Normal boons, energy, shields and ALL ✦ OP upgrades are disabled here; normal hangar upgrades only take effect in Normal.</div>' : '';
     if (modalKind === 'hangar') {
       const st = meta.stats || { runs: 0, shards: 0, dist: 0 };
-      const career = `<div class="label" style="text-align:center;letter-spacing:.16em;opacity:.8">CAREER · ${st.runs.toLocaleString('en-US')} FLIGHTS · ${st.shards.toLocaleString('en-US')} SHARDS · ${st.dist.toLocaleString('en-US')} m CLIMBED</div>`;
+      const career = `<div class="label" style="text-align:center;letter-spacing:.14em;opacity:.82;line-height:1.5">CAREER · ${st.runs.toLocaleString('en-US')} FLIGHTS · ${st.shards.toLocaleString('en-US')} SHARDS · ${st.dist.toLocaleString('en-US')} m CLIMBED<br>BEST CHAIN ×${st.bestMult || 1} · BEST PERFECT STREAK ×${st.bestStreak || 0}</div>`;
       body.innerHTML = modeNote + career + hangarHtml();
     } else if (modalKind === 'pvp') {
       body.innerHTML = `<div class="pvp-grid guide-grid">
