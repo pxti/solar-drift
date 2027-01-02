@@ -44,6 +44,7 @@ body[data-state="title"] #hud,body[data-state="over"] #hud{opacity:0;visibility:
 #speedVal{font:800 11px var(--mono);letter-spacing:.08em;color:rgba(190,216,245,.85);text-shadow:0 1px 6px #000}
 #speedo.hi #speedVal{color:#ffb45c;text-shadow:0 0 10px rgba(255,150,60,.7)}
 #speedo.max #speedVal{color:#fff;text-shadow:0 0 14px rgba(255,110,220,.9);animation:selPulse 1s ease-in-out infinite}
+#speedo.burst #speedVal{color:#ffe27a;text-shadow:0 0 14px rgba(255,200,90,.95),0 0 26px rgba(160,90,255,.55);animation:none}
 .mode-badge{display:none;margin-top:2px;font:800 8px var(--mono);letter-spacing:.24em;color:#ffb06a;border:1px solid rgba(255,140,90,.45);border-radius:99px;padding:2px 9px;background:rgba(255,80,60,.12);text-shadow:0 0 10px rgba(255,110,60,.5)}
 body[data-mode="challenge"] .mode-badge{display:inline-block}
 .mode-note{display:none;font:700 10px var(--mono);letter-spacing:.14em;color:#ffb06a;text-align:center}
@@ -1398,15 +1399,40 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const hazardEffR = h => h.r * (h.kind === 'giant' ? h.shrink : 1);
   const blastRadiusOf = h => h.r * 2.15 + 1.3;
 
-  // Void Mode readability: a world you would currently just bounce off (and
-  // cannot burst through) is painted in the Void's dark-violet palette.
-  // Burst-ready moments — a banked Breach charge or raw speed >= 65 wu/s —
-  // restore normal colors so you can see what's smashable. Black holes always
-  // stay Void-colored (they can never be burst). Supernova cores bounce too.
+  // Speed you would launch at if you let go of the tether RIGHT NOW — mirrors
+  // releaseTether() exactly (sling boost, velocity bonus, skim, Perfect window,
+  // Sunforge, Rail Sling perk, charge tiers, caps). Not tethered: current speed.
+  function predictedReleaseSpeed() {
+    const cur = Math.hypot(player.vx, player.vy);
+    const h = tethered;
+    if (!h) return cur;
+    const speed0 = cur || 1e-6;
+    const upRatio = player.vy / speed0;
+    const boosted = upRatio > SLING_UP_THRESHOLD;
+    const perfect = boosted && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
+    const forged = h.kind === 'booster';
+    const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
+    if (boosted) {
+      const CM = [1, 1.3, 1.55, 1.85];
+      let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.28)) * (skimming ? SKIM_SLING_EXTRA : 1);
+      if (perfect) boost *= PERFECT_BOOST;
+      boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
+      if (chargedTier > 0) boost *= CM[chargedTier];
+      return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6);
+    }
+    if (chargedTier > 0) return Math.min(hyperCapNow(), speed0 * [1, 1.3, 1.55, 1.85][chargedTier] + 2);
+    return cur;
+  }
+
+  // Void Mode readability: a world you would just bounce off (cannot burst
+  // through) is painted in the Void's dark-violet palette. Burst-readiness is
+  // judged by the PREDICTED RELEASE SPEED (while orbiting) or current speed
+  // (in free flight), or a banked Breach charge — so planets light back up
+  // before you let go. Black holes always stay Void-colored. Supernova cores bounce too.
   function voidBounceOnly(h) {
     if (!challengeMode()) return false;
     if (h.kind === 'blackhole') return true;
-    const burstReady = breachCharges > 0 || Math.hypot(player.vx, player.vy) >= 65;
+    const burstReady = breachCharges > 0 || predictedReleaseSpeed() >= 65;
     return supernovaTimer > 0 || !burstReady;
   }
 
@@ -2996,15 +3022,18 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const comboFrac = supernovaTimer > 0 ? clamp(supernovaTimer / (SUPERNOVA_TIME + 3 * pk('fever')), 0, 1) : clamp(comboTimer / comboWindow(), 0, 1);
     el.comboFill.style.transform = 'scaleX(' + comboFrac.toFixed(3) + ')';
     setText(el.comboLabel, supernovaTimer > 0 ? 'SUPERNOVA' : comboTimer > 0 ? 'COMBO ×' + mult : 'COMBO');
-    // Speedometer: km/h = wu/s x metres-per-unit x 3.6.
-    const spdNow = Math.hypot(player.vx, player.vy);
+    // Speedometer: km/h = wu/s x metres-per-unit x 3.6. While tethered it
+    // shows the PREDICTED RELEASE SPEED (what you'd launch at if you let go
+    // now), so burst-through vs bounce is known before releasing.
+    const spdNow = predictedReleaseSpeed();
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
     setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
     const capSp = challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP;
-    const capKmh = capSp * METERS_PER_UNIT * 3.6; // mode-relative speedo: 4,000 Normal / 5,000 Free
+    const capKmh = capSp * METERS_PER_UNIT * 3.6; // mode-relative speedo: 4,000 Normal / 5,000 Void
     el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / capSp, 0, 1).toFixed(3) + ')';
     el.speedo.classList.toggle('hi', kmh >= capKmh * 0.9);
     el.speedo.classList.toggle('max', kmh >= capKmh - 0.5);
+    el.speedo.classList.toggle('burst', challengeMode() && spdNow >= 65); // gold = will burst through planets
     // Next-boon altitude countdown (or overflow bonus once the pool is maxed).
     const boonRemain = Math.max(0, Math.ceil(nextDraftAlt - maxAlt * METERS_PER_UNIT));
     const noBoonsLeft = !PERKS.some(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
@@ -4727,7 +4756,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           state: gameState, score: Math.floor(score), altitude: Math.floor(maxAlt * METERS_PER_UNIT),
           mult, maxMult, flux: +flux.toFixed(3), energy: +player.energy.toFixed(3),
           x: +player.x.toFixed(2), y: +player.y.toFixed(2), vx: +player.vx.toFixed(2), vy: +player.vy.toFixed(2),
-          speed: +Math.hypot(player.vx, player.vy).toFixed(2),
+          speed: +Math.hypot(player.vx, player.vy).toFixed(2), predSpeed: +predictedReleaseSpeed().toFixed(2),
           tethered: tethered ? hazards.indexOf(tethered) : -1, tetherKind: tethered ? tethered.kind : null,
           orbitR: +orbitR.toFixed(2), orbitSpeed: +orbitSpeed.toFixed(2), skimming,
           launches, zoom: +cam.zoom.toFixed(3), camY: +cam.y.toFixed(2), B: +B.toFixed(2), W, H, dpr,
@@ -4754,7 +4783,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
         };
       },
       start() { startGame(); },
-      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, warpList: warps.map(w => ({ x: w.x, y: w.y })), dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10, opOff: meta.opOff || {}, highScoreNormal: highScore, highScoreFree, bestAltMeters: Math.floor(bestAltMeters), bestAltFree: Math.floor(bestAltFree), runBanked, runBonus, bankCarry: +bankCarry.toFixed(2), done: meta.done }; },
+      extras() { return { dashes, bumpers: bumpers.length, mines: mines.length, warps: warps.length, warpList: warps.map(w => ({ x: w.x, y: w.y })), dpr, perks: { ...perks }, buffs: { ...buffs }, meteors: meteors.length, seekers: seekers.length, comets: comets.length, pickups: pickups.length, missions: meta.missions, xp: meta.xp, seen: meta.seen, haptics: meta.haptics, musicVol: meta.musicVol, masterVol: meta.masterVol, particles: meta.particles, trails: meta.trails, flash: meta.flash, speedfx: meta.speedfx, lastBoonId, darters: darters.length, snipers: snipers.length, bolts: bolts.length, calmT: Math.round(calmT * 10) / 10, calmTier, sniperT: Math.round(sniperTimer * 10) / 10, darterT: Math.round(darterTimer * 10) / 10, opOff: meta.opOff || {}, highScoreNormal: highScore, highScoreFree, bestAltMeters: Math.floor(bestAltMeters), bestAltFree: Math.floor(bestAltFree), runBanked, runBonus, bankCarry: +bankCarry.toFixed(2), done: meta.done, mineList: mines.map(m => ({ x: +m.x.toFixed(2), y: +m.y.toFixed(2) })) }; },
       place(x, y, vx = 0, vy = 0) {
         tethered = null; skimming = false; orbitR = 0; orbitSpeed = 0; latchCooldown = 0;
         player.x = x; player.y = y; player.vx = vx; player.vy = vy;
@@ -5284,7 +5313,21 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function hitHazardObject(x, y, reason) {
     if (invulnTimer > 0 || supernovaTimer > 0) return;
-    if (challengeMode()) { burst(x, y, 14, ['#ff6a5e', '#ffffff'], 3, 10, 0.5, 'comet'); Sound.thump(0.5); return; } // Void mode: enemies burst harmlessly on contact
+    if (challengeMode()) {
+      // Void mode: enemies can't kill, but contact saps your momentum just
+      // like the wall does (keep 70% of entry speed, 6 wu/s floor, 48 cap).
+      const entrySp = Math.hypot(player.vx, player.vy);
+      const keep = clamp(entrySp * 0.7, 6, 48);
+      if (entrySp > 1e-4) { const k = keep / entrySp; player.vx *= k; player.vy *= k; }
+      calmT = 0;
+      invulnTimer = Math.max(invulnTimer, 0.35); // brief grace so clusters can't chain-slow in one tick
+      burst(x, y, 16, ['#ff6a5e', '#ffffff'], 3, 10, 0.5, 'comet');
+      addPopup(player.x, player.y + 1.8, 'HIT — SLOWED!', '#ff8f7a', 0.95, true);
+      Sound.thump(0.55);
+      flashRGB = '255,110,90'; flash = Math.max(flash, 0.07);
+      shake = Math.min(1, shake + 0.16);
+      return;
+    }
     if (tryShieldSave(x, y)) { tethered = null; skimming = false; Sound.setHum(false); return; }
     die(reason, [255, 150, 90]);
   }
