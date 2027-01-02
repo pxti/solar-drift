@@ -818,6 +818,43 @@ body.tab-hidden *{animation-play-state:paused!important}
 }
 </style>
 
+<style id="sd-touch-joy">
+/* ═══ Mobile analog joystick — liquid glass puck ═══
+   Hold = tether · pull left = dash right · pull right = dash left */
+.touch-joy{--joy:clamp(98px,15vmin,124px);position:absolute;z-index:5;right:max(14px,calc(env(safe-area-inset-right,0px) + 10px));bottom:max(clamp(70px,14vh,108px),calc(env(safe-area-inset-bottom,0px) + 64px));width:var(--joy);height:var(--joy);border-radius:50%;display:none;pointer-events:none;opacity:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.3) 0,rgba(255,255,255,.09) 26%,rgba(160,190,255,.09) 52%,rgba(14,20,50,.44) 100%);
+  border:1px solid rgba(226,240,255,.34);
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.48),inset 0 -3px 6px rgba(10,16,45,.36),inset 0 0 22px rgba(160,200,255,.09),0 12px 30px rgba(0,0,0,.36),0 0 22px rgba(120,220,255,.14);
+  transition:opacity .25s ease,border-color .2s ease}
+@media (pointer:coarse){ body[data-state="playing"] .touch-joy{display:block;pointer-events:auto;opacity:1} }
+body.warping .touch-joy{opacity:0!important;pointer-events:none!important}
+body.tab-hidden .touch-joy{opacity:0!important}
+.touch-joy:before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(ellipse at 50% 18%,rgba(255,255,255,.24),rgba(255,255,255,0) 55%);pointer-events:none}
+.touch-joy:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.joy-track{position:absolute;inset:15%;border-radius:50%;border:1px dashed rgba(226,240,255,.2);pointer-events:none}
+.joy-arrow{position:absolute;top:50%;transform:translateY(-52%);font:900 calc(var(--joy)*.26)/1 var(--display);color:rgba(242,231,207,.62);text-shadow:0 1px 5px rgba(0,0,0,.5);pointer-events:none;transition:color .15s,opacity .15s,transform .15s,text-shadow .15s}
+.joy-arrow-l{left:8%}
+.joy-arrow-r{right:8%}
+.touch-joy.active{border-color:rgba(190,245,255,.58);box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 6px rgba(10,16,45,.36),inset 0 0 26px rgba(160,210,255,.14),0 12px 30px rgba(0,0,0,.38),0 0 30px rgba(122,242,255,.32)}
+.touch-joy.left .joy-arrow-l,.touch-joy.right .joy-arrow-r{opacity:.22}
+.touch-joy.left .joy-arrow-r,.touch-joy.right .joy-arrow-l{color:#c7fbff;text-shadow:0 0 14px rgba(143,247,255,.9),0 1px 5px rgba(0,0,0,.5);transform:translateY(-52%) scale(1.22)}
+.touch-joy.no-dash .joy-arrow{opacity:.28;text-shadow:none}
+.touch-joy.no-dash .joy-knob{opacity:.65}
+.joy-knob{position:absolute;left:27%;top:27%;width:46%;height:46%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.72) 0,rgba(255,255,255,.22) 26%,rgba(160,190,255,.16) 52%,rgba(20,28,66,.5) 100%);
+  border:1px solid rgba(240,248,255,.5);
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 5px rgba(8,14,40,.4),0 6px 14px rgba(0,0,0,.34),0 0 14px rgba(143,247,255,.18);
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .2s ease;will-change:transform}
+.joy-knob i{position:absolute;left:50%;top:50%;width:22%;height:22%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,255,255,.95),rgba(143,247,255,.35));box-shadow:0 0 10px rgba(143,247,255,.6)}
+.touch-joy.active .joy-knob{transition:opacity .2s ease;box-shadow:inset 0 2px 2px rgba(255,255,255,.72),inset 0 -3px 5px rgba(8,14,40,.4),0 4px 10px rgba(0,0,0,.3),0 0 20px rgba(143,247,255,.42)}
+.joy-cap{position:absolute;left:0;right:0;bottom:12%;text-align:center;font:600 calc(var(--joy)*.07)/1 var(--mono);letter-spacing:.14em;color:rgba(242,231,207,.62);text-shadow:0 1px 4px rgba(0,0,0,.75);pointer-events:none;transition:opacity .15s;white-space:nowrap}
+.joy-cap-l,.joy-cap-r{opacity:0;color:rgba(200,250,255,.96);text-shadow:0 1px 4px rgba(0,0,0,.75),0 0 10px rgba(143,247,255,.5)}
+.touch-joy.left .joy-cap-idle,.touch-joy.right .joy-cap-idle{opacity:0}
+.touch-joy.left .joy-cap-l,.touch-joy.right .joy-cap-r{opacity:1}
+.touch-joy.no-dash .joy-cap-idle{color:rgba(242,231,207,.45)}
+@media (prefers-reduced-motion:reduce){ .joy-knob,.joy-arrow,.joy-cap{transition:none!important} }
+</style>
+
 </head>
 <body data-state="title" data-muted="false">
 <div id="game">
@@ -854,6 +891,15 @@ body.tab-hidden *{animation-play-state:paused!important}
     <span class="void-ico">▼</span><span class="void-cap">VOID</span>
     <div class="void-bar"><i id="voidFill"></i></div>
     <span id="voidDist" class="num">0 m</span>
+  </div>
+  <div id="touchJoy" class="touch-joy" role="group" aria-label="Touch joystick: hold to tether, pull left to dash right, pull right to dash left">
+    <span class="joy-track" aria-hidden="true"></span>
+    <span class="joy-arrow joy-arrow-l" aria-hidden="true">‹</span>
+    <span class="joy-arrow joy-arrow-r" aria-hidden="true">›</span>
+    <span class="joy-knob" id="joyKnob" aria-hidden="true"><i></i></span>
+    <span class="joy-cap joy-cap-idle" aria-hidden="true">HOLD · TETHER</span>
+    <span class="joy-cap joy-cap-l" aria-hidden="true">DASH ›</span>
+    <span class="joy-cap joy-cap-r" aria-hidden="true">‹ DASH</span>
   </div>
 
   <section id="titleScreen" class="screen" aria-label="Title screen">
@@ -1795,8 +1841,69 @@ body.tab-hidden *{animation-play-state:paused!important}
      ═══════════════════════════════════════════════════════════════════ */
   const PRIMARY_KEYS = new Set(['Space', 'Enter']);
 
+  const joyEl = $('touchJoy'), joyKnob = $('joyKnob');
+  let joyPointer = -1, joyHeld = false, joyFired = false, joyStartX = 0, joyStartY = 0, joyMax = 28;
+  let lastJoyNoDash = null;
+
   function syncInput() {
-    inputDown = activePointers.size > 0 || heldPrimary.size > 0;
+    inputDown = joyHeld || activePointers.size > 0 || heldPrimary.size > 0;
+  }
+
+  function resetJoy() {
+    joyHeld = false; joyPointer = -1; joyFired = false;
+    if (joyEl) joyEl.classList.remove('active', 'left', 'right');
+    if (joyKnob) joyKnob.style.transform = '';
+  }
+
+  // Mobile-only analog joystick (element is display:none unless (pointer:coarse)
+  // and the run is in progress). Hold = tether; pull left/right = dash the OTHER way.
+  if (joyEl) {
+    joyEl.addEventListener('pointerdown', e => {
+      if (gameState !== 'playing' || warpSeq || joyPointer !== -1) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = joyEl.getBoundingClientRect();
+      joyMax = Math.max(18, r.width * 0.26);
+      joyPointer = e.pointerId;
+      joyStartX = e.clientX; joyStartY = e.clientY;
+      joyHeld = true; joyFired = false;
+      holdDashPending = false; // joystick handles its own pull-to-dash gesture
+      try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
+      joyEl.classList.add('active');
+      if (joyKnob) joyKnob.style.transform = 'translate3d(0,0,0)';
+      syncInput();
+      Sound.init();
+    }, { passive: false });
+    joyEl.addEventListener('pointermove', e => {
+      if (e.pointerId !== joyPointer) return;
+      e.preventDefault(); e.stopPropagation();
+      const r = joyEl.getBoundingClientRect();
+      joyMax = Math.max(18, r.width * 0.26);
+      const raw = (e.clientX - joyStartX) / joyMax;
+      const kx = clamp(raw, -1.25, 1.25);
+      const ky = clamp((e.clientY - joyStartY) / joyMax, -0.28, 0.28);
+      if (joyKnob) joyKnob.style.transform = `translate3d(${(clamp(kx, -1, 1) * joyMax).toFixed(1)}px,${(ky * joyMax * 0.55).toFixed(1)}px,0)`;
+      joyEl.classList.toggle('left', kx < -0.35);
+      joyEl.classList.toggle('right', kx > 0.35);
+      if (!joyFired && Math.abs(kx) >= 0.55) {
+        joyFired = true; // one dash per directional pull; recentre to re-arm
+        if (gameState === 'playing' && !warpSeq && !tethered && dashes >= 1) {
+          dashDir = kx < 0 ? 1 : -1; // pull left → dash right, pull right → dash left
+          doDash();
+        }
+      } else if (joyFired && Math.abs(kx) < 0.25) {
+        joyFired = false;
+      }
+    }, { passive: false });
+    const joyEnd = e => {
+      if (e.pointerId !== joyPointer) return;
+      joyPointer = -1; joyHeld = false; joyFired = false;
+      joyEl.classList.remove('active', 'left', 'right');
+      if (joyKnob) joyKnob.style.transform = '';
+      syncInput(); // releasing the hold lets fixedUpdate launch the tether
+    };
+    joyEl.addEventListener('pointerup', joyEnd);
+    joyEl.addEventListener('pointercancel', joyEnd);
+    joyEl.addEventListener('lostpointercapture', joyEnd);
   }
 
   function handleFreshPress() {
@@ -1806,7 +1913,7 @@ body.tab-hidden *{animation-play-state:paused!important}
   }
 
   function isUiButton(target) {
-    return !!(target && target.closest && target.closest('button, .card, #modal'));
+    return !!(target && target.closest && target.closest('button, .card, #modal, #touchJoy'));
   }
 
   window.addEventListener('pointerdown', e => {
@@ -1877,6 +1984,7 @@ body.tab-hidden *{animation-play-state:paused!important}
     activePointers.clear();
     heldPrimary.clear();
     holdDashPending = false;
+    resetJoy();
     syncInput();
   }
   window.addEventListener('blur', () => { dropAllInputs(); if (gameState === 'playing') pauseGame(); });
@@ -1906,7 +2014,7 @@ body.tab-hidden *{animation-play-state:paused!important}
     if (!tEl) continue;
     for (const tName of ['touchstart', 'touchmove']) {
       tEl.addEventListener(tName, e => {
-        if (e.target.closest && e.target.closest('button, input, .card, #modal')) return;
+        if (e.target.closest && e.target.closest('button, input, .card, #modal, #touchJoy')) return;
         e.preventDefault();
       }, { passive: false });
     }
@@ -5446,18 +5554,25 @@ body.tab-hidden *{animation-play-state:paused!important}
     const mbest = $('modeBest');
     if (mbest) mbest.textContent = 'BEST ' + padScore(modeHighScore()) + ' · ' + Math.floor(modeBestAlt()).toLocaleString('en-US') + ' m';
     const hint = $('hint');
+    const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
     const tinyHint = innerWidth < 380, narrowHint = innerWidth < 700 || innerHeight < 460;
-    if (hint) hint.textContent = meta.challenge
-      ? (tinyHint ? 'HOLD · RELEASE · TAP dash 1×/tether · only Void kills'
-        : narrowHint ? 'HOLD tether · RELEASE fling · TAP dash once per tether · only the Void kills'
-          : 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · VOID MODE: only the Void kills')
-      : (tinyHint ? 'HOLD · RELEASE · TAP dash (2s cooldown)'
-        : narrowHint ? 'HOLD tether · RELEASE fling · TAP dash (2s cooldown) · tap left/right = dash side'
-          : 'HOLD tether · RELEASE fling · QUICK-TAP dash (2s cooldown) · tap left → darts right');
-    // Touch devices get touch-worded keyboard hints on the title screen.
+    if (hint) hint.textContent = coarse
+      ? (meta.challenge
+          ? (tinyHint ? 'HOLD stick = tether · PULL ←/→ = dash · only Void kills'
+            : 'HOLD joystick to tether · PULL ←/→ to dash the other way · only the Void kills')
+          : (tinyHint ? 'HOLD stick = tether · PULL ←/→ = dash'
+            : 'HOLD joystick to tether · PULL ←/→ to dash the other way'))
+      : (meta.challenge
+          ? (tinyHint ? 'HOLD · RELEASE · TAP dash 1×/tether · only Void kills'
+            : narrowHint ? 'HOLD tether · RELEASE fling · TAP dash once per tether · only the Void kills'
+              : 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · VOID MODE: only the Void kills')
+          : (tinyHint ? 'HOLD · RELEASE · TAP dash (2s cooldown)'
+            : narrowHint ? 'HOLD tether · RELEASE fling · TAP dash (2s cooldown) · tap left/right = dash side'
+              : 'HOLD tether · RELEASE fling · QUICK-TAP dash (2s cooldown) · tap left → darts right'));
+    // Touch devices get joystick-worded hints on the title screen and HUD.
     const keysEl = document.querySelector('#titleScreen .keys');
-    if (keysEl) keysEl.textContent = (window.matchMedia && matchMedia('(pointer:coarse)').matches)
-      ? 'HOLD tether · RELEASE fling · TAP left/right = dash side'
+    if (keysEl) keysEl.textContent = coarse
+      ? 'HOLD joystick to tether · PULL ←/→ to dash'
       : 'CLICK / SPACE to launch · P pause · M sound';
     prevHud.best = -1; // force HUD BEST to repaint for the new mode's record
     refreshHudSafe(); // mode badge / desc can change the HUD cluster height
@@ -6572,6 +6687,10 @@ body.tab-hidden *{animation-play-state:paused!important}
   let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null, boonNextEl = null;
   let voidMeterEl = null, voidFillEl = null, voidDistEl = null, voidGlowShown = -1;
   function updateRail() {
+    if (joyEl) {
+      const nd = dashes < 1;
+      if (nd !== lastJoyNoDash) { lastJoyNoDash = nd; joyEl.classList.toggle('no-dash', nd); }
+    }
     const recharging = !challengeMode() && dashes < 1;
     const pips = `<i class="${dashes > 0 ? 'on' : recharging ? 'charging' : ''}"></i>`;
     if (pips !== lastPips) { lastPips = pips; (dashPipsEl ||= $('dashPips')).innerHTML = pips; }
