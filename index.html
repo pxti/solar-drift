@@ -932,6 +932,10 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
 body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
 body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
+/* ═══ Zone-change altitude pulse ═══ */
+#altitude.zone{animation:altZone 1.15s ease-out}
+@keyframes altZone{0%{color:#fff;text-shadow:0 0 18px rgba(255,220,140,.95),0 0 4px #000;letter-spacing:.16em}100%{letter-spacing:.04em}}
+@media (prefers-reduced-motion:reduce){#altitude.zone{animation:none}}
 /* ═══ Over-screen extra stats ═══ */
 .stats-row.stats-extra{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:-2px}
 .stats-row.stats-extra>div{animation:fadeUp .35s both}
@@ -7807,6 +7811,7 @@ document.addEventListener('pointerdown', e => {
       curBiome = bi;
       $('bannerName').textContent = BIOMES[bi].name;
       const b = $('banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+      if (el.altitude) { el.altitude.classList.remove('zone'); void el.altitude.offsetWidth; el.altitude.classList.add('zone'); }
       player.energy = 1;
       // New sector milestone: bonus score, a shard and a celebratory burst.
       const sectorBonus = 250 * bi * mult;
