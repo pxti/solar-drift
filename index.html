@@ -5235,10 +5235,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const speed0 = Math.hypot(player.vx, player.vy) || 1e-6;
     const upRatio = player.vy / speed0;
     const build = clamp((h.holdT || 0) / TETHER_BUILD_TIME, 0, 1);
-    const boosted = upRatio > SLING_UP_THRESHOLD && build > 0.1;
-    const perfect = boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
-    const forged = h.kind === 'booster';
     const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 4) : 0;
+    const boosted = (upRatio > SLING_UP_THRESHOLD && build > 0.1) || chargedTier >= 3;
+    const perfect = chargedTier >= 3 || (boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12);
+    const forged = h.kind === 'booster';
     const CM = [1, 1.3, 1.45, 1.55, 1.85];
     let vx = rp.vx, vy = rp.vy;
     if (boosted) {
@@ -7245,7 +7245,21 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (eventTimer <= 0) {
       eventTimer = (9.5 + Math.random() * 7) * freq;
       const vh = viewHNow();
-      if (altM > 1800 && Math.random() < 0.3) {
+      if (altM > 250 && Math.random() < 0.22) {
+        // SHARD BLOOM: a ring of shards crystallises ahead as a bonus treat.
+        const cx = clamp(player.x + (Math.random() - 0.5) * 10, -B + 1.4, B - 1.4);
+        const cy = player.y + vh * (0.26 + Math.random() * 0.12);
+        const n = 7 + (challengeMode() ? 2 : 0);
+        for (let i = 0; i < n; i++) {
+          const a = i / n * TAU + Math.random() * 0.2, rr = 0.7 + (i % 2) * 0.55;
+          shards.push({ x: clamp(cx + Math.cos(a) * rr, -B + 0.6, B - 0.6), y: cy + Math.sin(a) * rr, phase: Math.random() * TAU, dead: false });
+        }
+        const colB = challengeMode() ? '#c58bff' : '#ffe27a';
+        waves.push({ x: cx, y: cy, r0: 0.4, r1: 3.2, life: 0.55, max: 0.55, color: colB, w: 0.12 });
+        burst(cx, cy, 18, [colB, '#ffffff'], 3, 9, 0.6, 'spark');
+        addPopup(cx, cy + 2.2, 'SHARD BLOOM!', colB, 1.25, true);
+        Sound.chime('shard', 5);
+      } else if (altM > 1800 && Math.random() < 0.3) {
         // Meteor shower: rapid staggered falls for ~6 seconds.
         showerT = 6; showerSpawnT = 0;
         toast('☄ METEOR SHOWER — take cover!');
