@@ -1957,14 +1957,16 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   const joyEl = $('touchJoy'), joyKnob = $('joyKnob');
   let joyPointer = -1, joyHeld = false, joyFired = false, joyStartX = 0, joyStartY = 0, joyMax = 28;
   let lastJoyNoDash = null;
+  let joyDir = 0; // -1 pulled left, +1 pulled right, 0 neutral: directional pull overrides tether
 
   function syncInput() {
-    inputDown = joyHeld || activePointers.size > 0 || heldPrimary.size > 0;
+    // A directional pull cancels the tether hold: pulling = dash, releasing the stick = tether again.
+    inputDown = (joyHeld && joyDir === 0) || activePointers.size > 0 || heldPrimary.size > 0;
     if (!inputDown) latchLocked = false;
   }
 
   function resetJoy() {
-    joyHeld = false; joyPointer = -1; joyFired = false;
+    joyHeld = false; joyPointer = -1; joyFired = false; joyDir = 0;
     if (joyEl) joyEl.classList.remove('active', 'left', 'right');
     if (joyKnob) joyKnob.style.transform = '';
   }
@@ -1979,7 +1981,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       joyMax = Math.max(18, r.width * 0.26);
       joyPointer = e.pointerId;
       joyStartX = e.clientX; joyStartY = e.clientY;
-      joyHeld = true; joyFired = false;
+      joyHeld = true; joyFired = false; joyDir = 0;
       holdDashPending = false; // joystick handles its own pull-to-dash gesture
       try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
       joyEl.classList.add('active');
@@ -1998,19 +2000,27 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       if (joyKnob) joyKnob.style.transform = `translate3d(${(clamp(kx, -1, 1) * joyMax).toFixed(1)}px,${(ky * joyMax * 0.55).toFixed(1)}px,0)`;
       joyEl.classList.toggle('left', kx < -0.35);
       joyEl.classList.toggle('right', kx > 0.35);
-      if (!joyFired && Math.abs(kx) >= 0.55) {
-        joyFired = true; // one dash per directional pull; recentre to re-arm
-        if (gameState === 'playing' && !warpSeq && !tethered && dashes >= 1) {
-          dashDir = kx < 0 ? 1 : -1; // pull left → dash right, pull right → dash left
+      // Directional pull overrides the tether: snap it and dash immediately.
+      const prevDir = joyDir;
+      if (kx <= -0.55) joyDir = -1;
+      else if (kx >= 0.55) joyDir = 1;
+      else if (Math.abs(kx) < 0.28) joyDir = 0;
+      if (joyDir !== 0) {
+        syncInput(); // inputDown now false → no re-latch while pulled
+        if (prevDir === 0 && gameState === 'playing' && !warpSeq && dashes >= 1) {
+          dashDir = joyDir < 0 ? 1 : -1; // pull left → dash right, pull right → dash left
+          if (tethered) { tethered = null; skimming = false; Sound.setHum(false); latchCooldown = 0.16; }
+          joyFired = true;
           doDash();
         }
-      } else if (joyFired && Math.abs(kx) < 0.25) {
+      } else if (prevDir !== 0) {
         joyFired = false;
+        syncInput(); // recentred while still holding: tether hold resumes
       }
     }, { passive: false });
     const joyEnd = e => {
       if (e.pointerId !== joyPointer) return;
-      joyPointer = -1; joyHeld = false; joyFired = false;
+      joyPointer = -1; joyHeld = false; joyFired = false; joyDir = 0;
       joyEl.classList.remove('active', 'left', 'right');
       if (joyKnob) joyKnob.style.transform = '';
       syncInput(); // releasing the hold lets fixedUpdate launch the tether
