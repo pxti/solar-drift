@@ -1063,6 +1063,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   const MAX_ORBIT_SPEED = 48;
   const MAX_SPEED = 5000 / 72;           // Free-mode soft speed cap = 5,000 km/h (wu/s × 72)
   const NORMAL_SOFT_CAP = 4000 / 72;     // Normal-mode soft cap = 4,000 km/h (below Void mode's 5,000)
+  const TETHER_BUILD_TIME = 0.42;        // seconds of orbit needed to build the full sling boost (stops tap-spam speed)
   const SLING_BOOST = 1.42;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
@@ -2285,8 +2286,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     if (!h) return cur;
     const speed0 = cur || 1e-6;
     const upRatio = player.vy / speed0;
-    const boosted = upRatio > SLING_UP_THRESHOLD;
-    const perfect = boosted && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
+    const build = clamp((h.holdT || 0) / TETHER_BUILD_TIME, 0, 1);
+    const boosted = upRatio > SLING_UP_THRESHOLD && build > 0.1;
+    const perfect = boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
     const forged = h.kind === 'booster';
     const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
     if (boosted) {
@@ -2294,8 +2296,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.28)) * (skimming ? SKIM_SLING_EXTRA : 1);
       if (perfect) boost *= PERFECT_BOOST;
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
+      boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CM[chargedTier];
-      return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6);
+      return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6 * build);
     }
     if (chargedTier > 0) return Math.min(hyperCapNow(), speed0 * [1, 1.3, 1.55, 1.85][chargedTier] + 2);
     return cur;
@@ -2665,6 +2668,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // Each new tether starts its charge chain clean: partial charge from an
     // earlier bail-out must never carry over and trigger an early auto-launch.
     if (!h.spent) { h.wound = 0; h.charged = false; h.tier2Shown = false; h.tier3Shown = false; h.fullCharged = false; }
+    h.holdT = 0; // sling boost builds over TETHER_BUILD_TIME of real orbit
     const isNew = !h.latched;
     h.latched = true;
     if (isNew) {
@@ -2740,6 +2744,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // 1 rad of orbit spin = 1 rad of charge → ONE FULL SPIN fills ONE charge tier
     // (in every mode). A tighter/faster orbit has higher angular speed ω, so the
     // player is rewarded for tethering close: spins come faster, tiers come faster.
+    h.holdT = (h.holdT || 0) + dt;
     h.wound = (h.wound || 0) + Math.abs(omega) * dt;
     if (!h.charged && h.wound >= WOUND_PER_TIER) { h.charged = true; addPopup(player.x, player.y + 1.9, 'LAUNCH CHARGED', '#8dffb0', 1, true); Sound.beep(5); }
     else if (h.charged && !h.tier2Shown && h.wound >= WOUND_PER_TIER * 2) { h.tier2Shown = true; addPopup(player.x, player.y + 2.1, 'OVERCHARGED!', '#b6ff8d', 1.1, true); Sound.beep(6); }
@@ -2898,8 +2903,11 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
     const speed0 = Math.hypot(player.vx, player.vy) || 1e-6;
     const upRatio = player.vy / speed0;
-    const boosted = upRatio > SLING_UP_THRESHOLD;
-    const perfect = boosted && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
+    // Sling boost builds with time actually spent orbiting this tether:
+    // tap-spam releases give almost no boost; a real hold (0.42 s) gives full.
+    const build = clamp((releasedFrom && releasedFrom.holdT || 0) / TETHER_BUILD_TIME, 0, 1);
+    const boosted = upRatio > SLING_UP_THRESHOLD && build > 0.1;
+    const perfect = boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
     const forged = releasedFrom && releasedFrom.kind === 'booster';
     if (perfect) { perfectStreak++; track('perfect'); track('streak', perfectStreak); } else perfectStreak = 0;
 
@@ -2958,10 +2966,11 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.28)) * (wasSkim ? SKIM_SLING_EXTRA : 1);
       if (perfect) boost *= PERFECT_BOOST;
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
+      boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CHARGED_MULT[chargedTier];
       if (forged) { hyperTimer = 1.4; goldTimer = 0.9; }
       if (chargedTier > 0) { hyperTimer = Math.max(hyperTimer, 0.5 + 0.35 * chargedTier); goldTimer = Math.max(goldTimer, 0.4 + 0.3 * chargedTier); }
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6); // + flat kick so gentle releases still punch
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6 * build); // flat kick scales in with hold time
       const k = sp / speed0;
       player.vx *= k; player.vy *= k;
       const pts = (perfect ? 150 * Math.min(5, perfectStreak) : wasSkim ? SKIM_SLING_SCORE : SLING_SCORE) * mult;
@@ -4856,8 +4865,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   function drawTrajectory(c, h, rp, lw) {
     const speed0 = Math.hypot(player.vx, player.vy) || 1e-6;
     const upRatio = player.vy / speed0;
-    const boosted = upRatio > SLING_UP_THRESHOLD;
-    const perfect = boosted && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
+    const build = clamp((h.holdT || 0) / TETHER_BUILD_TIME, 0, 1);
+    const boosted = upRatio > SLING_UP_THRESHOLD && build > 0.1;
+    const perfect = boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
     const forged = h.kind === 'booster';
     const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
     const CM = [1, 1.3, 1.55, 1.85];
@@ -4866,8 +4876,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.28)) * (skimming ? SKIM_SLING_EXTRA : 1);
       if (perfect) boost *= PERFECT_BOOST;
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
+      boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CM[chargedTier];
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6);
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6 * build);
       const k = sp / speed0; vx *= k; vy *= k;
     } else if (chargedTier > 0) {
       const csp = Math.min(hyperCapNow(), speed0 * CM[chargedTier] + 2);
