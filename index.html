@@ -5270,61 +5270,96 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       ? (1.55 + 0.3 * Math.sin(time * 41) + 0.14 * Math.sin(time * 67) + 0.1 * Math.sin(time * 97)) // roaring afterburner while shielded
       : (0.62 + 0.34 * Math.sin(time * 42)) * (1 + 0.16 * woundTierP); // anticipation: exhaust swells as charge builds
     if (shielded) {
-      // Charged hull shield: massive layered plasma plume with side tongues
-      // and an engine bloom, replacing the old bubble entirely.
+      // Charged hull shield: a HUGE, violent, jagged plasma afterburner —
+      // layered roaring flame cones, forked side tongues and flying embers.
+      const fl = 1.0 + 0.17 * Math.sin(time * 43) + 0.1 * Math.sin(time * 71) + 0.06 * Math.sin(time * 101);
       const pl = 0.9 + 0.1 * Math.sin(time * 37);
       c.save();
       c.globalCompositeOperation = 'lighter';
-      c.globalAlpha = 0.34 + 0.14 * Math.sin(time * 29);
-      c.drawImage(GLOW.probe, -4.4 * pl, -2.1, 5.6 * pl, 4.2);
-      c.globalAlpha = 0.26 + 0.1 * Math.sin(time * 44 + 1);
-      c.drawImage(GLOW.fever, -3.4 * pl, -1.6, 4.2 * pl, 3.2);
+      // Massive engine bloom.
+      c.globalAlpha = 0.42 + 0.16 * Math.sin(time * 29);
+      c.drawImage(GLOW.probe, -5.2 * pl, -2.7, 6.4 * pl, 5.4);
+      c.globalAlpha = 0.34 + 0.14 * Math.sin(time * 44 + 1);
+      c.drawImage(GLOW.fever, -4.0 * pl, -2.0, 5.0 * pl, 4.0);
       c.globalAlpha = 1;
-      // Wide outer afterburner cone.
-      const og = c.createLinearGradient(-0.1, 0, -2.55 * flame, 0);
-      og.addColorStop(0, 'rgba(255,255,255,0.95)');
-      og.addColorStop(0.22, 'rgba(143,247,255,0.82)');
-      og.addColorStop(0.58, 'rgba(126,146,255,0.42)');
-      og.addColorStop(1, 'rgba(255,90,220,0)');
-      c.fillStyle = og;
-      c.beginPath();
-      c.moveTo(0.05, 0.36);
-      c.quadraticCurveTo(-1.2 * flame, 0.6, -2.65 * flame, 0.06 * Math.sin(time * 51));
-      c.quadraticCurveTo(-1.2 * flame, -0.6, 0.05, -0.36);
-      c.closePath(); c.fill();
-      // Forked side tongues.
-      for (const sd of [-1, 1]) {
-        const tl = flame * (0.72 + 0.16 * Math.sin(time * 55 + sd * 1.3));
-        const tg = c.createLinearGradient(-0.25, sd * 0.22, -1.85 * tl, sd * 0.62);
-        tg.addColorStop(0, 'rgba(255,255,255,0.85)');
-        tg.addColorStop(0.35, 'rgba(143,247,255,0.62)');
-        tg.addColorStop(1, 'rgba(255,90,220,0)');
-        c.fillStyle = tg;
+      // Jagged flame silhouette builder.
+      const flamePoly = (len, wid, stops, seed, jit) => {
+        const g = c.createLinearGradient(-0.1, 0, -len, 0);
+        for (const [p, col] of stops) g.addColorStop(p, col);
+        c.fillStyle = g;
+        const N = 10, pts = [];
+        for (let i = 0; i <= N; i++) {
+          const t = i / N;
+          const prof = Math.pow(1 - t, 0.58) * (0.5 + 0.5 * Math.sin(Math.min(1, t * 5.5) * Math.PI * 0.5));
+          const jag = 1 + (0.26 * Math.sin(t * 23 + time * 47 + seed) + 0.14 * Math.sin(t * 41 - time * 63 + seed * 2.1)) * jit;
+          pts.push([-0.1 - len * t, wid * prof * jag]);
+        }
+        const tipY = (0.34 * Math.sin(time * 35 + seed) + 0.18 * Math.sin(time * 58 + seed * 1.7)) * jit;
         c.beginPath();
-        c.moveTo(-0.12, sd * 0.14);
-        c.quadraticCurveTo(-1.05 * tl, sd * 0.52, -1.9 * tl, sd * 0.42);
-        c.quadraticCurveTo(-1.0 * tl, sd * 0.2, -0.12, sd * 0.34);
+        c.moveTo(0.05, wid * 0.55);
+        for (const [x, y] of pts) c.lineTo(x, y);
+        c.lineTo(-0.1 - len * 1.14, tipY);
+        for (let i = pts.length - 1; i >= 0; i--) {
+          const wob = 0.9 + 0.16 * Math.sin(time * 39 + i * 1.3 + seed) * jit;
+          c.lineTo(pts[i][0], -pts[i][1] * wob);
+        }
+        c.lineTo(0.05, -wid * 0.55);
         c.closePath(); c.fill();
+      };
+      // Outer roaring body: thick white-hot base into cyan, blue-violet, magenta wisps.
+      flamePoly(3.75 * fl, 1.4, [
+        [0, 'rgba(150,247,255,0.82)'], [0.16, 'rgba(150,247,255,0.82)'],
+        [0.42, 'rgba(126,146,255,0.58)'], [0.7, 'rgba(220,110,255,0.34)'], [1, 'rgba(255,90,220,0)'],
+      ], 0.7, 1);
+      // Forked side tongues clawing backwards.
+      for (const sd of [-1, 1]) {
+        c.save();
+        c.rotate(sd * (0.28 + 0.08 * Math.sin(time * 29 + sd)));
+        flamePoly(2.25 * fl, 0.66 * (0.86 + 0.2 * Math.sin(time * 51 + sd * 1.7)), [
+          [0, 'rgba(190,250,255,0.88)'], [0.25, 'rgba(143,247,255,0.68)'],
+          [0.62, 'rgba(160,110,255,0.38)'], [1, 'rgba(255,90,220,0)'],
+        ], 1.6 + sd * 2.2, 1.15);
+        c.restore();
+      }
+      // Dense mid cone.
+      flamePoly(2.75 * fl, 0.88, [
+        [0, 'rgba(235,252,255,0.95)'], [0.3, 'rgba(170,250,255,0.82)'],
+        [0.65, 'rgba(126,170,255,0.42)'], [1, 'rgba(255,90,220,0)'],
+      ], 2.3, 0.85);
+      // White-hot screaming core.
+      flamePoly(1.75 * fl, 0.42, [
+        [0, 'rgba(255,255,255,1)'], [0.5, 'rgba(230,252,255,0.9)'], [1, 'rgba(143,247,255,0)'],
+      ], 3.9, 0.55);
+      // Flying embers spat out of the plume.
+      for (let k = 0; k < 9; k++) {
+        const e = ((time * (2.4 + k * 0.23) + k * 0.37) % 1);
+        const ex = -0.7 - e * 3.1 * fl;
+        const ey = Math.sin(k * 2.4 + time * 9 + e * 4) * (0.35 + 0.5 * e);
+        c.globalAlpha = (1 - e) * 0.85;
+        c.fillStyle = k % 3 === 0 ? '#ff9fe6' : (k % 3 === 1 ? '#8ff7ff' : '#ffffff');
+        c.beginPath(); c.arc(ex, ey, lw(1.2 + 1.4 * (1 - e)), 0, TAU); c.fill();
       }
       c.restore();
     }
-    const fg = c.createLinearGradient(-0.2, 0, -1.5 * flame, 0);
-    if (selectedSkin === 'wraith') { fg.addColorStop(0, 'rgba(190,150,255,0.8)'); fg.addColorStop(0.5, 'rgba(120,60,220,0.4)'); fg.addColorStop(1, 'rgba(60,10,120,0)'); }
-    else if (selectedSkin === 'mech') { fg.addColorStop(0, 'rgba(255,190,110,0.9)'); fg.addColorStop(0.5, 'rgba(255,110,50,0.45)'); fg.addColorStop(1, 'rgba(255,60,20,0)'); }
-    else { fg.addColorStop(0, 'rgba(150,246,255,0.85)'); fg.addColorStop(0.5, 'rgba(120,150,255,0.4)'); fg.addColorStop(1, 'rgba(255,90,220,0)'); }
-    c.fillStyle = fg;
-    c.beginPath(); c.moveTo(-0.22, 0.17); c.lineTo(-1.15 * flame - 0.3, 0); c.lineTo(-0.22, -0.17); c.closePath(); c.fill();
-    // White-hot inner engine core.
-    c.fillStyle = 'rgba(255,255,255,0.75)';
-    c.beginPath(); c.moveTo(-0.2, 0.08); c.lineTo(-0.62 * flame - 0.18, 0); c.lineTo(-0.2, -0.08); c.closePath(); c.fill();
-    // Ironclad twin exhaust flames from the side pods.
-    if (selectedSkin === 'mech') {
-      for (const sd of [-1, 1]) {
-        const mf = flame * (sd > 0 ? 1 : 0.8);
-        const mg = c.createLinearGradient(-0.75, sd * 0.55, -1.5 * mf - 0.6, sd * 0.55);
-        mg.addColorStop(0, 'rgba(255,200,120,0.9)'); mg.addColorStop(1, 'rgba(255,80,30,0)');
-        c.fillStyle = mg;
-        c.beginPath(); c.moveTo(-0.72, sd * 0.55 - 0.11); c.lineTo(-1.3 * mf - 0.5, sd * 0.55); c.lineTo(-0.72, sd * 0.55 + 0.11); c.closePath(); c.fill();
+    if (!shielded) {
+      const fg = c.createLinearGradient(-0.2, 0, -1.5 * flame, 0);
+      if (selectedSkin === 'wraith') { fg.addColorStop(0, 'rgba(190,150,255,0.8)'); fg.addColorStop(0.5, 'rgba(120,60,220,0.4)'); fg.addColorStop(1, 'rgba(60,10,120,0)'); }
+      else if (selectedSkin === 'mech') { fg.addColorStop(0, 'rgba(255,190,110,0.9)'); fg.addColorStop(0.5, 'rgba(255,110,50,0.45)'); fg.addColorStop(1, 'rgba(255,60,20,0)'); }
+      else { fg.addColorStop(0, 'rgba(150,246,255,0.85)'); fg.addColorStop(0.5, 'rgba(120,150,255,0.4)'); fg.addColorStop(1, 'rgba(255,90,220,0)'); }
+      c.fillStyle = fg;
+      c.beginPath(); c.moveTo(-0.22, 0.17); c.lineTo(-1.15 * flame - 0.3, 0); c.lineTo(-0.22, -0.17); c.closePath(); c.fill();
+      // White-hot inner engine core.
+      c.fillStyle = 'rgba(255,255,255,0.75)';
+      c.beginPath(); c.moveTo(-0.2, 0.08); c.lineTo(-0.62 * flame - 0.18, 0); c.lineTo(-0.2, -0.08); c.closePath(); c.fill();
+      // Ironclad twin exhaust flames from the side pods.
+      if (selectedSkin === 'mech') {
+        for (const sd of [-1, 1]) {
+          const mf = flame * (sd > 0 ? 1 : 0.8);
+          const mg = c.createLinearGradient(-0.75, sd * 0.55, -1.5 * mf - 0.6, sd * 0.55);
+          mg.addColorStop(0, 'rgba(255,200,120,0.9)'); mg.addColorStop(1, 'rgba(255,80,30,0)');
+          c.fillStyle = mg;
+          c.beginPath(); c.moveTo(-0.72, sd * 0.55 - 0.11); c.lineTo(-1.3 * mf - 0.5, sd * 0.55); c.lineTo(-0.72, sd * 0.55 + 0.11); c.closePath(); c.fill();
+        }
       }
     }
     c.globalCompositeOperation = 'source-over';
@@ -6020,6 +6055,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
         prevPlayer.x = x; prevPlayer.y = y; trail.length = 0; acc = 0;
       },
       setEnergy(v) { player.energy = clamp(v, 0, 1); },
+      setShield(v) { if (!challengeMode()) shieldCharges = clamp(v | 0, 0, 4); },
       generateTo(y) { ensureWorld(y); return hazards.length; },
       step(sec) {
         const n = Math.round(sec / FIXED);
