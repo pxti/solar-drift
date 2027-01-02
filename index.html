@@ -930,6 +930,36 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
 body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
 body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
+/* ═══ Proper analog speedometer, bottom-left ═══ */
+#speedo{position:absolute;z-index:5;left:max(14px,env(safe-area-inset-left,0px));bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px));width:clamp(108px,13.5vmin,136px);margin:0;text-align:center;pointer-events:none;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45));transition:opacity .25s}
+#speedo .spd-dial{display:block;width:100%;height:auto;overflow:visible}
+.spd-bg{fill:rgba(8,10,26,.72);stroke:rgba(255,255,255,.26);stroke-width:2}
+.spd-track{fill:none;stroke:rgba(255,255,255,.12);stroke-width:6;stroke-linecap:round}
+.spd-arc{fill:none;stroke:url(#spdGrad);stroke-width:6;stroke-linecap:round;stroke-dasharray:208.7;stroke-dashoffset:208.7;transition:stroke-dashoffset .12s linear}
+.spd-tick{stroke:rgba(255,255,255,.38);stroke-width:1.4;stroke-linecap:round}
+.spd-tick.major{stroke:rgba(255,255,255,.8);stroke-width:2}
+.spd-needle{transform-origin:70px 64px;transition:transform .14s cubic-bezier(.2,.8,.2,1)}
+.spd-needle line{stroke:#fff;stroke-width:2.2;stroke-linecap:round}
+.spd-hub{fill:#141a32;stroke:rgba(255,255,255,.85);stroke-width:1.6}
+.spd-hub-dot{fill:#8ff7ff}
+.spd-sheen{fill:rgba(255,255,255,.08);pointer-events:none}
+.speed-read{position:absolute;left:0;right:0;bottom:7%;display:flex;flex-direction:column;align-items:center;line-height:1}
+#speedVal{font:800 clamp(15px,1.5vw,22px)/1 var(--display);letter-spacing:.05em;color:var(--cream);text-shadow:0 1px 6px #000;font-variant-numeric:tabular-nums}
+.speed-unit{font:600 7px/1 var(--mono);letter-spacing:.2em;color:rgba(242,231,207,.6);margin-top:1px}
+#speedo.hi #speedVal{color:var(--solar)}
+#speedo.max #speedVal{color:#fff;text-shadow:0 0 12px rgba(122,242,255,.85)}
+#speedo.burst #speedVal{color:var(--solar2);text-shadow:0 0 14px rgba(255,180,58,.9)}
+#speedo.hi .spd-needle line{stroke:var(--solar2)}
+#speedo.burst .spd-needle line{stroke:#ffd98a}
+body[data-mode="challenge"] .spd-arc{stroke:#b58cff}
+body[data-mode="challenge"] #speedVal,body[data-mode="challenge"] #speedo.hi #speedVal{color:var(--solar2)}
+body[data-mode="challenge"] .spd-hub-dot{fill:#d0a8ff}
+body[data-mode="challenge"] .spd-bg{fill:rgba(16,10,44,.76);stroke:rgba(220,200,255,.32)}
+body[data-mode="challenge"] .speed-unit{color:rgba(228,214,255,.62)}
+@media (max-width:560px), (max-height:460px){
+  #speedo{width:94px;bottom:max(62px,calc(env(safe-area-inset-bottom,0px) + 56px));left:max(8px,env(safe-area-inset-left,0px))}
+  #speedVal{font-size:14px}
+}
 /* ═══ Overall UI/UX polish: focus rings, tactile hovers, selection, motion ═══ */
 button{transition:transform .14s cubic-bezier(.2,.9,.3,1.2),border-color .18s,background-color .18s,color .18s,box-shadow .2s,filter .15s}
 button:focus-visible{outline:2px solid var(--solar);outline-offset:2px}
@@ -988,7 +1018,6 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       <div id="score" class="num">000000</div>
       <div id="altitude" class="num">ALT 0 m</div>
       <div class="combo-wrap" id="comboWrap"><div class="meter"><i id="comboFill"></i></div><div id="comboLabel" class="label">COMBO</div></div>
-      <div id="speedo"><span id="speedVal" class="num">0 km/h</span><div class="meter"><i id="speedFill"></i></div></div>
       <div id="dashPips" aria-label="Air dashes"></div>
       <div id="dashCd" aria-label="Dash status"></div>
       <span id="modeBadge" class="mode-badge">VOID MODE</span>
@@ -1004,6 +1033,30 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   <div id="banner"><div class="banner-card"><div class="label">Now entering</div><b id="bannerName"></b></div></div>
   <div id="toast" class="chip" role="status"></div>
   <div id="hint" class="hide">HOLD tether · RELEASE fling · QUICK-TAP dash (2s cooldown) · tap left → darts right</div>
+  <div id="speedo" aria-label="Speedometer">
+    <svg class="spd-dial" viewBox="0 0 140 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="spdGrad" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stop-color="#8ff7ff"/><stop offset="0.55" stop-color="#ffe27a"/><stop offset="1" stop-color="#ff6a3c"/>
+        </linearGradient>
+        <radialGradient id="spdGlow" cx="50%" cy="45%" r="60%">
+          <stop offset="0" stop-color="rgba(143,247,255,.16)"/><stop offset="1" stop-color="rgba(143,247,255,0)"/>
+        </radialGradient>
+      </defs>
+      <circle cx="70" cy="64" r="58" class="spd-bg"/>
+      <circle cx="70" cy="64" r="52" fill="url(#spdGlow)"/>
+      <path class="spd-track" d="M 34.77 93.57 A 46 46 0 1 1 105.23 93.57"/>
+      <path id="speedArc" class="spd-arc" d="M 34.77 93.57 A 46 46 0 1 1 105.23 93.57"/>
+      <g id="speedTicks"></g>
+      <g id="speedNeedle" class="spd-needle">
+        <line x1="70" y1="64" x2="104" y2="64"/>
+        <circle cx="70" cy="64" r="5" class="spd-hub"/>
+        <circle cx="70" cy="64" r="2" class="spd-hub-dot"/>
+      </g>
+      <ellipse class="spd-sheen" cx="52" cy="38" rx="30" ry="18" transform="rotate(-28 52 38)"/>
+    </svg>
+    <div class="speed-read"><span id="speedVal" class="num">0</span><small class="speed-unit">km/h</small></div>
+  </div>
   <div id="voidMeter" aria-label="Void proximity">
     <span class="void-ico">▼</span><span class="void-cap">VOID</span>
     <div class="void-bar"><i id="voidFill"></i></div>
@@ -1190,7 +1243,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     titleScreen: $('titleScreen'), overScreen: $('overScreen'), overCause: $('overCause'),
     finalScore: $('finalScore'), finalAlt: $('finalAlt'), finalMult: $('finalMult'), finalBest: $('finalBest'),
     comboWrap: $('comboWrap'), comboFill: $('comboFill'), comboLabel: $('comboLabel'),
-    speedo: $('speedo'), speedVal: $('speedVal'), speedFill: $('speedFill'),
+    speedo: $('speedo'), speedVal: $('speedVal'), speedArc: $('speedArc'), speedNeedle: $('speedNeedle'),
   };
   // desynchronized: low-latency path that can skip an extra compositor copy.
   const ctx = el.canvas.getContext('2d', { alpha: false, desynchronized: true });
@@ -4269,10 +4322,12 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // now), so burst-through vs bounce is known before releasing.
     const spdNow = predictedReleaseSpeed();
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
-    setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
+    setText(el.speedVal, kmh.toLocaleString('en-US'));
     const capSp = maxSpeedNow(); // live cap: Normal 4,000 fixed; Void 5,000 → 7,000 max (+40% over 2 min)
     const capKmh = capSp * METERS_PER_UNIT * 3.6;
-    el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / capSp, 0, 1).toFixed(3) + ')';
+    { const fracS = clamp(spdNow / capSp, 0, 1);
+      if (el.speedArc) el.speedArc.style.strokeDashoffset = (208.7 * (1 - fracS)).toFixed(2);
+      if (el.speedNeedle) el.speedNeedle.style.transform = 'rotate(' + (140 + 260 * fracS).toFixed(1) + 'deg)'; }
     el.speedo.classList.toggle('hi', kmh >= capKmh * 0.9);
     el.speedo.classList.toggle('max', kmh >= capKmh - 0.5);
     el.speedo.classList.toggle('burst', spdNow >= BURST_SPEED); // highlighted = will burst straight through a world
@@ -6373,6 +6428,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   function boot() {
     reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     buildBackdrop();
+    buildSpeedo();
     loadMeta();
     document.body.classList.toggle('joy-off', meta.joy === false);
     loadPreferences();
@@ -7725,6 +7781,24 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (bh.textContent !== b) bh.textContent = b;
   }
   let runStartBest = 0;
+
+  // Build the speedometer dial tick marks once (SVG, 260° sweep).
+  function buildSpeedo() {
+    const g = $('speedTicks');
+    if (!g || g.childElementCount) return;
+    for (let i = 0; i <= 10; i++) {
+      const a = (140 + 260 * i / 10) * Math.PI / 180;
+      const major = i % 2 === 0;
+      const r0 = major ? 35.5 : 38.6, r1 = 42.2;
+      const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      ln.setAttribute('x1', (70 + Math.cos(a) * r0).toFixed(2));
+      ln.setAttribute('y1', (64 + Math.sin(a) * r0).toFixed(2));
+      ln.setAttribute('x2', (70 + Math.cos(a) * r1).toFixed(2));
+      ln.setAttribute('y2', (64 + Math.sin(a) * r1).toFixed(2));
+      ln.setAttribute('class', major ? 'spd-tick major' : 'spd-tick');
+      g.appendChild(ln);
+    }
+  }
 
   /* ═══════════════ v3: cached art for speed ═══════════════ */
   function glowSprite(rgb) {
