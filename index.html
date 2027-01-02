@@ -3782,11 +3782,16 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // Off-screen hunt: when the wall has slipped below the bottom of the view
     // it closes back in 25% faster, so it never lurks far out of sight.
     const offMul = doomY < cam.y - viewHNow() * 0.5 ? 1.25 : 1;
+    // Predator pursuit: the slower you fly, the faster the Void hunts you
+    // (up to +65% when crawling, normal from ~28 wu/s upward). Going slow
+    // makes outrunning it genuinely harder.
+    const pSp = Math.hypot(player.vx, player.vy);
+    const hunt = 1 + 0.65 * clamp((28 - pSp) / 28, 0, 1);
     // Void Mode: the Void is the only killer and never plateaus — on top of
     // its ×7 base it keeps accelerating with run time (doubling every ~45s),
     // so free runs always come to a head fast.
-    if (challengeMode()) return raw * 7 * voidRampNow() * ward * doomSurgeMul * offMul;
-    return Math.min(raw, 7) * ward * doomSurgeMul * offMul;
+    if (challengeMode()) return raw * 7 * voidRampNow() * ward * doomSurgeMul * offMul * hunt;
+    return Math.min(raw, 7) * ward * doomSurgeMul * offMul * hunt;
   }
 
   // Planets break faster deeper into a run (capped): cracked fuses shrink
@@ -3868,12 +3873,12 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
 
     // Heartbeat sub-pulse that quickens as the wall closes in.
     const gapNow = player.y - doomY;
-    if (gapNow < 9) {
+    if (gapNow < 14) {
       doomPulseT -= dt;
       if (doomPulseT <= 0) {
-        doomPulseT = clamp(gapNow / 9, 0.25, 1) * 0.9;
-        Sound.doomPulse(clamp(1 - gapNow / 9, 0.15, 1));
-        if (gapNow < 5) vibrate(Math.round(10 + (1 - gapNow / 5) * 22));
+        doomPulseT = clamp(gapNow / 14, 0.25, 1) * 0.9;
+        Sound.doomPulse(clamp(1 - gapNow / 14, 0.15, 1));
+        if (gapNow < 7) vibrate(Math.round(10 + (1 - gapNow / 7) * 22));
       }
     } else doomPulseT = 0;
 
@@ -5987,6 +5992,44 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     c.save(); c.globalAlpha = k * k * 0.32 * (0.6 + 0.4 * pulse); c.fillStyle = threatVig; c.fillRect(0, 0, W, H); c.restore();
   }
 
+  // Dread pressure vignette: violet darkness closes in from the screen edges
+  // as the Void nears — stronger when you are slow, so crawling feels hunted.
+  let voidVig = null, voidVigKey = '';
+  function drawVoidPressure(c) {
+    if (gameState !== 'playing') return;
+    const gap = Math.max(0, player.y - doomY);
+    const pSp = Math.hypot(player.vx, player.vy);
+    const slow = clamp((26 - pSp) / 26, 0, 1);
+    const prox = clamp(1 - gap / 55, 0, 1);
+    const k = clamp(prox * 0.72 + slow * prox * 0.62, 0, 1);
+    if (k < 0.03) return;
+    const pulse = 0.62 + 0.38 * Math.sin(time * (4 + 9 * k));
+    const vk = W + 'x' + H;
+    if (!voidVig || voidVigKey !== vk) {
+      voidVigKey = vk;
+      voidVig = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.73);
+      voidVig.addColorStop(0, 'rgba(96,24,200,0)');
+      voidVig.addColorStop(0.7, 'rgba(96,24,200,0.35)');
+      voidVig.addColorStop(1, 'rgba(140,60,255,1)');
+    }
+    c.save();
+    c.globalAlpha = k * 0.42 * pulse;
+    c.fillStyle = voidVig;
+    c.fillRect(0, 0, W, H);
+    // Creeping dark band hugging the bottom edge when you're slow and pressed.
+    const crawl = clamp(slow * prox + prox * prox * 0.4, 0, 1);
+    if (crawl > 0.05) {
+      const bh = Math.min(H * 0.32, 28 + H * 0.2 * crawl * (0.75 + 0.25 * pulse));
+      const bg = c.createLinearGradient(0, H - bh, 0, H);
+      bg.addColorStop(0, 'rgba(10,2,26,0)');
+      bg.addColorStop(1, `rgba(14,2,34,${(0.55 * crawl).toFixed(3)})`);
+      c.globalAlpha = 1;
+      c.fillStyle = bg;
+      c.fillRect(0, H - bh, W, bh);
+    }
+    c.restore();
+  }
+
   // The Rising Void: animated, jagged wall of darkness climbing from below.
   function drawDoom(c) {
     if (gameState === 'title') return;
@@ -6088,6 +6131,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     drawCalm(c);
     drawDangerFlash(c);
     drawThreatSense(c);
+    drawVoidPressure(c);
     drawBloom(c); // samples the pre-bloom main canvas directly (no half-res frame copy)
     drawPopups(c);
 
