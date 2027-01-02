@@ -656,6 +656,22 @@ body.warping #hud{opacity:0}
 body.warping #voidMeter,body.warping #hint,body.warping #toast{opacity:0;visibility:hidden}
 body.warping #perkRail{opacity:0}
 
+/* Runtime performance: no live backdrop-filter on gameplay/title HUD glass.
+   The frosted cards (pause/over/modals) keep their blur; live HUD gets a
+   slightly denser glass tint instead, avoiding per-frame canvas readbacks. */
+#hud .chip,#hud .icon-btn,.corner .icon-btn,#perkRail span,#voidMeter,#hint,#toast,
+#titleScreen .rank,#titleScreen .mode-row button,#titleScreen .nav button{
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#hud .chip,#hud .icon-btn,.corner .icon-btn,#perkRail span,
+#titleScreen .rank,#titleScreen .mode-row button,#titleScreen .nav button{
+  background-color:rgba(16,18,46,.42);
+}
+#voidMeter{background-color:rgba(16,14,44,.44)}
+#hint{background-color:rgba(12,14,36,.44)}
+#toast{background-color:rgba(20,22,52,.58)}
+#toast.gold{background-color:rgba(46,28,24,.58)}
+
 /* subtler sector-entry banner tucked just below the HUD cluster */
 #banner::before{width:min(680px,calc(100vw - 80px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));height:clamp(58px,10vh,94px);background:linear-gradient(90deg,transparent,rgba(7,10,21,.6) 18%,rgba(7,10,21,.6) 82%,transparent);border-top-color:rgba(255,180,58,.32);border-bottom-color:rgba(255,180,58,.32)}
 #banner b{font-size:clamp(32px,5.4vw,60px)}
@@ -6302,70 +6318,63 @@ body.warping #perkRail{opacity:0}
   let doomPulseT = 0;
   const prevCv = mkCanvas(2, 2), prevCtx = prevCv.getContext('2d');
   let prevFrameValid = false;
-  // Shutter-true directional background blur (Canvas2D velocity gather):
-  // 1. render the clean backdrop into a half-res buffer
-  // 2. pad it by edge replication so shifted taps never run out of pixels
-  // 3. average K uniformly weighted taps along the frame's real screen-space
-  //    scroll displacement (open-shutter integration, energy-preserving)
-  // 4. blit the blurred backdrop at full size; the gameplay layer stays sharp.
-  const BG_BLUR_SCALE = 0.5, BG_BLUR_PAD = 28, BG_BLUR_MAX = 26;
+  // Directional background blur, built to keep the backdrop razor-sharp:
+  // 1. draw the backdrop directly on the main canvas at FULL resolution
+  //    (the old pipeline rendered it into a 0.5x buffer and upscaled it,
+  //    which is what made the background look blurry/segmented on high-DPI).
+  // 2. copy it down to a compact 0.5x buffer and average K shifted trailing
+  //    taps (sum of weights = 1) into a ghost layer.
+  // 3. blend that ghost layer over the crisp backdrop — motion streaks
+  //    without ever replacing the sharp base image.
+  const BG_BLUR_SCALE = 0.5, BG_BLUR_MAX = 22;
   const bgCleanBuf = mkCanvas(2, 2), bgCleanCtx = bgCleanBuf.getContext('2d');
-  const bgPadBuf = mkCanvas(2, 2), bgPadCtx = bgPadBuf.getContext('2d');
   const bgBlurBuf = mkCanvas(2, 2), bgBlurCtx = bgBlurBuf.getContext('2d');
   let bgBlurSamples = 0, bgBlurLen = 0, bgBlurDx = 0, bgBlurDy = 0;
 
   function drawBlurredBackground(c, mba) {
+    drawBackground(c); // crisp, full-resolution backdrop
     const s = BG_BLUR_SCALE;
     const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
-    if (bgCleanBuf.width !== w || bgCleanBuf.height !== h) { bgCleanBuf.width = w; bgCleanBuf.height = h; }
-    // Clean backdrop at buffer resolution (drawBackground works in CSS-pixel coords).
-    bgCleanCtx.setTransform(w / W, 0, 0, h / H, 0, 0);
-    bgCleanCtx.globalAlpha = 1; bgCleanCtx.globalCompositeOperation = 'source-over'; bgCleanCtx.imageSmoothingEnabled = true;
-    drawBackground(bgCleanCtx);
-
-    // Open-shutter displacement over this frame: real scroll step × exposure boost.
+    // Open-shutter displacement over this frame: real scroll step × exposure.
     const exposure = 1.12 + mba * 1.7;
     const dx = clamp(blurStepX * exposure, -BG_BLUR_MAX, BG_BLUR_MAX);
     const dy = clamp(blurStepY * exposure, -BG_BLUR_MAX, BG_BLUR_MAX);
     const len = Math.hypot(dx, dy);
     bgBlurDx = dx; bgBlurDy = dy; bgBlurLen = len;
-    c.imageSmoothingEnabled = true;
-    if (len < 0.7) { // no visible motion: single blit, zero taps
-      bgBlurSamples = 0;
-      c.drawImage(bgCleanBuf, 0, 0, w, h, 0, 0, W, H);
-      return;
-    }
-    const K = clamp(Math.ceil(len / 1.7) + 1, 3, 9);
+    if (len < 0.7) { bgBlurSamples = 0; return; }
+    const K = clamp(Math.ceil(len / 2.2) + 1, 3, 5);
     bgBlurSamples = K;
 
-    // Padded copy: center + edge-replicated margins so shifted taps stay opaque.
-    const pad = Math.ceil(BG_BLUR_PAD * s);
-    const pw = w + pad * 2, ph = h + pad * 2;
-    if (bgPadBuf.width !== pw || bgPadBuf.height !== ph) { bgPadBuf.width = pw; bgPadBuf.height = ph; }
-    const p = bgPadCtx;
-    p.setTransform(1, 0, 0, 1, 0, 0); p.globalAlpha = 1; p.globalCompositeOperation = 'source-over';
-    p.imageSmoothingEnabled = true;
-    p.drawImage(bgCleanBuf, 0, 0, w, h, pad, pad, w, h);
-    p.drawImage(bgCleanBuf, 0, 0, w, 3, 0, 0, pw, pad);             // top margin
-    p.drawImage(bgCleanBuf, 0, h - 3, w, 3, 0, pad + h, pw, pad);   // bottom margin
-    p.drawImage(bgCleanBuf, 0, 0, 3, h, 0, pad, pad, h);            // left margin
-    p.drawImage(bgCleanBuf, w - 3, 0, 3, h, pad + w, pad, pad, h);  // right margin
+    if (bgCleanBuf.width !== w || bgCleanBuf.height !== h) { bgCleanBuf.width = w; bgCleanBuf.height = h; }
+    bgCleanCtx.setTransform(1, 0, 0, 1, 0, 0);
+    bgCleanCtx.globalAlpha = 1; bgCleanCtx.globalCompositeOperation = 'source-over';
+    bgCleanCtx.imageSmoothingEnabled = true;
+    bgCleanCtx.drawImage(c.canvas, 0, 0, w, h); // cheap downscale of the crisp backdrop
 
-    // Weighted gather across the shutter interval: uniform box weights, sum = 1.
-    if (bgBlurBuf.width !== pw || bgBlurBuf.height !== ph) { bgBlurBuf.width = pw; bgBlurBuf.height = ph; }
+    // Weighted trailing gather: uniform weights, sum = 1, shifted OPPOSITE the
+    // scroll direction so streaks trail behind the motion.
+    if (bgBlurBuf.width !== w || bgBlurBuf.height !== h) { bgBlurBuf.width = w; bgBlurBuf.height = h; }
     const b = bgBlurCtx;
     b.setTransform(1, 0, 0, 1, 0, 0);
     b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
-    b.clearRect(0, 0, pw, ph);
+    b.clearRect(0, 0, w, h);
     b.globalCompositeOperation = 'lighter';
     b.imageSmoothingEnabled = true;
     b.globalAlpha = 1 / K;
     for (let i = 0; i < K; i++) {
-      const t = i / (K - 1); // 0 = current frame … 1 = oldest sample inside the shutter
-      b.drawImage(bgPadBuf, dx * t * s, dy * t * s);
+      const t = i / (K - 1);
+      b.drawImage(bgCleanBuf, -dx * t * s, -dy * t * s, w, h);
     }
     b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
-    c.drawImage(bgBlurBuf, pad, pad, w, h, 0, 0, W, H);
+
+    // Blend the soft ghost layer over the sharp base (never fully covers it).
+    const blend = clamp(0.32 + mba * 0.62, 0.3, 0.66);
+    c.save();
+    c.globalAlpha = blend;
+    c.globalCompositeOperation = 'source-over';
+    c.imageSmoothingEnabled = true;
+    c.drawImage(bgBlurBuf, 0, 0, w, h, 0, 0, W, H);
+    c.restore();
   }
 
   function motionBlurAlpha() {
@@ -6380,9 +6389,8 @@ body.warping #perkRail{opacity:0}
   }
 
   function capturePrevFrame() {
-    if (motionBlurAlpha() <= 0 && !bloomOn()) return;
-    // Half-resolution feedback buffer: motion-blur ghosts are soft by
-    // nature, so quarter-pixels cost nothing visually and save bandwidth.
+    if (!bloomOn()) return; // only bloom needs this snapshot (motion blur reads the backdrop directly)
+    // Half-resolution feedback buffer for the additive bloom pass.
     const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
     if (prevCv.width !== pw || prevCv.height !== ph) {
       prevCv.width = pw; prevCv.height = ph;
@@ -6555,7 +6563,7 @@ body.warping #perkRail{opacity:0}
     if (perfGrace < 2) { slowTime = 0; return; } // startup prewarm jank shouldn't tank resolution
     const budget = frameBudget();
     slowTime = frameAvg > budget ? slowTime + dt : Math.max(0, slowTime - dt * 2);
-    if (slowTime > 1.2 && autoScale > 0.6 && scaleCooldown <= 0) { autoScale *= 0.8; slowTime = 0; fastTime = 0; scaleCooldown = 3; frameAvg = 16.7; applyLayout(false); return; }
+    if (slowTime > 1.2 && autoScale > 0.7 && scaleCooldown <= 0) { autoScale *= 0.8; slowTime = 0; fastTime = 0; scaleCooldown = 3; frameAvg = 16.7; applyLayout(false); return; }
     // Recover quality slowly when the scene lightens up.
     fastTime = frameAvg < budget * 0.78 ? fastTime + dt : 0;
     if (fastTime > 2 && autoScale < 1 && scaleCooldown <= 0) { autoScale = Math.min(1, autoScale * 1.15); fastTime = 0; scaleCooldown = 2.5; applyLayout(false); }
@@ -6563,10 +6571,12 @@ body.warping #perkRail{opacity:0}
   function targetDpr(w, h) {
     const q = meta.quality;
     const cap = q === 'low' ? 1 : 2;
-    // Pixel budget: 4.5 MP keeps 1080p/1440p desktops at native (or near-native)
-    // resolution while phones still top out at DPR 2. Low quality stays light.
-    const budget = q === 'low' ? 800000 : 4500000;
-    const base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(budget / (w * h)));
+    // 3.2 MP budget: crisp on 1080p/Retina laptops without the 4.5 MP fill-rate
+    // cliff; normal desktop/tablet viewports never dip below CSS-native (1x).
+    const budget = q === 'low' ? 800000 : 3200000;
+    const area = w * h;
+    let base = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(budget / area));
+    if (q !== 'low' && area <= 4200000) base = Math.max(base, Math.min(window.devicePixelRatio || 1, 1));
     return Math.max(0.4, base * (q === 'auto' ? autoScale : 1));
   }
   const bloomOn = () => meta.bloom && meta.quality !== 'low' && autoScale === 1 && frameAvg < frameBudget() * 1.15;
