@@ -829,7 +829,8 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
   const LS_BEST_ALT_FREE = 'solarDrift.bestAltFree.v1';
   const LS_SKINS = 'solarDrift.skins.v1';
   const LS_SKIN_SEL = 'solarDrift.skinSel.v1';
-  const GIANT_FUSE = 4.5;                // seconds from ignition to supernova (keeps tickling if released)
+  const GIANT_FUSE = 4.5;                // Void Mode: seconds from ignition to supernova (keeps tickling if released)
+  const GIANT_FUSE_NORMAL = 16;          // Normal Mode: WAY longer fuse (~16s; max altitude speedup still leaves ~11s+)
   const GIANT_MIN_SCALE = 0.72;
   const SHARD_ENERGY = 0.34;
   const SHARD_RADIUS = 1.32;
@@ -2322,7 +2323,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       if (!challengeMode() && upgrades.shield > 0 && shieldCharges < shieldMaxNow()) shieldCharges++;
     }
     if (h.kind === 'giant' && !h.lit) {
-      h.lit = true; h.fuse = GIANT_FUSE; h.lastBeepSec = 4; h.shrink = 1;
+      h.lit = true; h.fuse = giantFuseNow(); h.lastBeepSec = 4; h.shrink = 1;
       addPopup(player.x, player.y + 1.8, h.tutorial ? 'UNSTABLE — RELEASE IN TIME' : 'CORE UNSTABLE', '#ffb45c', 1.3, true);
     }
 
@@ -2769,7 +2770,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       }
       if (h.kind === 'giant' && h.lit) {
         h.fuse -= dt * giantFuseRate();
-        h.shrink = GIANT_MIN_SCALE + (1 - GIANT_MIN_SCALE) * clamp(h.fuse / GIANT_FUSE, 0, 1);
+        h.shrink = GIANT_MIN_SCALE + (1 - GIANT_MIN_SCALE) * clamp(h.fuse / giantFuseNow(), 0, 1);
         if (h.fuse > 0) {
           const sec = Math.ceil(h.fuse);
           if (sec <= 3 && sec !== h.lastBeepSec) {
@@ -3162,6 +3163,8 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
   const breakAltFrac = () => clamp(maxAlt * METERS_PER_UNIT / 12000, 0, 1);
   const crackedFuseNow = () => CRACKED_FUSE * (1 - 0.35 * breakAltFrac());
   const giantFuseRate = () => 1 / (1 - 0.3 * breakAltFrac());
+  // Normal-mode supernovas burn WAY longer than Void Mode's 4.5 s pressure fuse.
+  const giantFuseNow = () => challengeMode() ? GIANT_FUSE : GIANT_FUSE_NORMAL;
 
   function updateDoom(dt) {
     // Void Mode gives a 1 s headstart: the wall holds perfectly still (no rise,
@@ -4109,7 +4112,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       drawGlobe(c, x, y, R, planetTexture(h.style, texKey, h.variant), h.rot / TAU + time * (0.055 + h.spin * 0.85) * (h.kind === 'giant' ? 1.6 : h.kind === 'booster' ? 1.4 : h.kind === 'ice' ? 0.7 : 1), lw);
       c.save(); c.translate(x, y); c.scale(1, -1); c.drawImage(sprites.shade, -R, -R, R * 2, R * 2); c.restore();
       if (h.kind === 'giant' && h.lit) {
-        const k = 1 - clamp(h.fuse / GIANT_FUSE, 0, 1);
+        const k = 1 - clamp(h.fuse / giantFuseNow(), 0, 1);
         c.save(); c.globalCompositeOperation = 'lighter';
         c.fillStyle = `rgba(255,170,80,${0.08 + 0.3 * k * k})`;
         c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill(); c.restore();
@@ -4182,7 +4185,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       }
 
       if (h.kind === 'giant' && h.lit) {
-        const k = 1 - clamp(h.fuse / GIANT_FUSE, 0, 1);
+        const k = 1 - clamp(h.fuse / giantFuseNow(), 0, 1);
         const pulse = 0.5 + 0.5 * Math.sin(time * (6 + 16 * k));
         c.save();
         c.globalCompositeOperation = 'lighter';
@@ -4288,7 +4291,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
   }
 
   function drawGiantWarnings(c, h, R, lw) {
-    const frac = clamp(h.fuse / GIANT_FUSE, 0, 1);
+    const frac = clamp(h.fuse / giantFuseNow(), 0, 1);
     const blast = blastRadiusOf(h);
     const ar = R + SKIM_BAND + 0.85;
     c.save();
@@ -5030,10 +5033,10 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     let danger = 0, label = '';
     if (free && tethered && tethered.kind !== 'cracked' && tethered.kind !== 'giant' && tethered.kind !== 'blackhole' && (tethered.breakFuse || 0) > 0) { danger = clamp(tethered.breakFuse / CHALLENGE_BREAK_TIME, 0, 1); label = lblBreak; }
     else if (tethered && tethered.kind === 'cracked') { danger = clamp(tethered.crackedFuse / crackedFuseNow(), 0, 1); label = lblBreak; }
-    else if (tethered && tethered.kind === 'giant' && tethered.lit) { danger = 1 - clamp(tethered.fuse / GIANT_FUSE, 0, 1); label = lblGiant; }
+    else if (tethered && tethered.kind === 'giant' && tethered.lit) { danger = 1 - clamp(tethered.fuse / giantFuseNow(), 0, 1); label = lblGiant; }
     else {
       for (const h of hazards) {
-        if (h.kind === 'giant' && h.lit && !h.dead && Math.hypot(h.x - player.x, h.y - player.y) < blastRadiusOf(h) + 3) { danger = Math.max(danger, 1 - clamp(h.fuse / GIANT_FUSE, 0, 1)); label = lblGiant; }
+        if (h.kind === 'giant' && h.lit && !h.dead && Math.hypot(h.x - player.x, h.y - player.y) < blastRadiusOf(h) + 3) { danger = Math.max(danger, 1 - clamp(h.fuse / giantFuseNow(), 0, 1)); label = lblGiant; }
       }
     }
     if (danger <= 0) return;
@@ -5332,7 +5335,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
           hyperTimer: +hyperTimer.toFixed(2), goldTimer: +goldTimer.toFixed(2), chroma: +chroma.toFixed(2),
           multTier, tetherRange: +tetherRangeNow().toFixed(2), gates: gates.map(g => ({ x: +g.x.toFixed(2), y: +g.y.toFixed(2), used: g.used })),
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
-          doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
+          doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned, giantFuse: +giantFuseNow().toFixed(2),
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
           blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
           op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
