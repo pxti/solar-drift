@@ -3121,6 +3121,18 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     void el.hudMult.offsetWidth; // restart the CSS bump animation
     el.hudMult.classList.add('bump');
     if (isSuper) triggerSupernova();
+    if (mult >= MAX_MULT) {
+      // OVERDRIVE: hitting the max ×25 chain erupts into a golden supernova surge.
+      addPopup(player.x, player.y + 2.6, 'OVERDRIVE ×25!', '#fff3c4', 1.6, true);
+      waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 11, life: 0.6, max: 0.6, color: '#fff3c4', w: 0.26 });
+      waves.push({ x: player.x, y: player.y, r0: 0.35, r1: 7, life: 0.48, max: 0.48, color: '#ffd27a', w: 0.16 });
+      burst(player.x, player.y, 36, ['#fff3c4', '#ffd27a', '#ffffff'], 4.5, 16, 0.9, 'comet');
+      goldTimer = Math.max(goldTimer, 2.2);
+      supernovaTimer = Math.max(supernovaTimer, 2.5);
+      flashRGB = '255,236,170'; flash = Math.max(flash, 0.16);
+      chroma = Math.max(chroma, 0.8);
+      Sound.supernovaSfx();
+    }
   }
 
   // Every juicy event feeds the combo: refreshes the decay timer and fills
@@ -7226,6 +7238,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         <div class="guide-card"><b>The Void</b><span>Climbs continuously and accelerates over time, when you fly slowly, and when it is off-screen. Grazing a wormhole stalls it 2 s. Shard Pulse and Rift Dash can push it back.</span></div>
         <div class="guide-card"><b>Snacks &amp; power-ups</b><span>Floating glass beacons: Shield, Magnet, Time Warp, Shard Frenzy, Void Pushback and Nova Burst (screen-clearing shockwave). Shards chain your multiplier ×1 → ×25.</span></div>
         <div class="guide-card"><b>Hazards</b><span>Meteors, mines, seeker drones, darters, snipers, pulsar beams and black holes. Red light means danger; burst through worlds above 3,024 km/h or with a charged launch.</span></div>
+        <div class="guide-card"><b>PvP Duels</b><span>Local 2-player from the title screen's PVP button: Void Duel (3 lives each, whoever dies first loses a life, first to lose 3 loses) and Sky Race (Normal Mode, first to climb 2,500 m wins). Boons and OP upgrades are disabled for fairness.</span></div>
       </div>`;
     } else if (modalKind === 'settings') {
       const row = (id, name, on) => `<button type="button" class="ghost toggle" style="width:100%" data-set="${id}"><span>${name}</span><span class="sw ${on ? 'on' : 'off'}">${on ? 'ON' : 'OFF'}</span></button>`;
