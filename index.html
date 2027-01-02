@@ -651,6 +651,11 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
 @keyframes pipCharge{50%{opacity:.35}}
 #dashCd .bar i{transition:width .12s linear}
 
+/* Wormhole cutscene: fade the HUD out of the way while transiting */
+body.warping #hud{opacity:0}
+body.warping #voidMeter,body.warping #hint,body.warping #toast{opacity:0;visibility:hidden}
+body.warping #perkRail{opacity:0}
+
 /* subtler sector-entry banner tucked just below the HUD cluster */
 #banner::before{width:min(680px,calc(100vw - 80px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));height:clamp(58px,10vh,94px);background:linear-gradient(90deg,transparent,rgba(7,10,21,.6) 18%,rgba(7,10,21,.6) 82%,transparent);border-top-color:rgba(255,180,58,.32);border-bottom-color:rgba(255,180,58,.32)}
 #banner b{font-size:clamp(32px,5.4vw,60px)}
@@ -1674,6 +1679,12 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
 
   window.addEventListener('pointerdown', e => {
     if (isUiButton(e.target)) return;
+    if (warpSeq) {
+      // Cutscene locks the tether/dash controls, but the HOLD-TO-CONTINUE
+      // screen after resuming a pause must still accept a press.
+      if (gameState === 'ready') { e.preventDefault(); handleFreshPress(); }
+      return;
+    }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur();
@@ -1711,6 +1722,10 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     // Let keyboard-focused mute button keep native Space/Enter activation.
     if (isUiButton(e.target)) return;
     e.preventDefault();
+    if (warpSeq) {
+      if (gameState === 'ready' && !e.repeat) handleFreshPress();
+      return; // cutscene locks the tether/dash controls
+    }
     if (e.repeat) return;
     if (!heldPrimary.has(e.code)) {
       heldPrimary.add(e.code);
@@ -3265,13 +3280,25 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       if (dashChargeT >= DASH_COOLDOWN) { dashes = 1; dashChargeT = 0; }
     }
 
-    if (tethered) {
-      if (!inputDown) releaseTether();
-      else updateOrbit(dt);
-    } else if (inputDown && latchCooldown <= 0) {
-      // A held press that outlasts the tap window is a latch, not a dash.
-      if (holdDashPending && performance.now() - pressAt > DASH_TAP_MS) holdDashPending = false;
-      if (!holdDashPending && tryLatch()) updateOrbit(dt);
+    // Wormhole cutscene timer: advanced by simulation time, so pausing freezes it.
+    if (warpSeq) {
+      warpSeq.t += dt;
+      if (!warpSeq.exitSfx && warpSeq.t >= warpSeq.dur * 0.46) {
+        warpSeq.exitSfx = true;
+        Sound.whoosh(); Sound.chime('mult', 8); Sound.thump(0.35);
+      }
+      if (warpSeq.t >= warpSeq.dur) { warpSeq = null; document.body.classList.remove('warping'); }
+    }
+
+    if (!warpSeq) {
+      if (tethered) {
+        if (!inputDown) releaseTether();
+        else updateOrbit(dt);
+      } else if (inputDown && latchCooldown <= 0) {
+        // A held press that outlasts the tap window is a latch, not a dash.
+        if (holdDashPending && performance.now() - pressAt > DASH_TAP_MS) holdDashPending = false;
+        if (!holdDashPending && tryLatch()) updateOrbit(dt);
+      }
     }
     if (gameState !== 'playing') { updateFx(dt); return; }
     // Combo decay: skim events refresh the timer in updateOrbit; expiry drops one tier.
@@ -3359,6 +3386,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
 
   function die(reason, rgb) {
     if (gameState !== 'playing') return;
+    if (warpSeq) { warpSeq = null; document.body.classList.remove('warping'); }
     // Void mode: only the rising Void from below can kill you (the rails just bounce you back).
     if (challengeMode() && reason !== 'CONSUMED BY THE RISING VOID') return;
     // Phoenix Core: death isn't final — rebirth once per level, per run.
@@ -3497,6 +3525,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     pickups = []; meteors = []; comets = []; seekers = []; darters = []; snipers = []; bolts = []; buffs = {}; perks = {}; runDone = [];
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
     bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; dashChargeT = 0; lastReleaseAt = -9999; breachCharges = 0; perfGrace = 0; slowTime = 0;
+    if (warpSeq) { warpSeq = null; document.body.classList.remove('warping'); }
     eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = modeBestAlt();
     seekerTimer = 6; darterTimer = 5; sniperTimer = 9; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
     $('banner').classList.remove('show');
@@ -5183,7 +5212,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       c.fillRect(0, 0, W, H);
       c.restore();
     }
-
+    if (warpSeq) drawWarpCutscene(c);
   }
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -5339,6 +5368,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
           blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
           op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
+          warp: warpSeq ? { p: +((warpSeq.t / warpSeq.dur).toFixed(2)), t: +warpSeq.t.toFixed(2), dur: warpSeq.dur } : null,
           ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, max: 1, cool: challengeMode() ? 0 : DASH_COOLDOWN, t: +dashChargeT.toFixed(2), breach: breachCharges, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
@@ -6543,6 +6573,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
 
   /* ═══════════════ v3: dash, bumpers, mines, warps ═══════════════ */
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
+  let warpSeq = null; // active wormhole cutscene ({ t, dur, exitSfx, streaks, ... })
   let pressAt = 0, holdDashPending = false, dashDir = 0, dashChargeT = 0;
   let breachCharges = 0; // banked by fully-charged launches; next planet impact bursts through it
   let calmT = 0, calmTier = 0, calmBeepT = 0; // uninterrupted-rising tension clock
@@ -6692,16 +6723,162 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     player.x = x; player.y = y; player.vx = 0; player.vy = 9; player.energy = 1;
     prevPlayer.x = x; prevPlayer.y = y; trail.length = 0;
     cam.y = y + (0.5 - ANCHOR_FROM_BOTTOM) * viewHNow();
-    invulnTimer = Math.max(invulnTimer, 1.2); latchCooldown = 0.2;
+    invulnTimer = Math.max(invulnTimer, 1.35); latchCooldown = 0.2;
     for (let i = 0; i < 7; i++) shards.push({ x, y: y - 6 + i * 0.95, phase: i, dead: false });
-    flash = 0.4; flashRGB = '190,160,255'; shake = 0.65;
+    flash = Math.max(flash, 0.16); flashRGB = '190,160,255'; shake = Math.max(shake, 0.5);
+    // Portal-side implosion + arrival-side burst.
     burst(w.x, w.y, 26, ['#8ff7ff', '#d4acff', '#ffffff'], 3, 12, 0.7, 'comet');
     waves.push({ x: w.x, y: w.y, r0: 0.4, r1: 4.2, life: 0.45, max: 0.45, color: '#8ff7ff', w: 0.16 });
     waves.push({ x: w.x, y: w.y, r0: 0.3, r1: 2.8, life: 0.35, max: 0.35, color: '#ffffff', w: 0.1 });
-    zoomKick = Math.min(zoomKick, -0.06);
-    Sound.riser(); Sound.thump(0.6);
-    addPopup(x, y + 2.4, 'WARP JUMP!', '#d4acff', 1.5, true);
-    Sound.supernovaSfx();
+    burst(x, y, 22, ['#8ff7ff', '#d4acff', '#ffffff'], 3.4, 12, 0.75, 'comet');
+    waves.push({ x, y, r0: 0.4, r1: 4.6, life: 0.5, max: 0.5, color: '#d4acff', w: 0.16 });
+    zoomKick = Math.min(zoomKick, -0.14);
+    addPopup(x, y + 2.6, 'WARP JUMP!', '#d4acff', 1.8, true);
+    // Wormhole cutscene: ~1s of tunnel-rush, whiteout (hides the jump), exit burst.
+    const dur = reduceMotion ? 0.45 : 0.95;
+    const streaks = [];
+    for (let i = 0; i < 60; i++) streaks.push({
+      a: Math.random() * TAU, off: Math.random(), sp: 0.55 + Math.random() * 0.95,
+      w: 0.5 + Math.random() * 1.7, col: i % 3, len: 0.1 + Math.random() * 0.16,
+      in: Math.random(),
+    });
+    warpSeq = { t: 0, dur, exitSfx: false, phase: Math.random() * TAU, streaks };
+    document.body.classList.add('warping');
+    Sound.riser(); Sound.thump(0.68); Sound.supernovaSfx();
+  }
+
+  // Screen-space wormhole cutscene: accelerating tunnel rings, spiral arms,
+  // radial warp streaks, glowing throat, whiteout, exit shockwave, letterbox.
+  function drawWarpCutscene(c) {
+    const p = clamp(warpSeq.t / warpSeq.dur, 0, 1);
+    const cx = W / 2, cy = H * 0.47, maxR = Math.hypot(W, H) * 0.56;
+    const rm = reduceMotion ? 0.45 : 1;
+    const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const cover = p < 0.36 ? sm(0, 0.09, p) : 1 - sm(0.46, 0.9, p);
+    const tunnelA = p < 0.36 ? sm(0.02, 0.1, p) : 1 - sm(0.42, 0.82, p);
+    const white = p < 0.3 ? Math.pow(sm(0.1, 0.3, p), 2) : p < 0.4 ? 1 : 1 - sm(0.4, 0.58, p);
+    const inhale = p < 0.36 ? Math.pow(p / 0.36, 2.2) : 1 - Math.pow((p - 0.36) / 0.64, 0.85) * 0.55;
+    const s = Math.max(0.65, Math.min(W, H) / 720);
+
+    c.save();
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+
+    // 1. Dark wormhole base with a hot core; fades back into the world on exit.
+    if (cover > 0.002) {
+      const base = c.createRadialGradient(cx, cy, maxR * 0.02, cx, cy, maxR * 1.15);
+      base.addColorStop(0, `rgba(224,236,255,${(0.95 * cover).toFixed(3)})`);
+      base.addColorStop(0.18, `rgba(150,110,255,${(0.9 * cover).toFixed(3)})`);
+      base.addColorStop(0.46, `rgba(48,22,128,${(0.9 * cover).toFixed(3)})`);
+      base.addColorStop(0.78, `rgba(14,6,44,${(0.92 * cover).toFixed(3)})`);
+      base.addColorStop(1, `rgba(2,1,10,${(0.94 * cover).toFixed(3)})`);
+      c.fillStyle = base; c.fillRect(0, 0, W, H);
+    }
+
+    // 2. Additive tunnel: expanding rings, spiral arms, speed streaks, throat glow.
+    const ta = tunnelA * rm;
+    if (ta > 0.004) {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      const travel = p < 0.36 ? p * 3.4 : 1.22 + (p - 0.36) * 2.6;
+      const tilt = -0.16 + Math.sin(warpSeq.phase + p * 3) * 0.08;
+      const aspect = 0.84;
+      const K = 10;
+      for (let i = 0; i < K; i++) {
+        const ph = (i / K + travel * 0.55 + warpSeq.phase * 0.02) % 1;
+        const rad = Math.pow(ph, 2.05) * maxR;
+        if (rad < 3 || rad > maxR * 1.08) continue;
+        const a = Math.sin(Math.PI * ph) * ta * 0.8;
+        const col = i % 3 === 0 ? '143,247,255' : i % 3 === 1 ? '212,172,255' : '255,255,255';
+        c.strokeStyle = `rgba(${col},${a.toFixed(3)})`;
+        c.lineWidth = (0.8 + ph * 3.6) * s;
+        c.beginPath(); c.ellipse(cx, cy, rad, rad * aspect, tilt, 0, TAU); c.stroke();
+      }
+      // Spiral arms wrapping the throat.
+      const arms = 4;
+      for (let a = 0; a < arms; a++) {
+        c.strokeStyle = a % 2 ? `rgba(212,172,255,${(0.55 * ta).toFixed(3)})` : `rgba(143,247,255,${(0.6 * ta).toFixed(3)})`;
+        c.lineWidth = (2.6 + 1.8 * Math.min(1, p * 2)) * s;
+        c.lineCap = 'round';
+        c.beginPath();
+        const rot = p * 5.2 + a * TAU / arms + warpSeq.phase;
+        let started = false;
+        for (let j = 0; j <= 26; j++) {
+          const t = j / 26;
+          const rad = Math.pow(t, 1.75) * maxR * 0.95;
+          if (rad < 6) continue;
+          const ang = rot + t * 3.6;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad * aspect;
+          if (!started) { c.moveTo(px, py); started = true; } else c.lineTo(px, py);
+        }
+        c.stroke();
+      }
+      // Radial warp streaks screaming outward.
+      for (const st of warpSeq.streaks) {
+        const r = (st.off + p * 2.3 * st.sp + st.in * 0.08) % 1;
+        const r2 = Math.min(1.04, r + st.len * (0.6 + 0.8 * Math.min(1, p * 2.4)));
+        const a = Math.sin(Math.PI * Math.min(1, r)) * ta * Math.min(1, (r + 0.02) * 8) * 0.9;
+        if (a < 0.01) continue;
+        const ang = st.a + p * 0.75 * (st.sp - 0.5) + warpSeq.phase * 0.2;
+        const d0 = Math.pow(r, 1.55) * maxR * 1.05, d1 = Math.pow(r2, 1.55) * maxR * 1.05;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const col = st.col === 0 ? '143,247,255' : st.col === 1 ? '235,220,255' : '255,150,240';
+        c.strokeStyle = `rgba(${col},${(a * st.w).toFixed(3)})`;
+        c.lineWidth = (0.8 + st.w * 0.9) * s;
+        c.beginPath(); c.moveTo(cx + ca * d0, cy + sa * d0 * aspect); c.lineTo(cx + ca * d1, cy + sa * d1 * aspect); c.stroke();
+      }
+      // Glowing throat core.
+      const coreR = maxR * (0.12 + 0.3 * Math.min(1, inhale)) * (0.9 + 0.1 * Math.sin(p * 46));
+      const core = c.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+      core.addColorStop(0, `rgba(255,255,255,${(0.95 * ta).toFixed(3)})`);
+      core.addColorStop(0.35, `rgba(190,150,255,${(0.6 * ta).toFixed(3)})`);
+      core.addColorStop(1, 'rgba(120,80,255,0)');
+      c.fillStyle = core; c.beginPath(); c.arc(cx, cy, coreR, 0, TAU); c.fill();
+      c.restore();
+    }
+
+    // 3. Whiteout flash that hides the teleport itself.
+    if (white > 0.004) {
+      c.save();
+      c.fillStyle = `rgba(238,240,255,${(0.96 * white).toFixed(3)})`;
+      c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'lighter';
+      const wg = c.createRadialGradient(cx, cy, 0, cx, cy, maxR * 0.9);
+      wg.addColorStop(0, `rgba(255,255,255,${(0.55 * white).toFixed(3)})`);
+      wg.addColorStop(0.5, `rgba(190,160,255,${(0.32 * white).toFixed(3)})`);
+      wg.addColorStop(1, 'rgba(120,90,255,0)');
+      c.fillStyle = wg; c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+
+    // 4. Exit shockwave bursting through the destination world.
+    if (p > 0.52) {
+      const ep = clamp((p - 0.52) / 0.36, 0, 1);
+      if (ep < 1) {
+        const ea = Math.pow(1 - ep, 2) * rm;
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = `rgba(212,190,255,${(0.85 * ea).toFixed(3)})`;
+        c.lineWidth = (7 - 5 * ep) * s;
+        c.beginPath(); c.ellipse(cx, cy, maxR * (0.12 + ep * 1.05), maxR * (0.12 + ep * 1.05) * 0.86, 0, 0, TAU); c.stroke();
+        c.strokeStyle = `rgba(143,247,255,${(0.5 * ea).toFixed(3)})`;
+        c.lineWidth = (3 - 2 * ep) * s;
+        c.beginPath(); c.ellipse(cx, cy, maxR * (0.06 + ep * 0.85), maxR * (0.06 + ep * 0.85) * 0.86, 0, 0, TAU); c.stroke();
+        c.restore();
+      }
+    }
+
+    // 5. Cinematic letterbox bars.
+    const bar = sm(0, 0.24, p) * (1 - sm(0.66, 0.98, p)) * Math.min(H * 0.078, 78);
+    if (bar > 0.5) {
+      c.fillStyle = '#02030a';
+      c.fillRect(0, 0, W, bar); c.fillRect(0, H - bar, W, bar);
+      c.fillStyle = 'rgba(255,180,58,.35)';
+      c.fillRect(0, bar - 1, W, 1); c.fillRect(0, H - bar, W, 1);
+    }
+    c.restore();
   }
 
   function teach() {
@@ -6717,7 +6894,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       b.hit = Math.max(0, b.hit - dt * 3);
       if (tethered || b.hit > 0) continue;
       const dx = player.x - b.x, dy = player.y - b.y, d = Math.hypot(dx, dy) || 1;
-      if (d > 1.15 + PLAYER_R) continue;
+      if (d > 1.15 + PLAYER_R || warpSeq) continue;
       player.vx = dx / d * 9;
       player.vy = Math.max(16, Math.abs(player.vy));
       b.hit = 1; dashes = 1; dashChargeT = 0;
@@ -6731,7 +6908,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
       const m = mines[i];
       m.phase += dt;
       m.x = clamp(m.bx + Math.sin(m.phase * 1.1) * 1.8, -B + 0.8, B - 0.8);
-      if (Math.hypot(player.x - m.x, player.y - m.y) > 0.62 + PLAYER_R) continue;
+      if (warpSeq || Math.hypot(player.x - m.x, player.y - m.y) > 0.62 + PLAYER_R) continue;
       mines.splice(i, 1);
       burst(m.x, m.y, 24, ['#ff6a6a', '#ffe0a0'], 3, 13, 0.6, 'comet');
       Sound.explosion(0.5);
@@ -6742,13 +6919,13 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     for (let i = warps.length - 1; i >= 0; i--) {
       const w = warps[i];
       // Inflow motes spiralling into the funnel.
-      if (meta.particles && Math.abs(w.y - cam.y) < viewHNow() * 0.65 && Math.random() < dt * 9) {
+      if (!warpSeq && meta.particles && Math.abs(w.y - cam.y) < viewHNow() * 0.65 && Math.random() < dt * 9) {
         const a = Math.random() * TAU, rr = 2.3 + Math.random() * 1.1;
         const sx = w.x + Math.cos(a) * rr, sy = w.y + Math.sin(a) * rr * 0.7;
         const tx = -(sy - w.y), ty = (sx - w.x), tl = Math.hypot(tx, ty) || 1;
         particles.push({ x: sx, y: sy, vx: tx / tl * 3.4 - (sx - w.x) * 0.7, vy: ty / tl * 3.4 - (sy - w.y) * 0.7, life: 0.55 + Math.random() * 0.4, max: 0.95, size: 0.055, color: Math.random() < 0.5 ? '#8ff7ff' : '#d4acff', kind: 'spark', drag: 0.4 });
       }
-      if (Math.hypot(player.x - w.x, player.y - w.y) < 1.5) {
+      if (!warpSeq && Math.hypot(player.x - w.x, player.y - w.y) < 1.5) {
         if (tethered) continue;
         warps.splice(i, 1); track('warp'); warpJump(w);
       }
