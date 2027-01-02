@@ -2244,7 +2244,21 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       const pips = Array.from({ length: 3 }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
       return `<button type="button" class="upg-btn void-art" data-vupg="${d.id}" ${maxed || (meta.voidBank || 0) < cost ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><small>${d.desc}</small><span class="pips">${pips}</span><span class="cost">${maxed ? 'MAXED' : '✧ ' + cost}</span></button>`;
     }).join('');
-    return `<div class="upg-grid" style="width:100%">${ups}</div><div class="label">Trail</div><div class="chips">${skins}</div><div class="label" style="color:#c9a0ff">Void Arts · ✧ ${meta.voidBank || 0} purple shards · Void Mode abilities</div><div class="upg-grid void-arts" style="width:100%">${arts}</div>`;
+    const refund = VOID_ARTS.reduce((n, d) => n + d.costs.slice(0, voidLvl(d.id)).reduce((a, b) => a + b, 0), 0);
+    const resetBtn = `<button type="button" class="ghost" data-vreset style="width:100%;margin-top:8px;border-color:rgba(190,140,255,.55);color:#e8d6ff" ${refund <= 0 ? 'disabled' : ''}>↺ RESET VOID ARTS${refund > 0 ? ' · REFUND ✧ ' + refund : ''}</button>`;
+    return `<div class="upg-grid" style="width:100%">${ups}</div><div class="label">Trail</div><div class="chips">${skins}</div><div class="label" style="color:#c9a0ff">Void Arts · ✧ ${meta.voidBank || 0} purple shards · Void Mode abilities</div><div class="upg-grid void-arts" style="width:100%">${arts}</div>${resetBtn}`;
+  }
+  function resetVoidUpg() {
+    let refund = 0;
+    for (const d of VOID_ARTS) {
+      const l = voidLvl(d.id);
+      refund += d.costs.slice(0, l).reduce((a, b) => a + b, 0);
+      meta.voidUpg[d.id] = 0;
+    }
+    if (refund <= 0) return;
+    meta.voidBank = (meta.voidBank || 0) + refund;
+    saveMeta(); renderHangars(true);
+    Sound.chime('mult', 6); vibrate([14, 30, 14]);
   }
   function renderHangars() { renderModal(); }
 
@@ -3786,8 +3800,19 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       + 0.18 * Math.sin(simTime * 0.55 + 0.7)
       + 0.10 * Math.sin(simTime * 1.13 + 2.1)
       + 0.05 * Math.sin(simTime * 2.37 + 4.3);
-    // Never let the Void fall hopelessly far behind: the pressure stays on.
-    doomY = Math.max(doomY + doomSpeedNow() * dt, maxAlt - 48);
+    // Never let the Void fall hopelessly far behind — but catch up SMOOTHLY:
+    // instead of snapping to the maxAlt-48 floor (which made the wall teleport
+    // into view), sprint toward the floor at a fast, continuous rate.
+    {
+      const spdNow = doomSpeedNow();
+      const floorY = maxAlt - 48;
+      if (doomY < floorY) {
+        const gapF = floorY - doomY;
+        doomY += Math.min(gapF, Math.max(spdNow, gapF * 2.6 + 5) * dt);
+      } else {
+        doomY += spdNow * dt;
+      }
+    }
 
     // Consume everything fully below the surface line.
     let consumed = false;
@@ -4208,8 +4233,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     el.speedo.classList.toggle('burst', spdNow >= BURST_SPEED); // highlighted = will burst straight through a world
     // Next-boon altitude countdown (or overflow bonus once the pool is maxed).
     const boonRemain = Math.max(0, Math.ceil(nextDraftAlt - maxAlt * METERS_PER_UNIT));
-    const noBoonsLeft = challengeMode() || !PERKS.some(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
-    setText(boonNextEl ||= $('boonNext'), challengeMode() ? 'VOID SURGE IN ' + boonRemain + ' m' : (noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m'));
+    const noBoonsLeft = !PERKS.some(p => pk(p.id) < p.max);
+    const bnEl = boonNextEl ||= $('boonNext');
+    if (bnEl) bnEl.style.display = challengeMode() ? 'none' : '';
+    if (!challengeMode()) setText(bnEl, noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m');
     // Bottom Void-proximity meter: fills and turns amber → red as the wall closes.
     const gapVoid = Math.max(0, player.y - doomY);
     const vm = voidMeterEl ||= $('voidMeter');
@@ -4321,11 +4348,13 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       // higher and the wall's edge stays visible at the bottom of the view.
       if (challengeMode() && gameState === 'playing') {
         // Hold camera low to keep the wall in frame, but NEVER let the probe
-        // climb past the top of the screen: the player stays in view always,
-        // and the wall simply slips out when you outrun it.
+        // climb past the top of the screen. Use a continuous clamp (no hard
+        // condition flip) so the wall glides in/out instead of popping:
+        //   targetY = min(desired, max(wallCapY, playerKeepY))
         const wallCapY = doomY + 0.5 * vh - vh * 0.07;
-        const playerKeepY = player.y - 0.2 * vh; // cam must stay >= this → probe below ~70% screen height
-        if (targetY > wallCapY && wallCapY >= playerKeepY) targetY = wallCapY;
+        const playerKeepY = player.y - 0.26 * vh; // probe never above ~76% screen height
+        const capY = Math.max(wallCapY, playerKeepY);
+        if (targetY > capY) targetY = capY;
       }
       cam.y = damp(cam.y, targetY, 6.5, dt);
     }
@@ -6741,6 +6770,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     else if (d.act === 'menu') toMenu();
     else if (d.act === 'resume') resumeGame();
     else if (d.optoggle) toggleOp(d.optoggle);
+    else if (b.hasAttribute('data-vreset')) resetVoidUpg();
     else if (d.vupg) buyVoidUpg(d.vupg);
     else if (d.upg) buyUpgrade(d.upg);
     else if (d.skin) buyOrSelectSkin(d.skin);
@@ -7747,10 +7777,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   }
 
   function grantBoon() {
-    // Void Mode: normal boons are disabled entirely — boon milestones pay a
-    // Void overflow bonus (score + supernova + dash refresh) instead.
-    if (challengeMode()) { nextDraftAlt += 1500; boonOverflow(); return; }
-    const pool = PERKS.filter(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
+    // Void Mode has NO boons at all — no normal boons, no overflow bonus.
+    if (challengeMode()) { nextDraftAlt += 1500; return; }
+    const pool = PERKS.filter(p => pk(p.id) < p.max);
     nextDraftAlt += 1500;
     if (!pool.length) { boonOverflow(); return; }
     const p = pool[Math.floor(Math.random() * pool.length)];
@@ -8009,12 +8038,12 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         particles.push({ x: sx, y: sy, vx: tx / tl * 3.4 - (sx - w.x) * 0.7, vy: ty / tl * 3.4 - (sy - w.y) * 0.7, life: 0.55 + Math.random() * 0.4, max: 0.95, size: 0.055, color: Math.random() < 0.5 ? '#8ff7ff' : '#d4acff', kind: 'spark', drag: 0.4 });
       }
       const wd = Math.hypot(player.x - w.x, player.y - w.y);
-      // Magnetic rim: when flying very close to the portal, its gravity wells
-      // pull you in (stronger the closer you are), so grazing passes get caught.
-      if (!warpSeq && !tethered && wd < 8 && wd > 0.01) {
-        const k = 1 - wd / 8;
+      // Magnetic rim (15 wu): the portal's gravity wells pull you in, stronger
+      // the closer you are, so near passes get caught.
+      if (!warpSeq && !tethered && wd < 15 && wd > 0.01) {
+        const k = 1 - wd / 15;
         const ux = (w.x - player.x) / wd, uy = (w.y - player.y) / wd;
-        const acc = 420 * k * k;
+        const acc = 240 * k * k;
         player.vx += ux * acc * dt; player.vy += uy * acc * dt;
         const spdM = Math.hypot(player.vx, player.vy), capM = hyperCapNow();
         if (spdM > capM) { player.vx *= capM / spdM; player.vy *= capM / spdM; }
