@@ -7324,7 +7324,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     const clear = (x, y, d) => shardSpotFree(x, y, null) && hazards.every(o => Math.hypot(o.x - x, o.y - y) > o.r + d);
     const roll = Math.random(), x = side();
     if (genCount > 12 && genCount - lastWarpGen > 18 && roll < 0.1) {
-      if (clear(x, midY, 2.4)) { warps.push({ x, y: midY }); lastWarpGen = genCount; }
+      if (clear(x, midY, 3.9)) { warps.push({ x, y: midY }); lastWarpGen = genCount; }
     } else if (roll < 0.3) {
       if (clear(x, midY, 2.2)) bumpers.push({ x, y: midY, hit: 0 });
     } else if (genCount > 10 && roll < 0.58) {
@@ -7539,12 +7539,12 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       const w = warps[i];
       // Inflow motes spiralling into the funnel.
       if (!warpSeq && meta.particles && Math.abs(w.y - cam.y) < viewHNow() * 0.65 && Math.random() < dt * 9) {
-        const a = Math.random() * TAU, rr = 2.3 + Math.random() * 1.1;
+        const a = Math.random() * TAU, rr = 4.6 + Math.random() * 2.2;
         const sx = w.x + Math.cos(a) * rr, sy = w.y + Math.sin(a) * rr * 0.7;
         const tx = -(sy - w.y), ty = (sx - w.x), tl = Math.hypot(tx, ty) || 1;
         particles.push({ x: sx, y: sy, vx: tx / tl * 3.4 - (sx - w.x) * 0.7, vy: ty / tl * 3.4 - (sy - w.y) * 0.7, life: 0.55 + Math.random() * 0.4, max: 0.95, size: 0.055, color: Math.random() < 0.5 ? '#8ff7ff' : '#d4acff', kind: 'spark', drag: 0.4 });
       }
-      if (!warpSeq && Math.hypot(player.x - w.x, player.y - w.y) < 1.5) {
+      if (!warpSeq && Math.hypot(player.x - w.x, player.y - w.y) < 3.0) {
         if (tethered) continue;
         warps.splice(i, 1); track('warp'); warpJump(w);
       }
@@ -7579,7 +7579,8 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     for (const w of warps) {
       if (!near(w.y)) continue;
       const pulse = 0.5 + 0.5 * Math.sin(time * 3 + w.x * 0.7);
-      c.save(); c.translate(w.x, w.y);
+      c.save(); c.translate(w.x, w.y); c.scale(2, 2);
+      c.save();
       // Aura
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = 0.5 + 0.18 * pulse;
@@ -7633,7 +7634,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       c.globalCompositeOperation = 'source-over';
       c.restore();
       // Sparkles orbiting the rim
-      c.save(); c.translate(w.x, w.y); c.rotate(-0.35);
+      c.save(); c.rotate(-0.35);
       c.fillStyle = '#bffbff';
       for (let si = 0; si < 6; si++) {
         const sa = time * (1.6 + si * 0.22) + si * TAU / 6;
@@ -7643,13 +7644,14 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       }
       c.restore();
       // Exit chevrons: this way out (up and far ahead)
-      c.save(); c.translate(w.x, w.y);
+      c.save();
       c.globalAlpha = 0.55 + 0.4 * pulse;
       c.strokeStyle = '#8ff7ff'; c.lineWidth = lw(2.2); c.lineCap = 'round';
       for (let ci = 0; ci < 2; ci++) {
         const oy = 2.15 + ci * 0.5 + pulse * 0.12;
         c.beginPath(); c.moveTo(-0.42, oy - 0.3); c.lineTo(0, oy + 0.32); c.lineTo(0.42, oy - 0.3); c.stroke();
       }
+      c.restore();
       c.restore();
     }
   }
