@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#04020d">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Solar Drift">
+<meta name="format-detection" content="telephone=no">
 <meta name="description" content="Solar Drift — a one-button orbital slingshot arcade game in deep space.">
 <title>Solar Drift</title>
 <style>
@@ -48,7 +54,7 @@ body[data-mode="challenge"] #vignette{background:radial-gradient(ellipse at 50% 
 .meter>i{display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--solar),var(--solar2))}
 
 /* ── HUD ─────────────────────────────────────────────────────────── */
-#hud{position:absolute;z-index:5;inset:max(12px,env(safe-area-inset-top)) 14px auto 14px;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;pointer-events:none;transition:opacity .3s}
+#hud{position:absolute;z-index:5;inset:max(12px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) auto max(14px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:1fr auto 1fr;gap:8px;pointer-events:none;transition:opacity .3s}
 body[data-state="title"] #hud,body[data-state="over"] #hud{opacity:0;visibility:hidden}
 
 .hud-mult{justify-self:start;align-self:start;display:flex;flex-direction:column;gap:3px;min-width:120px;padding:8px 12px 10px;transform-origin:left top;border-left:2px solid var(--solar)}
@@ -110,24 +116,24 @@ body[data-state="title"] .boon-next,body[data-state="over"] .boon-next{display:n
 #best{font:900 25px/1 var(--display);letter-spacing:.06em;color:var(--cream)}
 #bankHud{font:600 11px var(--mono);letter-spacing:.04em;color:var(--solar);margin-top:3px}
 body[data-state="title"] .corner,body[data-state="over"] .corner{display:flex}
-.corner{position:absolute;z-index:20;top:max(12px,env(safe-area-inset-top));right:14px;display:none}
+.corner{position:absolute;z-index:20;top:max(12px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));display:none}
 body[data-muted="true"] .mute-btn{color:var(--ember);text-decoration:line-through}
 
-#perkRail{position:absolute;z-index:5;left:14px;top:calc(max(12px,env(safe-area-inset-top)) + 92px);display:flex;flex-direction:column;gap:4px;pointer-events:none}
+#perkRail{position:absolute;z-index:5;left:max(14px,env(safe-area-inset-left,0px));top:calc(max(12px,env(safe-area-inset-top,0px)) + 92px);display:flex;flex-direction:column;gap:4px;pointer-events:none}
 #perkRail span{font:600 9.5px var(--mono);letter-spacing:.04em;color:var(--cream);background:rgba(8,12,24,.82);border:1px solid rgba(242,231,207,.14);border-left:2px solid var(--solar);border-radius:2px;padding:4px 8px;width:max-content;max-width:48vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.3)}
 #perkRail span.timed{border-left-color:var(--cyan);color:var(--cyan)}
 #perkRail span.fresh{border-left-color:var(--solar);color:var(--solar2);animation:chipPop .55s cubic-bezier(.2,1.8,.35,1)}
 @keyframes chipPop{0%{transform:scale(.6) translateX(-14px);opacity:0}60%{transform:scale(1.08) translateX(2px);opacity:1}100%{transform:none;opacity:1}}
 body[data-state="title"] #perkRail,body[data-state="over"] #perkRail{display:none}
 
-#voidMeter{--vg:0;position:absolute;z-index:5;left:50%;bottom:max(42px,calc(env(safe-area-inset-bottom) + 36px));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:3px;background:rgba(8,10,22,.84);border:1px solid rgba(181,140,255,.34);font:600 9px var(--mono);letter-spacing:.16em;color:var(--cream);pointer-events:none;transition:opacity .3s,border-color .25s,background-color .25s;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#voidMeter{--vg:0;position:absolute;z-index:5;left:50%;bottom:max(42px,calc(env(safe-area-inset-bottom,0px) + 36px));transform:translateX(-50%);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px);padding:5px 12px;border-radius:3px;background:rgba(8,10,22,.84);border:1px solid rgba(181,140,255,.34);font:600 9px var(--mono);letter-spacing:.16em;color:var(--cream);pointer-events:none;transition:opacity .3s,border-color .25s,background-color .25s;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 #voidMeter::before{content:"";position:absolute;inset:-12px;border-radius:99px;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(200,130,255,.75) 0%,rgba(150,80,245,.4) 46%,rgba(120,50,220,0) 76%);filter:blur(6px);opacity:var(--vg,0)}
 body[data-state="title"] #voidMeter,body[data-state="over"] #voidMeter{opacity:0;visibility:hidden}
-#voidMeter .void-ico{color:var(--violet);font-size:9px}
-#voidMeter .void-cap{color:var(--violet);letter-spacing:.24em}
-#voidMeter .void-bar{width:clamp(80px,24vw,160px);height:5px;border-radius:0;background:rgba(242,231,207,.13);overflow:hidden}
+#voidMeter .void-ico{color:var(--violet);font-size:9px;flex:0 0 auto;white-space:nowrap}
+#voidMeter .void-cap{color:var(--violet);letter-spacing:.24em;flex:0 0 auto;white-space:nowrap}
+#voidMeter .void-bar{flex:0 0 auto;width:clamp(76px,24vw,160px);height:5px;border-radius:0;background:rgba(242,231,207,.13);overflow:hidden}
 #voidFill{display:block;width:100%;height:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--cyan),var(--solar) 55%,var(--ember));border-radius:inherit}
-#voidDist{color:var(--cream);letter-spacing:.06em}
+#voidDist{color:var(--cream);letter-spacing:.06em;flex:0 0 auto;white-space:nowrap}
 #voidMeter.warn{border-color:rgba(255,180,58,.7);color:var(--solar2)}
 #voidMeter.warn .void-cap,#voidMeter.warn .void-ico{color:var(--solar)}
 #voidMeter.danger{border-color:var(--bad);background:rgba(42,8,12,.86);color:#ffc4bd;animation:voidDanger .5s ease-in-out infinite}
@@ -142,10 +148,10 @@ body[data-state="title"] #voidMeter,body[data-state="over"] #voidMeter{opacity:0
 @keyframes banner{0%{opacity:0;transform:scale(1.1)}14%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
 body:not([data-state="playing"]) #banner{display:none}
 
-#hint{position:absolute;z-index:5;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);opacity:0;pointer-events:none;white-space:nowrap;padding:4px 10px;font:600 9px var(--mono);letter-spacing:.16em;color:rgba(242,231,207,.66);text-shadow:0 1px 6px #000;background:rgba(4,6,14,.46);border-radius:2px;transition:opacity .5s}
+#hint{position:absolute;z-index:5;left:50%;bottom:max(10px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);opacity:0;pointer-events:none;white-space:nowrap;width:max-content;max-width:calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 20px);padding:4px 10px;font:600 9px var(--mono);letter-spacing:.16em;color:rgba(242,231,207,.66);text-shadow:0 1px 6px #000;background:rgba(4,6,14,.46);border-radius:2px;transition:opacity .5s}
 body[data-state="playing"] #hint:not(.hide){opacity:.9}
 
-#toast{position:absolute;z-index:7;left:50%;bottom:max(64px,env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;transition:transform .42s cubic-bezier(.2,1.35,.3,1),opacity .22s;pointer-events:none;white-space:normal;width:max-content;max-width:92vw;display:flex;align-items:center;gap:11px;padding:10px 16px 12px;overflow:hidden;border:1px solid rgba(255,180,58,.42);border-left:3px solid var(--solar);border-radius:3px;background:linear-gradient(135deg,rgba(18,25,44,.96),rgba(8,12,24,.96));box-shadow:0 18px 46px rgba(0,0,0,.55)}
+#toast{position:absolute;z-index:7;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom,0px) + 56px));transform:translate(-50%,16px);opacity:0;transition:transform .42s cubic-bezier(.2,1.35,.3,1),opacity .22s;pointer-events:none;white-space:normal;width:max-content;max-width:min(92vw,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 24px));display:flex;align-items:center;gap:11px;padding:10px 16px 12px;overflow:hidden;border:1px solid rgba(255,180,58,.42);border-left:3px solid var(--solar);border-radius:3px;background:linear-gradient(135deg,rgba(18,25,44,.96),rgba(8,12,24,.96));box-shadow:0 18px 46px rgba(0,0,0,.55)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast .toast-ico{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(255,180,58,.55);border-radius:2px;background:rgba(255,180,58,.1);color:var(--solar);font-size:15px;line-height:1}
 #toast .toast-txt{display:block;text-align:left;font:600 12.5px/1.35 var(--body);letter-spacing:.01em;color:var(--cream)}
@@ -164,7 +170,7 @@ body[data-state="paused"] #toast{display:none}
 body[data-state="title"] #titleScreen,body[data-state="over"] #overScreen,body[data-state="paused"] #pauseScreen,body[data-state="ready"] #readyScreen{opacity:1;visibility:visible}
 
 /* Title */
-#titleScreen{isolation:isolate;display:grid;grid-template-columns:minmax(300px,430px) 1fr;grid-template-rows:1fr auto;column-gap:24px;row-gap:10px;align-items:initial;text-align:left;overflow:hidden;padding:clamp(22px,4.4vh,50px) clamp(20px,4.6vw,68px) clamp(18px,3.8vh,38px);
+#titleScreen{isolation:isolate;display:grid;grid-template-columns:minmax(300px,430px) 1fr;grid-template-rows:1fr auto;column-gap:24px;row-gap:10px;align-items:initial;text-align:left;overflow:hidden;padding:max(clamp(22px,4.4vh,50px),env(safe-area-inset-top,0px)) max(clamp(20px,4.6vw,68px),env(safe-area-inset-right,0px)) max(clamp(18px,3.8vh,38px),env(safe-area-inset-bottom,0px)) max(clamp(20px,4.6vw,68px),env(safe-area-inset-left,0px));
   background:
     radial-gradient(ellipse 62% 58% at 6% 14%,rgba(255,150,58,.16),transparent 70%),
     linear-gradient(90deg,rgba(3,5,12,.9) 0,rgba(3,5,12,.62) 26%,rgba(3,5,12,.12) 48%,transparent 62%),
@@ -191,7 +197,7 @@ h1 span{color:var(--cream);text-shadow:0 4px 0 rgba(0,0,0,.4),0 0 34px rgba(255,
 h1 em{color:transparent;background:linear-gradient(180deg,#ffe0a1 8%,var(--solar) 48%,#ff7a36 96%);-webkit-background-clip:text;background-clip:text;margin-left:.12em;filter:drop-shadow(0 4px 0 rgba(0,0,0,.42)) drop-shadow(0 0 26px rgba(255,120,54,.35));animation:titleGlow 3.6s ease-in-out infinite alternate}
 @keyframes titleGlow{to{filter:drop-shadow(0 4px 0 rgba(0,0,0,.42)) drop-shadow(0 0 40px rgba(255,120,54,.55))}}
 .tagline{margin:14px 0 0;padding-left:12px;border-left:2px solid var(--solar);font:500 14px/1.5 var(--body);letter-spacing:.02em;color:rgba(242,231,207,.76);max-width:34ch;text-shadow:0 1px 8px #000;animation:fadeUp .7s .15s both}
-.title-side{position:absolute;right:clamp(16px,2.5vw,36px);top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;display:flex;align-items:center;gap:14px;pointer-events:none;font:600 9px var(--mono);letter-spacing:.34em;text-transform:uppercase;color:rgba(242,231,207,.42)}
+.title-side{position:absolute;right:max(clamp(16px,2.5vw,36px),calc(env(safe-area-inset-right,0px) + 10px));top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;display:flex;align-items:center;gap:14px;pointer-events:none;font:600 9px var(--mono);letter-spacing:.34em;text-transform:uppercase;color:rgba(242,231,207,.42)}
 .title-side i{width:1px;height:46px;background:linear-gradient(180deg,transparent,var(--solar),transparent)}
 .title-side b{font-weight:600;color:var(--solar);letter-spacing:.34em}
 @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -231,7 +237,7 @@ body[data-mode="challenge"] .nav button::before{color:var(--violet)}
 .rank-info .meter{margin-top:5px;height:4px}
 
 /* Over / pause / ready */
-.dim{justify-content:center;padding:14px;background:rgba(3,5,12,.5);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.dim{justify-content:center;padding:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));background:rgba(3,5,12,.5);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .card{position:relative;width:min(540px,100%);max-height:100%;overflow-y:auto;background:linear-gradient(180deg,rgba(13,19,36,.96),rgba(6,10,20,.97));border:1px solid rgba(242,231,207,.2);border-radius:5px;padding:20px;display:flex;flex-direction:column;gap:9px;flex-shrink:1;box-shadow:0 32px 90px rgba(0,0,0,.66),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);scrollbar-width:thin;scrollbar-color:rgba(255,180,58,.55) transparent;touch-action:pan-y}
 .card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:.85;
   background:
@@ -277,7 +283,7 @@ body[data-state="over"] #overScreen .card>*:nth-child(n+7),body[data-state="paus
 @keyframes readyPulse{50%{opacity:.65}}
 
 /* ── Modal panels ────────────────────────────────────────────────── */
-#modal{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:12px;background:radial-gradient(ellipse at center,rgba(4,7,16,.6),rgba(2,3,8,.84));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#modal{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:radial-gradient(ellipse at center,rgba(4,7,16,.6),rgba(2,3,8,.84));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #modal.open{display:flex;animation:fadeIn .22s ease both}
 #modal .card{width:min(680px,100%)}
 #modal.open .card{animation:cardIn .34s cubic-bezier(.2,1.35,.3,1) both}
@@ -354,7 +360,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   #hint{white-space:normal;max-width:92vw;text-align:center;line-height:1.5}
 }
 @media (max-width:780px){
-  #titleScreen{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:max(26px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));gap:12px;background:linear-gradient(180deg,rgba(3,5,12,.76),rgba(3,5,12,.2) 34%,rgba(3,5,12,.12) 58%,rgba(3,5,12,.86))}
+  #titleScreen{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:max(26px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));gap:12px;background:linear-gradient(180deg,rgba(3,5,12,.76),rgba(3,5,12,.2) 34%,rgba(3,5,12,.12) 58%,rgba(3,5,12,.86))}
   #titleScreen>div:first-child{align-self:center;display:flex;flex-direction:column;align-items:center;margin-top:5vh}
   #titleScreen .stack{align-self:center;align-items:stretch;width:min(420px,100%)}
   .title-side{display:none}
@@ -368,7 +374,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   .keys{text-align:center}
   .nav button{text-align:center;align-items:center}
   .hud-score{padding:4px 10px 6px;background:radial-gradient(ellipse 100% 100% at 50% 0,rgba(3,5,13,.7),transparent 82%)}
-  #hud{inset:max(10px,env(safe-area-inset-top)) 10px auto 10px}
+  #hud{inset:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) auto max(10px,env(safe-area-inset-left,0px))}
   .hud-mult{min-width:92px;padding:7px 9px 8px}
   #mult{font-size:32px}
   .hud-right .chip{min-width:88px;padding:7px 9px 8px}
@@ -385,7 +391,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   #score{font-size:clamp(38px,11vw,52px)}
   #altitude{font-size:9.5px}
   #dashCd{font-size:8px;letter-spacing:.12em}
-  #perkRail{left:8px;top:calc(max(10px,env(safe-area-inset-top)) + 70px);gap:3px}
+  #perkRail{left:max(8px,env(safe-area-inset-left,0px));top:calc(max(10px,env(safe-area-inset-top,0px)) + 70px);gap:3px}
   #perkRail span{font-size:7.5px;letter-spacing:0;padding:3px 6px;max-width:110px}
   .combo-wrap,#speedo{width:min(160px,38vw)}
   #hint{white-space:normal;max-width:92vw;text-align:center;line-height:1.5;font-size:8px;letter-spacing:.12em}
@@ -402,7 +408,7 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 }
 /* short viewports (landscape phones / small windows) */
 @media (max-height:650px){
-  #titleScreen{padding-top:clamp(12px,3vh,24px);padding-bottom:clamp(10px,2.6vh,20px);row-gap:6px}
+  #titleScreen{padding-top:max(clamp(12px,3vh,24px),env(safe-area-inset-top,0px));padding-bottom:max(clamp(10px,2.6vh,20px),env(safe-area-inset-bottom,0px));row-gap:6px}
   #titleScreen .stack{gap:7px}
   h1{margin-top:5px}
   h1 span,h1 em{font-size:clamp(54px,min(11vw,17.5vh),130px)}
@@ -419,13 +425,13 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   .upg-btn small{min-height:0;margin-bottom:6px}
   .upg-btn{padding:9px 11px}
   #finalScore{font-size:54px}
-  #toast{bottom:max(52px,env(safe-area-inset-bottom))}
-  #voidMeter{bottom:max(30px,calc(env(safe-area-inset-bottom) + 26px))}
-  #hint{bottom:max(6px,env(safe-area-inset-bottom))}
+  #toast{bottom:max(52px,calc(env(safe-area-inset-bottom,0px) + 46px))}
+  #voidMeter{bottom:max(30px,calc(env(safe-area-inset-bottom,0px) + 26px))}
+  #hint{bottom:max(6px,env(safe-area-inset-bottom,0px))}
   #titleScreen .stack{animation:none}
 }
 @media (max-height:430px){
-  #titleScreen{padding-top:10px;padding-bottom:8px}
+  #titleScreen{padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(8px,env(safe-area-inset-bottom,0px))}
   h1 span,h1 em{font-size:clamp(42px,15.5vh,78px)}
   h1{margin-top:3px}
   .title-kicker{font-size:8px}
@@ -502,6 +508,109 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
 
 /* quality fallback */
 body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MOBILE HARDENING — touch targets, notches, tiny & landscape screens
+   ═══════════════════════════════════════════════════════════════════ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#game{height:var(--app-h,100dvh)}
+button,input{touch-action:manipulation;-webkit-touch-callout:none}
+.card{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.slider-row input[type=range]{touch-action:none}
+#banner::before{width:min(760px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+
+/* touch devices: bigger hit targets + lighter blur for GPU headroom */
+@media (pointer:coarse){
+  .icon-btn{width:42px;height:42px;font-size:16px}
+  #modal [data-act=close]{width:44px;height:44px}
+  .mode-row button{padding:11px 6px;min-height:44px}
+  .cta{min-height:50px}
+  .nav button{min-height:46px}
+  .ghost,.skin-btn{min-height:42px}
+  .ghost.toggle,.toggle{min-height:44px;padding:9px 12px}
+  .op-state{padding:8px 0}
+  .slider-row input[type=range]{height:30px}
+  .chip,.icon-btn,.rank,.nav button,.ghost,.mode-row button,#toast,#voidMeter,#perkRail span,#hint{backdrop-filter:blur(10px) saturate(1.5) brightness(1.05);-webkit-backdrop-filter:blur(10px) saturate(1.5) brightness(1.05)}
+  .card{backdrop-filter:blur(18px) saturate(1.6) brightness(1.07);-webkit-backdrop-filter:blur(18px) saturate(1.6) brightness(1.07)}
+}
+/* compact touch targets on short screens so the title never overflows */
+@media (pointer:coarse) and (max-height:650px){
+  .icon-btn{width:38px;height:38px;font-size:15px}
+  .cta{min-height:44px}
+  .nav button{min-height:40px}
+  .mode-row button{min-height:40px;padding:9px 6px}
+  .ghost.toggle,.toggle{min-height:42px}
+}
+@media (pointer:coarse) and (max-height:430px){
+  .icon-btn{width:36px;height:36px;font-size:15px}
+  .cta,.nav button,.mode-row button{min-height:0}
+  .mode-row button{padding:7px 6px}
+  .cta{padding:8px 16px 6px}
+  .nav button{padding:6px 8px}
+}
+
+/* landscape phones: keep the HUD compact so the lane stays readable */
+@media (max-height:430px) and (orientation:landscape){
+  .hud-score{padding-top:2px;padding-bottom:7px;gap:2px}
+  #score{font-size:clamp(34px,9.5vh,48px)}
+  .combo-wrap,#speedo{width:min(176px,27vw)}
+  #dashPips{margin-top:2px}
+  #dashCd{margin-top:2px}
+  .boon-next{margin-top:2px}
+  #perkRail{top:calc(max(10px,env(safe-area-inset-top,0px)) + 84px)}
+  #banner{top:18%}
+}
+/* very narrow phones (320–360 px): shrink HUD so nothing collides */
+@media (max-width:360px){
+  #hud{gap:4px}
+  .icon-btn{width:38px;height:38px;font-size:14px}
+  .hud-mult{min-width:72px;padding:6px 8px 8px}
+  .hud-mult>.label{font-size:7px;letter-spacing:.2em}
+  #mult{font-size:25px}
+  #multTag{font-size:7px}
+  .hud-right .chip{min-width:72px;padding:6px 8px 7px}
+  #best{font-size:18px}
+  #bankHud{font-size:10px}
+  .hud-score{padding:3px 4px 9px}
+  #score{font-size:clamp(32px,10.5vw,42px)}
+  #altitude{font-size:8.5px;letter-spacing:.1em}
+  .combo-wrap,#speedo{width:min(134px,38vw)}
+  #speedVal{font-size:15px}
+  #dashCd{font-size:7.5px;letter-spacing:.08em}
+  .boon-next{font-size:7px;letter-spacing:.1em}
+  .mode-badge{font-size:7px;letter-spacing:.16em}
+  #perkRail span{font-size:7px;max-width:96px;padding:3px 5px}
+  .title-kicker{font-size:8px;letter-spacing:.2em}
+  h1 span,h1 em{font-size:clamp(56px,17vw,100px)}
+  .mode-desc{font-size:9px}
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+  .duo{gap:6px}
+  #toast{padding:8px 11px 10px;max-width:calc(100vw - 16px)}
+  #toast .toast-ico{width:26px;height:26px}
+  #toast .toast-txt b{font-size:15px}
+  #hint{font-size:8px;letter-spacing:.08em}
+}
+/* short screens: keep the bottom controls in their own lanes (no overlap) */
+@media (max-height:430px){
+  #voidMeter{bottom:max(36px,calc(env(safe-area-inset-bottom,0px) + 30px))}
+  #hint{bottom:max(5px,env(safe-area-inset-bottom,0px));font-size:8px;letter-spacing:.08em;line-height:1.45;padding:3px 10px}
+}
+/* ultra-short screens: title still fits without clipping */
+@media (max-height:360px){
+  #titleScreen{padding-top:max(6px,env(safe-area-inset-top,0px));padding-bottom:max(6px,env(safe-area-inset-bottom,0px));row-gap:4px}
+  .title-kicker{display:none}
+  h1{margin-top:0}
+  h1 span,h1 em{font-size:clamp(34px,14vh,58px)}
+  #titleScreen .stack{gap:4px}
+  #titleScreen .stack .rank{padding:4px 8px}
+  .rank-badge{flex-basis:24px;width:24px;height:24px;font-size:14px}
+  .mode-row button{padding:6px 6px;min-height:0}
+  #modeBest{margin-top:2px}
+  .cta{padding:7px 14px 5px;font-size:17px;min-height:0}
+  .nav button{padding:5px 6px;font-size:12px;min-height:0}
+  .nav button::before{display:none}
+  .title-side{display:none}
+}
 </style>
 </head>
 <body data-state="title" data-muted="false">
@@ -803,8 +912,12 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
   let resized = true;
   function applyLayout(scaleWorld = true) {
     resized = true;
-    const nw = Math.max(1, window.innerWidth);
-    const nh = Math.max(1, window.innerHeight);
+    // visualViewport tracks the real visible area on mobile (URL bar collapse,
+    // rotation, iOS toolbars); fall back to innerWidth/innerHeight elsewhere.
+    const vv = window.visualViewport;
+    const nw = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
+    const nh = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
+    document.documentElement.style.setProperty('--app-h', nh + 'px');
     const ndpr = targetDpr(nw, nh);
     const oldB = B;
     W = nw; H = nh; dpr = ndpr;
@@ -862,7 +975,7 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
     let hum = null, humOn = false, humLastSpeed = -999;
     let musicBus = null, musicFilter = null, musicTimer = null;
     let windGain = null, windFilter = null;
-    let ostAudio = null, ostReady = false;
+    let ostAudio = null, ostReady = false, ostUnlocked = false;
     let musicLevel = 0, musicPlaying = false, musicStep = 0, nextNoteT = 0;
     let chimeStep = 0, chimeLastT = -9;
     const MASTER_LEVEL = 0.62;
@@ -903,6 +1016,24 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
       buildOst();
       buildWind();
       resumeAc();
+      // iOS Safari unlock: play()+pause() the soundtrack element inside the
+      // first user gesture so later programmatic playback is permitted.
+      if (ostAudio && !ostUnlocked) {
+        ostUnlocked = true;
+        try {
+          const p = ostAudio.play();
+          if (p && p.then) p.then(() => {
+            if (!(musicPlaying && meta.music && !muted)) { try { ostAudio.pause(); ostAudio.currentTime = 0; } catch (_) {} }
+          }).catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    // Backgrounding the app: hush oscillators + soundtrack until the user
+    // returns (resumed on the next gesture through init/resumeAc).
+    function sleep() {
+      try { if (ac && ac.state === 'running') { const p = ac.suspend(); if (p && p.catch) p.catch(() => {}); } } catch (_) {}
+      if (ostAudio && !ostAudio.paused) { try { ostAudio.pause(); } catch (_) {} }
     }
 
     // Primary soundtrack: ost_1.mp3 beside index.html. The procedural
@@ -914,6 +1045,8 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
         ostAudio.loop = true;
         ostAudio.preload = 'auto';
         ostAudio.volume = 0.42;
+        ostAudio.playsInline = true;
+        try { ostAudio.setAttribute('playsinline', ''); } catch (_) {}
         ostAudio.addEventListener('canplay', () => { ostReady = true; });
         ostAudio.addEventListener('error', () => { ostReady = false; ostAudio = null; });
       } catch (_) { ostAudio = null; }
@@ -1261,7 +1394,7 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
       tone({ freq: 52, slideTo: 30, type: 'sine', t: t + 0.16, dur: 0.18, gain: g * 0.7, attack: 0.008, wet: 0.1 });
     }
 
-    return { init, setMuted, setMusic, chime, latch, release, setHum, beep, warn, explosion, death, shatter, supernovaSfx, perfect, riser, crunch, whoosh, tick, doomPulse, thump, zap, setWind, setMasterVol, ostState: () => ostAudio ? { ready: ostReady, paused: ostAudio.paused, t: Math.round(ostAudio.currentTime * 10) / 10, dur: Math.round(ostAudio.duration || 0), vol: Math.round((ostAudio.volume || 0) * 100) / 100 } : null };
+    return { init, sleep, setMuted, setMusic, chime, latch, release, setHum, beep, warn, explosion, death, shatter, supernovaSfx, perfect, riser, crunch, whoosh, tick, doomPulse, thump, zap, setWind, setMasterVol, ostState: () => ostAudio ? { ready: ostReady, paused: ostAudio.paused, t: Math.round(ostAudio.currentTime * 10) / 10, dur: Math.round(ostAudio.duration || 0), vol: Math.round((ostAudio.volume || 0) * 100) / 100 } : null };
   })();
 
   /* ═══════════════════════════════════════════════════════════════════
@@ -1396,6 +1529,25 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
   let heldPrimary = new Set();
   let inputDown = false;
 
+  // Keep the phone screen awake during a run (Screen Wake Lock API where
+  // supported; silently no-ops elsewhere).
+  let wakeLock = null, wakeLockWanted = false;
+  async function setWakeLock(on) {
+    wakeLockWanted = !!on;
+    try {
+      if (on) {
+        if (!('wakeLock' in navigator) || wakeLock || document.hidden) return;
+        const w = await navigator.wakeLock.request('screen');
+        wakeLock = w;
+        w.addEventListener('release', () => { if (wakeLock === w) wakeLock = null; });
+        if (!wakeLockWanted) { wakeLock = null; try { w.release(); } catch (_) {} }
+      } else if (wakeLock) {
+        const w = wakeLock; wakeLock = null;
+        try { w.release(); } catch (_) {}
+      }
+    } catch (_) { wakeLock = null; }
+  }
+
   const prevHud = { score: -1, alt: -1, best: -1, mult: -1 };
   let lastHintHide = null;
 
@@ -1436,10 +1588,17 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
   }, { passive: false });
 
   function releasePointer(e) {
-    if (activePointers.delete(e.pointerId)) { syncInput(); if (!inputDown) onPlayRelease(); }
+    if (!activePointers.delete(e.pointerId)) return;
+    syncInput();
+    if (inputDown) return;
+    // Only a real pointerup can fire the armed quick-tap dash. Cancels (OS
+    // gesture, call, notification shade) and lost capture must never dash.
+    if (e.type === 'pointerup') onPlayRelease();
+    else { holdDashPending = false; lastReleaseAt = performance.now(); }
   }
   window.addEventListener('pointerup', releasePointer);
   window.addEventListener('pointercancel', releasePointer);
+  window.addEventListener('lostpointercapture', releasePointer);
 
   window.addEventListener('keydown', e => {
     if (e.code === 'KeyM') { if (!e.repeat) { e.preventDefault(); toggleMute(); } return; }
@@ -1476,8 +1635,18 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
   }
   window.addEventListener('blur', () => { dropAllInputs(); if (gameState === 'playing') pauseGame(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) dropAllInputs();
-    else lastTime = performance.now();
+    if (document.hidden) {
+      // App switch / screen lock: freeze the run, release the wake lock and
+      // hush audio (rAF stops while hidden, so pause before it goes away).
+      dropAllInputs();
+      if (gameState === 'playing' || gameState === 'ready') pauseGame();
+      setWakeLock(false);
+      Sound.sleep();
+    } else {
+      lastTime = performance.now();
+      applyLayout(true); // URL bar / rotation may have changed the viewport
+      if (gameState === 'playing') setWakeLock(true);
+    }
   });
   window.addEventListener('pagehide', () => flushSave());
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
@@ -1495,8 +1664,16 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
     }
   }
   document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+  let layoutQueued = false;
+  function queueLayout(scaleWorld = true) {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(() => { layoutQueued = false; applyLayout(scaleWorld); });
+  }
   window.addEventListener('resize', () => applyLayout(true));
-  window.addEventListener('orientationchange', () => setTimeout(() => applyLayout(true), 80));
+  window.addEventListener('orientationchange', () => { setTimeout(() => applyLayout(true), 80); setTimeout(() => applyLayout(true), 350); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => queueLayout(true));
+  window.addEventListener('pageshow', () => { lastTime = performance.now(); applyLayout(true); });
 
   function loadPreferences() {
     try {
@@ -3263,7 +3440,7 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
       if (jumped) { el.score.classList.remove('pop'); void el.score.offsetWidth; el.score.classList.add('pop'); }
     }
     const alt = Math.max(0, Math.floor(maxAlt * METERS_PER_UNIT));
-    if (alt !== prevHud.alt) { el.altitude.textContent = alt.toLocaleString('en-US') + ' m' + (innerWidth < 560 ? '\n' : ' · ') + BIOMES[biomeIndex(alt)].name.toUpperCase(); prevHud.alt = alt; }
+    if (alt !== prevHud.alt) { el.altitude.textContent = alt.toLocaleString('en-US') + ' m' + (W < 560 ? '\n' : ' · ') + BIOMES[biomeIndex(alt)].name.toUpperCase(); prevHud.alt = alt; }
     // Score always reflects the stored all-time best; it updates on game over.
     const best = modeHighScore();
     if (best !== prevHud.best) { el.best.textContent = padScore(best); prevHud.best = best; }
@@ -4907,6 +5084,7 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
      ═══════════════════════════════════════════════════════════════════ */
   function frame(now) {
     requestAnimationFrame(frame);
+    if (wakeLockWanted !== (gameState === 'playing')) setWakeLock(gameState === 'playing');
     if (!lastTime) lastTime = now;
     let dt = (now - lastTime) / 1000;
     lastTime = now;
@@ -4975,12 +5153,19 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
     const mbest = $('modeBest');
     if (mbest) mbest.textContent = 'BEST ' + padScore(modeHighScore()) + ' · ' + Math.floor(modeBestAlt()).toLocaleString('en-US') + ' m';
     const hint = $('hint');
-    const narrowHint = innerWidth < 700;
+    const tinyHint = innerWidth < 380, narrowHint = innerWidth < 700 || innerHeight < 460;
     if (hint) hint.textContent = meta.challenge
-      ? (narrowHint ? 'HOLD tether · RELEASE fling · TAP dash once per tether · only the Void kills'
-        : 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · VOID MODE: only the Void kills')
-      : (narrowHint ? 'HOLD tether · RELEASE fling · TAP dash once per tether · tap left/right = dash side'
-        : 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · tap left → darts right');
+      ? (tinyHint ? 'HOLD · RELEASE · TAP dash 1×/tether · only Void kills'
+        : narrowHint ? 'HOLD tether · RELEASE fling · TAP dash once per tether · only the Void kills'
+          : 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · VOID MODE: only the Void kills')
+      : (tinyHint ? 'HOLD · RELEASE · TAP dash 1×/tether'
+        : narrowHint ? 'HOLD tether · RELEASE fling · TAP dash once per tether · tap left/right = dash side'
+          : 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · tap left → darts right');
+    // Touch devices get touch-worded keyboard hints on the title screen.
+    const keysEl = document.querySelector('#titleScreen .keys');
+    if (keysEl) keysEl.textContent = (window.matchMedia && matchMedia('(pointer:coarse)').matches)
+      ? 'HOLD tether · RELEASE fling · TAP left/right = dash side'
+      : 'CLICK / SPACE to launch · P pause · M sound';
     prevHud.best = -1; // force HUD BEST to repaint for the new mode's record
   }
 
@@ -5450,6 +5635,7 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
     renderModal();
   }
   function closeModal() { modalKind = null; $('modal').classList.remove('open'); paintRank($('rankTitle')); }
+  $('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(); });
   function renderModal() {
     if (!modalKind) return;
     const body = $('modalBody');
@@ -5479,7 +5665,8 @@ body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filte
   function setState(s) { gameState = s; document.body.dataset.state = s === 'dead' ? 'over' : s; }
   function pauseGame() {
     if (gameState !== 'playing' && gameState !== 'ready') return;
-    setState('paused'); dropAllInputs(); Sound.setHum(false);
+    setState('paused'); dropAllInputs(); Sound.setHum(false); Sound.setMusic(0, false);
+    setWakeLock(false);
     $('pauseMissions').innerHTML = meta.missions.map(missionHtml).join('');
   }
   function resumeGame() { if (gameState === 'paused') { dropAllInputs(); setState('ready'); } }
