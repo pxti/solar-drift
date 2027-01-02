@@ -8003,7 +8003,21 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         const tx = -(sy - w.y), ty = (sx - w.x), tl = Math.hypot(tx, ty) || 1;
         particles.push({ x: sx, y: sy, vx: tx / tl * 3.4 - (sx - w.x) * 0.7, vy: ty / tl * 3.4 - (sy - w.y) * 0.7, life: 0.55 + Math.random() * 0.4, max: 0.95, size: 0.055, color: Math.random() < 0.5 ? '#8ff7ff' : '#d4acff', kind: 'spark', drag: 0.4 });
       }
-      if (!warpSeq && Math.hypot(player.x - w.x, player.y - w.y) < 3.0) {
+      const wd = Math.hypot(player.x - w.x, player.y - w.y);
+      // Magnetic rim: when flying very close to the portal, its gravity wells
+      // pull you in (stronger the closer you are), so grazing passes get caught.
+      if (!warpSeq && !tethered && wd < 8 && wd > 0.01) {
+        const k = 1 - wd / 8;
+        const ux = (w.x - player.x) / wd, uy = (w.y - player.y) / wd;
+        const acc = 420 * k * k;
+        player.vx += ux * acc * dt; player.vy += uy * acc * dt;
+        const spdM = Math.hypot(player.vx, player.vy), capM = hyperCapNow();
+        if (spdM > capM) { player.vx *= capM / spdM; player.vy *= capM / spdM; }
+        if (meta.particles && Math.random() < dt * 26) {
+          particles.push({ x: player.x, y: player.y, vx: -ux * 4 + (Math.random() - 0.5) * 2, vy: -uy * 4 + (Math.random() - 0.5) * 2, life: 0.25 + Math.random() * 0.2, max: 0.45, size: 0.05, color: Math.random() < 0.5 ? '#8ff7ff' : '#d4acff', kind: 'spark', drag: 1.2 });
+        }
+      }
+      if (!warpSeq && wd < 3.0) {
         if (tethered) continue;
         warps.splice(i, 1); track('warp'); warpJump(w);
       }
