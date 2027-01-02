@@ -7236,6 +7236,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     oasis: { text: n => `Visit ${n} Oasis worlds`, base: 2, step: 2 },
     dash: { text: n => `Air dash ${n} times`, base: 5, step: 3 },
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
+    sector: { text: n => `Reach ${n} sectors in one run`, base: 2, step: 1, single: true },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
   const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {}, joy: true, stats: { runs: 0, shards: 0, dist: 0 } };
@@ -7822,6 +7823,7 @@ document.addEventListener('pointerdown', e => {
       waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 7, life: 0.55, max: 0.55, color: '#ffe27a', w: 0.14 });
       burst(player.x, player.y, 22, ['#ffe27a', '#ffffff', '#8ff7ff'], 3.2, 11, 0.7, 'spark');
       flashRGB = challengeMode() ? '190,150,255' : '255,230,170'; flash = Math.max(flash, 0.09);
+      track('sector', bi + 1);
       Sound.chime('mult', 8);
     }
     track('alt', Math.floor(altM)); track('score', Math.floor(score)); track('chain', mult);
