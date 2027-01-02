@@ -181,6 +181,7 @@ h1 em{animation:titleGlow 3.4s ease-in-out infinite alternate}
 .op-state.on{color:#ffe9b0;border:1px solid rgba(255,214,120,.75);background:rgba(255,190,90,.16)}
 .op-state.off{color:#ff9bc4;border:1px solid rgba(255,120,190,.45);background:rgba(255,80,150,.08)}
 .op-state:active{transform:scale(.95)}
+.op-state.banned{cursor:default;opacity:1;filter:none;align-self:stretch;text-align:center;font:800 9.5px var(--mono);letter-spacing:.2em;padding:5px 0;border-radius:99px;color:#cfb8ff;border:1px solid rgba(170,140,255,.5);background:rgba(130,90,255,.12)}
 .op-card.op-off{opacity:.55;filter:saturate(.45)}
 .upg-btn b,.upg-btn small{display:block}.upg-btn b{font-size:13px}.upg-btn small{font-size:10.5px;color:var(--dim);margin:3px 0 7px;min-height:26px}
 .pips{display:flex;gap:3px;margin-bottom:6px}.pips i{width:15px;height:4px;border-radius:9px;background:rgba(160,200,255,.18)}.pips i.on{background:linear-gradient(90deg,#5ff3ff,#ffe27a)}
@@ -1100,7 +1101,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   ];
   // OP upgrades (defs with their own costs arrays) can be individually
   // disabled in the Hangar — effects check opOn() before applying.
-  const opOn = id => !(meta.opOff && meta.opOff[id]);
+  // Void Mode bans EVERY OP upgrade outright: they are Normal-mode tools only.
+  const opOn = id => !challengeMode() && !(meta.opOff && meta.opOff[id]);
   const SKIN_DEFS = [
     { id: 'gold', name: 'Solar Gold', reqAlt: 0, cost: 0 },
     { id: 'cyan', name: 'Plasma Cyan', reqAlt: 3000, cost: 0 },
@@ -1319,8 +1321,10 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       const lvl = upgrades[d.id] || 0, maxL = d.max || 5, maxed = lvl >= maxL, cost = maxed ? 0 : (d.costs ? d.costs[lvl] : UPG_COSTS[lvl]);
       const pips = Array.from({ length: maxL }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
       if (d.costs) { // OP upgrades: card wrapper + enable/disable toggle once owned
-        const off = !opOn(d.id);
-        const tog = lvl > 0 ? `<button type="button" class="op-state ${off ? 'off' : 'on'}" data-optoggle="${d.id}" aria-pressed="${!off}">${off ? 'DISABLED' : 'ENABLED'}</button>` : '';
+        const off = !opOn(d.id), banned = challengeMode();
+        const tog = lvl > 0 ? (banned
+          ? `<span class="op-state off banned" aria-disabled="true">VOID-BANNED</span>`
+          : `<button type="button" class="op-state ${off ? 'off' : 'on'}" data-optoggle="${d.id}" aria-pressed="${!off}">${off ? 'DISABLED' : 'ENABLED'}</button>`) : '';
         return `<div class="upg-btn op-card${off ? ' op-off' : ''}"><button type="button" class="upg-main" data-upg="${d.id}" ${maxed || bank < cost ? 'disabled' : ''}><b>${d.name}</b><small>${d.desc}</small><span class="pips">${pips}</span><span class="cost">${maxed ? 'MAXED' : '◆ ' + cost}</span></button>${tog}</div>`;
       }
       return `<button type="button" class="upg-btn" data-upg="${d.id}" ${maxed || bank < cost ? 'disabled' : ''}><b>${d.name}</b><small>${d.desc}</small><span class="pips">${pips}</span><span class="cost">${maxed ? 'MAXED' : '◆ ' + cost}</span></button>`;
@@ -4785,6 +4789,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
           blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
+          op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
           ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
@@ -5198,7 +5203,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const body = $('modalBody');
     $('modalTitle').textContent = modalKind;
     $('modalBank').textContent = '◆ ' + bank;
-    const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — it is a practice sandbox: energy and shield systems are off there, and its upgrades only apply in Normal.</div>' : '';
+    const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — practice sandbox: energy, shields and ALL ✦ OP upgrades are disabled here. Base upgrades still apply; hangar upgrades only take effect in Normal.</div>' : '';
     if (modalKind === 'hangar') {
       body.innerHTML = modeNote + hangarHtml();
     } else if (modalKind === 'missions') {
