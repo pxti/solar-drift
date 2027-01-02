@@ -3297,7 +3297,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         kind: 'comet', drag: 1.3,
       });
     }
-    const pCap = challengeMode() ? 210 : (autoScale < 0.8 ? 180 : 420);
+    const pCap = challengeMode() ? 150 : (autoScale < 0.8 ? 120 : 260);
     if (particles.length > pCap) particles.splice(0, particles.length - pCap); // hard cap: bursts can't spiral fill cost
   }
 
@@ -4641,17 +4641,12 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     for (const side of [-1, 1]) {
       const x = side * B;
       c.setLineDash([]);
-      c.strokeStyle = rgbaArr(baseRgb, 0.055 + 0.14 * hot); c.lineWidth = lw(8);
+      c.strokeStyle = rgbaArr(baseRgb, 0.04 + 0.12 * hot); c.lineWidth = lw(6);
       c.beginPath(); c.moveTo(x, yBot); c.lineTo(x, yTop); c.stroke();
-      c.strokeStyle = rgbaArr(baseRgb, 0.3 + 0.5 * hot); c.lineWidth = lw(1.3);
-      c.setLineDash([dashLen, gapLen]); c.lineDashOffset = -((time * lw(26)) % (dashLen + gapLen));
+      c.strokeStyle = rgbaArr(baseRgb, 0.2 + 0.48 * hot); c.lineWidth = lw(1.2);
+      c.setLineDash([dashLen * 1.5, gapLen * 1.6]); c.lineDashOffset = -((time * lw(22)) % (dashLen * 1.5 + gapLen * 1.6));
       c.beginPath(); c.moveTo(x, yBot); c.lineTo(x, yTop); c.stroke();
       c.setLineDash([]);
-      c.strokeStyle = rgbaArr(baseRgb, 0.22 + 0.35 * hot); c.lineWidth = lw(1.2);
-      const start = Math.floor(yBot / 4) * 4;
-      for (let y = start; y < yTop; y += 4) {
-        c.beginPath(); c.moveTo(x, y); c.lineTo(x - side * 0.42, y + 0.22); c.stroke();
-      }
     }
     if (danger > 0.25 && gameState === 'playing') {
       const pulse = 0.55 + 0.45 * Math.sin(time * 10);
@@ -4676,9 +4671,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const rpal = voidBounceOnly(h) ? PALETTES.void : h.pal;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.strokeStyle = rgbaArr(rpal.rgb, 0.11 + 0.045 * pulse);
-    c.lineWidth = lw(1.25);
-    c.setLineDash([lw(2), lw(7)]);
+    c.strokeStyle = rgbaArr(rpal.rgb, 0.065 + 0.03 * pulse);
+    c.lineWidth = lw(1);
+    c.setLineDash([lw(2), lw(11)]);
     c.lineDashOffset = time * lw(9) * (h.phase > Math.PI ? -1 : 1);
     c.beginPath(); c.arc(fx, fy, fR, 0, TAU); c.stroke();
     if (h.kind === 'blackhole') {
@@ -4693,9 +4688,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const rpal = voidBounceOnly(h) ? PALETTES.void : h.pal;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.strokeStyle = rgbaArr(rpal.rgb, 0.2 + 0.07 * Math.sin(time * 5));
-    c.lineWidth = lw(1.3);
-    c.setLineDash([lw(4), lw(8)]);
+    c.strokeStyle = rgbaArr(rpal.rgb, 0.13 + 0.05 * Math.sin(time * 5));
+    c.lineWidth = lw(1.1);
+    c.setLineDash([lw(4), lw(10)]);
     c.lineDashOffset = -time * lw(14);
     c.beginPath(); c.arc(h.x, h.y, R + tetherRangeNow(), 0, TAU); c.stroke();
     c.restore();
@@ -4704,9 +4699,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   function drawBeltPath(c, h, lw) {
     const b = h.belt;
     c.save();
-    c.strokeStyle = rgbaArr([255, 182, 104], 0.2);
-    c.lineWidth = lw(1.2);
-    c.setLineDash([lw(2), lw(8)]);
+    c.strokeStyle = rgbaArr([255, 182, 104], 0.12);
+    c.lineWidth = lw(1);
+    c.setLineDash([lw(2), lw(10)]);
     c.lineDashOffset = -time * lw(12);
     c.beginPath(); c.arc(h.x, h.y, b.radius, 0, TAU); c.stroke();
     c.restore();
@@ -6189,7 +6184,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (k < 0.04) return;
     if (!speedLines) {
       speedLines = [];
-      for (let i = 0; i < 18; i++) speedLines.push({ a: Math.random() * TAU, r: Math.random(), sp: 0.55 + Math.random() * 0.8, len: 0.05 + Math.random() * 0.12, w: 0.8 + Math.random() * 1.5 });
+      for (let i = 0; i < 10; i++) speedLines.push({ a: Math.random() * TAU, r: Math.random(), sp: 0.55 + Math.random() * 0.8, len: 0.05 + Math.random() * 0.12, w: 0.8 + Math.random() * 1.3 });
     }
     c.save();
     c.globalCompositeOperation = 'lighter';
@@ -6202,7 +6197,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       const r1 = r0 + maxR * l.len * (0.5 + k * 0.65);
       const ca = Math.cos(l.a), sa = Math.sin(l.a);
       const fade = clamp(1 - Math.abs(t - 0.5) * 1.9, 0, 1);
-      c.strokeStyle = `rgba(175,235,255,${((0.08 + 0.26 * k) * fade).toFixed(3)})`;
+      c.strokeStyle = `rgba(175,235,255,${((0.05 + 0.18 * k) * fade).toFixed(3)})`;
       c.lineWidth = l.w * (0.55 + k * 0.85);
       c.beginPath();
       c.moveTo(cx + ca * r0, cy + sa * r0);
@@ -7342,17 +7337,17 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const s = r * 3.8;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = (0.35 + 0.32 * pulse) * hot;
+    c.globalAlpha = (0.26 + 0.24 * pulse) * hot;
     c.drawImage(GLOW.threat, x - s, y - s, s * 2, s * 2);
     c.globalAlpha = 1;
-    c.strokeStyle = `rgba(255,70,58,${(0.6 + 0.38 * pulse) * hot})`;
-    c.lineWidth = lw(2 + 1.5 * pulse);
-    c.setLineDash([lw(r * 6), lw(r * 4)]); c.lineDashOffset = time * lw(30);
-    c.beginPath(); c.arc(x, y, r * 1.5 + pulse * 0.12, 0, TAU); c.stroke();
+    c.strokeStyle = `rgba(255,70,58,${(0.42 + 0.3 * pulse) * hot})`;
+    c.lineWidth = lw(1.6 + 1.1 * pulse);
+    c.setLineDash([lw(r * 6), lw(r * 5)]); c.lineDashOffset = time * lw(28);
+    c.beginPath(); c.arc(x, y, r * 1.45 + pulse * 0.1, 0, TAU); c.stroke();
     c.setLineDash([]);
-    c.fillStyle = `rgba(255,64,52,${(0.62 + 0.33 * pulse) * hot})`;
-    for (let k = 0; k < 4; k++) {
-      const a = time * 1.6 + k * Math.PI / 2;
+    c.fillStyle = `rgba(255,64,52,${(0.48 + 0.26 * pulse) * hot})`;
+    for (let k = 0; k < 2; k++) {
+      const a = time * 1.6 + k * Math.PI;
       const ca = Math.cos(a), sa = Math.sin(a);
       const ro = r * (1.78 + 0.15 * pulse), ri = r * 1.25;
       c.beginPath();
