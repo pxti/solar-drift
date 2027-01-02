@@ -2057,6 +2057,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     { id: 'gold', name: 'Solar Gold', reqAlt: 0, cost: 0 },
     { id: 'cyan', name: 'Plasma Cyan', reqAlt: 3000, cost: 0 },
     { id: 'rainbow', name: 'Hyper Rainbow', reqAlt: 6000, cost: 0 },
+    { id: 'blossom', name: 'Blossom', reqAlt: 7500, cost: 0 },
+    { id: 'nebula', name: 'Nebula', reqAlt: 11000, cost: 0 },
     { id: 'void', name: 'Void Phantom', reqAlt: 999999, cost: 150 },
     { id: 'crystal', name: 'Starshard', reqAlt: 4500, cost: 0, shape: 'crystal' },
     { id: 'saturn', name: 'Ring Raider', reqAlt: 999999, cost: 180, shape: 'saturn' },
@@ -3734,7 +3736,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (killed > 0) {
       const pts = 60 * mult * killed;
       score += pts;
-      addPopup(x, y + 1.6, 'RIFT SHRED +' + pts, color, 1.1, true);
+      addPopup(x, y + 1.6, 'SHOCKWAVE +' + pts, color, 1.1, true);
     }
     return killed;
   }
@@ -5662,6 +5664,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (selectedSkin === 'wraith') { if (ageT < 0.5) return lerpRgb([190, 150, 255], [110, 60, 220], ageT * 2); return lerpRgb([110, 60, 220], [36, 12, 84], (ageT - 0.5) * 2); }
     if (selectedSkin === 'mech') { if (ageT < 0.5) return lerpRgb([255, 195, 125], [255, 110, 60], ageT * 2); return lerpRgb([255, 110, 60], [170, 64, 40], (ageT - 0.5) * 2); }
     if (selectedSkin === 'aurora') { if (ageT < 0.5) return lerpRgb([120, 255, 220], [90, 180, 255], ageT * 2); return lerpRgb([90, 180, 255], [255, 110, 230], (ageT - 0.5) * 2); }
+    if (selectedSkin === 'blossom') { if (ageT < 0.5) return lerpRgb([255, 225, 245], [255, 140, 205], ageT * 2); return lerpRgb([255, 140, 205], [180, 90, 255], (ageT - 0.5) * 2); }
+    if (selectedSkin === 'nebula') { if (ageT < 0.5) return lerpRgb([165, 140, 255], [80, 60, 200], ageT * 2); return lerpRgb([80, 60, 200], [80, 220, 255], (ageT - 0.5) * 2); }
     if (selectedSkin === 'gold') {
       if (ageT < 0.5) return lerpRgb([255, 240, 170], [255, 170, 70], ageT * 2);
       return lerpRgb([255, 170, 70], [255, 90, 170], (ageT - 0.5) * 2);
@@ -6037,6 +6041,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       hg.addColorStop(0, '#3a3f4c'); hg.addColorStop(0.45, '#8a93a6'); hg.addColorStop(1, '#ffb347');
     } else if (selectedSkin === 'aurora') {
       hg.addColorStop(0, '#1f8f9a'); hg.addColorStop(0.45, '#5fe6d8'); hg.addColorStop(1, '#ffd9ff');
+    } else if (selectedSkin === 'blossom') {
+      hg.addColorStop(0, '#b03a78'); hg.addColorStop(0.45, '#ff8fca'); hg.addColorStop(1, '#fff0fa');
+    } else if (selectedSkin === 'nebula') {
+      hg.addColorStop(0, '#241b66'); hg.addColorStop(0.45, '#7a6cff'); hg.addColorStop(1, '#bff4ff');
     } else {
       hg.addColorStop(0, '#5b6cff'); hg.addColorStop(0.45, '#7df4ff'); hg.addColorStop(1, '#ffffff');
     }
