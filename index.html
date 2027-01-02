@@ -2927,15 +2927,15 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // Sling boost builds with time actually spent orbiting this tether:
     // tap-spam releases give almost no boost; a real hold (0.42 s) gives full.
     const build = clamp((releasedFrom && releasedFrom.holdT || 0) / TETHER_BUILD_TIME, 0, 1);
-    const boosted = upRatio > SLING_UP_THRESHOLD && build > 0.1;
-    const perfect = boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
+    // Charge tier from how long you wound this orbit (0 = none, 3 = fully charged).
+    const chargedTier = (releasedFrom && !releasedFrom.spent) ? clamp(Math.floor((releasedFrom.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
+    // Tier 2/3 charged launches ALWAYS count as PERFECT launches.
+    const boosted = (upRatio > SLING_UP_THRESHOLD && build > 0.1) || chargedTier >= 2;
+    const perfect = chargedTier >= 2 || (boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12);
     const forged = releasedFrom && releasedFrom.kind === 'booster';
     if (perfect) { perfectStreak++; track('perfect'); track('streak', perfectStreak); } else perfectStreak = 0;
 
-    // Charge tier from how long you wound this orbit (0 = none, 3 = fully charged).
-    let chargedTier = 0;
     if (releasedFrom && !releasedFrom.spent) {
-      chargedTier = clamp(Math.floor((releasedFrom.wound || 0) / WOUND_PER_TIER), 0, 3);
       if (chargedTier > 0) {
         releasedFrom.spent = true;
         // Tier 2+ launch ignites the big vicious afterburner (for the burst window).
