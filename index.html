@@ -932,6 +932,27 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
 body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
 body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
+/* ═══ PvP mode ═══ */
+.pvp-entry{width:100%;border-color:rgba(255,170,110,.5)!important;color:var(--solar2)!important;letter-spacing:.16em;background:linear-gradient(180deg,rgba(38,24,46,.86),rgba(18,12,30,.84))!important;font:700 11px var(--mono)}
+.pvp-entry:hover{border-color:var(--solar)!important;color:#fff!important}
+#pvpHud{position:absolute;z-index:6;left:50%;top:calc(var(--hud-safe,200px) + 8px);transform:translateX(-50%);display:none;padding:5px 14px;border-radius:99px;border:1px solid rgba(255,190,110,.5);background:rgba(14,12,30,.68);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:700 10px var(--mono);letter-spacing:.14em;color:var(--solar2);white-space:nowrap;pointer-events:none;text-shadow:0 1px 4px #000}
+body[data-mode="challenge"] #pvpHud{border-color:rgba(200,170,255,.55);color:#eddcff}
+body[data-state="pvp"] #pvpHud,body[data-state="title"] #pvpHud,body[data-state="over"] #pvpHud{display:none!important}
+#pvpScreen{opacity:0;visibility:hidden}
+body[data-state="pvp"] #pvpScreen{opacity:1;visibility:visible}
+body[data-state="pvp"] #hud,body[data-state="pvp"] #perkRail,body[data-state="pvp"] #voidMeter,body[data-state="pvp"] #speedo,
+body[data-state="pvp"] #touchJoy,body[data-state="pvp"] #toast,body[data-state="pvp"] #banner,body[data-state="pvp"] #pvpHud{opacity:0!important;visibility:hidden!important}
+.pvp-card{width:min(520px,100%);text-align:center;align-items:center}
+.pvp-card h2{font-size:clamp(26px,4.6vw,40px);line-height:.95;margin:0}
+.pvp-sub{margin:0;font:500 12.5px/1.5 var(--body);color:var(--dim);max-width:42ch}
+.pvp-lives{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:2px 0}
+.pvp-lives span{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);font:600 9px var(--mono);letter-spacing:.14em;color:var(--dim)}
+.pvp-lives b{color:var(--solar2);letter-spacing:.18em;font-size:12px;margin-left:6px}
+.pvp-card .cta{font-size:clamp(18px,2.6vw,24px);padding:13px 18px 11px}
+.pvp-grid .guide-card{display:flex;flex-direction:column;gap:8px}
+.pvp-grid .guide-card .cta{margin-top:auto;font-size:16px;padding:11px 12px 9px;letter-spacing:.14em}
+.pvp-grid .guide-card b{font-size:19px;color:var(--solar2)}
+body[data-mode="challenge"] .pvp-entry{color:#eddcff!important}
 /* ═══ Pause stats ═══ */
 .pause-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;margin-bottom:2px}
 .pause-stats>div{padding:7px 6px 6px;border-radius:12px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.14);text-align:center;animation:fadeUp .3s both}
@@ -1101,6 +1122,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     </div>
   </header>
   <div class="corner btn-row"><button type="button" class="icon-btn mute-btn" aria-label="Toggle sound">♪</button><button type="button" class="icon-btn" data-open="settings" aria-label="Settings">⚙</button></div>
+  <div id="pvpHud" aria-live="polite"></div>
   <div id="perkRail"></div>
   <div id="banner"><div class="banner-card"><div class="label">Now entering</div><b id="bannerName"></b></div></div>
   <div id="toast" class="chip" role="status"></div>
@@ -1146,6 +1168,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       <div class="rank chip" id="rankTitle"></div>
       <div style="width:100%"><div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">VOID MODE</button></div><div id="modeDesc" class="mode-desc" style="margin-top:6px" aria-live="polite"></div><div id="modeBest" class="label" style="margin-top:5px;letter-spacing:.2em;color:rgba(255,226,122,.85)"></div></div>
       <button type="button" class="cta" data-act="play">LAUNCH</button>
+      <button type="button" class="ghost pvp-entry" data-open="pvp">⚔ PVP DUEL · 2 PLAYERS</button>
       <div class="nav"><button type="button" data-open="hangar">Hangar</button><button type="button" data-open="missions">Missions</button><button type="button" data-open="codex">Codex</button><button type="button" data-open="guide">Guide</button></div>
       <div class="keys">CLICK / SPACE to launch · P pause · M sound</div>
     </div>
@@ -1178,6 +1201,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   </section>
 
   <section id="readyScreen" class="screen"><b>HOLD TO CONTINUE</b></section>
+
+  <section id="pvpScreen" class="screen dim" aria-label="Player versus player" aria-hidden="true">
+    <div class="card pvp-card" id="pvpCard"></div>
+  </section>
 
   <div id="modal" role="dialog" aria-modal="true"><div class="card">
     <div class="modal-head"><h2 id="modalTitle"></h2><div class="btn-row"><span class="bank-pill" id="modalBank"></span><button type="button" class="icon-btn" data-act="close" aria-label="Close">✕</button></div></div>
@@ -2023,7 +2050,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   // OP upgrades (defs with their own costs arrays) can be individually
   // disabled in the Hangar — effects check opOn() before applying.
   // Void Mode bans EVERY OP upgrade outright: they are Normal-mode tools only.
-  const opOn = id => !challengeMode() && !(meta.opOff && meta.opOff[id]);
+  const opOn = id => !pvp && !challengeMode() && !(meta.opOff && meta.opOff[id]);
   const SKIN_DEFS = [
     { id: 'gold', name: 'Solar Gold', reqAlt: 0, cost: 0 },
     { id: 'cyan', name: 'Plasma Cyan', reqAlt: 3000, cost: 0 },
@@ -2354,6 +2381,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   // Shards (✧): they fill meta.voidBank — the currency for Void Arts only.
   // Normal mode credits normal bank (◆) at face value.
   function creditBank(raw) {
+    if (pvp) return 0; // PvP is fair-play: no meta currency or records
     if (!(raw > 0)) return 0;
     const scaled = Math.floor(raw);
     if (scaled <= 0) return 0;
@@ -4076,10 +4104,15 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       maxAlt = player.y;
       score += climbed * SCORE_PER_UNIT * mult;
       const altM = maxAlt * METERS_PER_UNIT;
-      if (altM > modeBestAlt()) {
+      if (!pvp && altM > modeBestAlt()) {
         if (challengeMode()) bestAltFree = altM; else bestAltMeters = altM;
         checkSkinUnlocks();
       }
+    }
+    // PvP Sky Race: first to touch the target altitude wins on the spot.
+    if (pvp && pvp.phase === 'running' && gameState === 'playing' && pvp.mode === 'race') {
+      const altNow = maxAlt * METERS_PER_UNIT;
+      if (altNow >= pvp.target) pvpEndTurn('REACHED ' + pvp.target.toLocaleString('en-US') + ' m!', Math.floor(score), Math.floor(altNow), simTime);
     }
   }
 
@@ -4285,6 +4318,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (power > 1.7) waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 10 + power * 5, life: 0.85, max: 0.85, color: '#ffe27a', w: 0.2 });
     if (power > 1.15) addPopup(player.x, player.y + 2.2, (power > 2 ? 'MEGA DETONATION! ' : 'BIG DETONATION! ') + final.toLocaleString('en-US') + ' PTS', '#ffe27a', 1.5, true);
 
+    // PvP: a turn ends on death — no meta rewards/records, hand over to the
+    // PvP result flow (lives loss / next player / match end).
+    if (pvp) { pvpEndTurn(reason, final, Math.floor(maxAlt * METERS_PER_UNIT), simTime); return; }
+
     const bestBefore = modeHighScore();
     if (final > bestBefore) {
       if (challengeMode()) highScoreFree = final; else highScore = final;
@@ -4398,6 +4435,115 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     Sound.riser();
   }
 
+  /* ═══════════════ PvP (local 2-player hot-seat) ═══════════════ */
+  const pvpHearts = n => '●'.repeat(Math.max(0, n)) + '○'.repeat(Math.max(0, 3 - n));
+  function pvpRenderCard(html) {
+    const c = $('pvpCard'); if (c) c.innerHTML = html;
+    const sc = $('pvpScreen'); if (sc) sc.setAttribute('aria-hidden', 'false');
+  }
+  function pvpShowIntro(msg, sub) {
+    if (!pvp) return;
+    pvp.phase = 'between';
+    resetRun();
+    gameState = 'pvp';
+    dropAllInputs();
+    document.body.dataset.state = 'pvp';
+    const livesRow = pvp.mode === 'lives'
+      ? `<div class="pvp-lives"><span>PLAYER 1 <b>${pvpHearts(pvp.lives[0])}</b></span><span>PLAYER 2 <b>${pvpHearts(pvp.lives[1])}</b></span></div>`
+      : `<div class="pvp-lives"><span>TARGET <b>${pvp.target.toLocaleString('en-US')} m</b></span>${pvp.turn === 1 ? `<span>P1 CLIMB <b>${pvp.p1Alt.toLocaleString('en-US')} m</b></span>` : ''}</div>`;
+    pvpRenderCard(`<div class="label" style="color:var(--solar)">PVP · ${pvp.mode === 'lives' ? 'VOID DUEL' : 'SKY RACE'} · ROUND ${pvp.round}</div>
+      <h2>PLAYER ${pvp.turn + 1} TURN</h2>
+      <p class="pvp-sub">${sub}</p>${livesRow}
+      <button type="button" class="cta" data-pvpact="go">START PLAYER ${pvp.turn + 1}</button>
+      <div class="duo"><button type="button" class="ghost" data-pvpact="exit">Quit PvP</button></div>`);
+  }
+  function pvpBeginTurn() {
+    if (!pvp) return;
+    resetRun();
+    gameState = 'playing';
+    document.body.dataset.state = 'playing';
+    pvp.phase = 'running';
+    dropAllInputs();
+    flashRGB = challengeMode() ? '190,150,255' : '160,230,255'; flash = Math.max(flash, 0.1);
+    addPopup(player.x, player.y + 2.8, 'PLAYER ' + (pvp.turn + 1) + ' — GO!', challengeMode() ? '#eddcff' : '#ffe27a', 1.4, true);
+    Sound.riser();
+  }
+  function startPvp(mode) {
+    closeModal();
+    Sound.init();
+    meta.challenge = mode === 'lives';
+    paintMode();
+    saveMeta();
+    pvp = { mode, lives: [3, 3], round: 1, turn: 0, target: 2500, p1Alt: 0, p2Alt: 0, p1Time: 0, p2Time: 0, p1Score: 0, p2Score: 0, winner: -1, phase: 'between' };
+    pvpShowIntro('', mode === 'lives'
+      ? 'Survive the Rising Void. P1 runs first, then P2. Whoever dies first loses a life; first to lose all 3 lives loses the match.'
+      : 'Climb in Normal Mode. Reach 2,500 m to win instantly. P1 runs first, then P2. If neither reaches it, the higher climb wins.');
+  }
+  function pvpEndTurn(reason, final, altM, t) {
+    if (!pvp || pvp.phase !== 'running') return;
+    pvp.phase = 'between';
+    if (gameState === 'playing') { gameState = 'pvp'; dropAllInputs(); }
+    document.body.dataset.state = 'pvp';
+    const idx = pvp.turn;
+    if (idx === 0) { pvp.p1Alt = altM; pvp.p1Score = final; pvp.p1Time = t; }
+    else { pvp.p2Alt = altM; pvp.p2Score = final; pvp.p2Time = t; }
+    const reached = reason === 'TARGET' || reason.indexOf('REACHED') === 0;
+    if (pvp.mode === 'race' && reached) { pvp.winner = idx; pvpShowOver(`REACHED ${pvp.target.toLocaleString('en-US')} m!`); return; }
+    if (idx === 0) {
+      pvp.turn = 1;
+      const sub = pvp.mode === 'lives'
+        ? `Player 1 was consumed after ${t.toFixed(1)}s at ${altM.toLocaleString('en-US')} m. Player 2: outlast them or lose a life.`
+        : `Player 1 fell at ${altM.toLocaleString('en-US')} m. Player 2: reach ${pvp.target.toLocaleString('en-US')} m to win — or climb higher to take the tiebreak.`;
+      pvpShowIntro('', sub);
+      return;
+    }
+    if (pvp.mode === 'lives') {
+      const cmp = pvp.p2Time > pvp.p1Time + 0.05 ? 0 : pvp.p1Time > pvp.p2Time + 0.05 ? 1 : -1;
+      let msg;
+      if (cmp < 0) msg = 'Dead heat — nobody loses a life this round.';
+      else { pvp.lives[cmp]--; msg = `Player ${cmp + 1} died first and loses a life!`; }
+      if (pvp.lives[0] <= 0 || pvp.lives[1] <= 0) { pvp.winner = pvp.lives[0] <= 0 ? 1 : 0; pvpShowOver(msg); return; }
+      pvp.round++;
+      pvp.turn = 0;
+      pvpShowIntro(msg, `${msg}  ·  P1 survived ${pvp.p1Time.toFixed(1)}s (${pvp.p1Alt.toLocaleString('en-US')} m)  ·  P2 survived ${pvp.p2Time.toFixed(1)}s (${pvp.p2Alt.toLocaleString('en-US')} m).`);
+    } else {
+      pvp.winner = pvp.p2Alt > pvp.p1Alt ? 1 : 0;
+      pvpShowOver(`P1 ${pvp.p1Alt.toLocaleString('en-US')} m  ·  P2 ${pvp.p2Alt.toLocaleString('en-US')} m`);
+    }
+  }
+  function pvpShowOver(detail) {
+    pvp.phase = 'over';
+    gameState = 'pvp';
+    document.body.dataset.state = 'pvp';
+    dropAllInputs();
+    const title = pvp.mode === 'lives' ? `PLAYER ${pvp.winner + 1} WINS THE DUEL!` : `PLAYER ${pvp.winner + 1} WINS THE RACE!`;
+    const sub = pvp.mode === 'lives'
+      ? `Lives: P1 ${pvpHearts(pvp.lives[0])}  P2 ${pvpHearts(pvp.lives[1])}. ${detail}`
+      : detail;
+    pvpRenderCard(`<div class="label" style="color:var(--solar)">PVP · MATCH OVER</div><h2>${title}</h2><p class="pvp-sub">${sub}</p>
+      <button type="button" class="cta" data-pvpact="rematch">REMATCH</button>
+      <div class="duo"><button type="button" class="ghost" data-pvpact="pvpmenu">PVP MENU</button><button type="button" class="ghost" data-pvpact="exit">MAIN MENU</button></div>`);
+    Sound.chime('mult', 10); Sound.perfect(4);
+  }
+  function exitPvp() {
+    pvp = null;
+    closeModal();
+    resetRun();
+    setState('title');
+    cam.zoom = 1; cam.ox = 0; camLeadY = 0; cam.y = titleCamY();
+    el.overScreen.setAttribute('aria-hidden', 'true');
+    el.titleScreen.setAttribute('aria-hidden', 'false');
+    const sc = $('pvpScreen'); if (sc) sc.setAttribute('aria-hidden', 'true');
+    paintRank($('rankTitle'));
+    paintMode();
+  }
+  function pvpAction(act) {
+    if (act === 'go') { pvpBeginTurn(); return; }
+    if (act === 'rematch') { if (pvp) startPvp(pvp.mode); return; }
+    if (act === 'pvpmenu') { exitPvp(); openModal('pvp'); return; }
+    if (act === 'exit') exitPvp();
+  }
+
   const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
   function updateHudDom() {
     const s = Math.max(0, Math.floor(score));
@@ -4442,8 +4588,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const boonRemain = Math.max(0, Math.ceil(nextDraftAlt - maxAlt * METERS_PER_UNIT));
     const noBoonsLeft = !PERKS.some(p => pk(p.id) < p.max);
     const bnEl = boonNextEl ||= $('boonNext');
-    if (bnEl) bnEl.style.display = challengeMode() ? 'none' : '';
-    if (!challengeMode()) setText(bnEl, noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m');
+    if (bnEl) bnEl.style.display = (challengeMode() || pvp) ? 'none' : '';
+    if (!challengeMode() && !pvp) setText(bnEl, noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m');
     // Bottom Void-proximity meter: fills and turns amber → red as the wall closes.
     const gapVoid = Math.max(0, player.y - doomY);
     const vm = voidMeterEl ||= $('voidMeter');
@@ -6946,8 +7092,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     { id: 'wave', icon: '◎', name: 'Shockwave Sling', desc: 'Charged launches blast nearby enemies away.', max: 2 },
   ];
   let perks = {};
-  // Normal-mode boons never apply in Void Mode: only Void Arts work there.
-  const pk = id => challengeMode() ? 0 : (perks[id] || 0);
+  // Normal-mode boons never apply in Void Mode or in fair PvP turns.
+  const pk = id => (challengeMode() || pvp) ? 0 : (perks[id] || 0);
+  let pvp = null; // active local 2-player PvP match state
 
   const MISSIONS = {
     perfect: { text: n => `Land ${n} Perfect releases`, base: 3, step: 3 },
@@ -7010,7 +7157,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
 
   let runDone = [];
   function track(type, value = 1) {
-    if (gameState === 'title' || challengeMode()) return; // Void Mode never progresses missions
+    if (gameState === 'title' || challengeMode() || pvp) return; // Void Mode & PvP never progress missions
     for (const m of meta.missions) {
       if (m.type !== type || m.have >= m.goal) continue;
       m.have = Math.min(m.goal, MISSIONS[type].single ? Math.max(m.have, value) : m.have + value);
@@ -7062,6 +7209,11 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — purple shards feed ✧ Void Shards, spent on Void Arts below. Normal boons, energy, shields and ALL ✦ OP upgrades are disabled here; normal hangar upgrades only take effect in Normal.</div>' : '';
     if (modalKind === 'hangar') {
       body.innerHTML = modeNote + hangarHtml();
+    } else if (modalKind === 'pvp') {
+      body.innerHTML = `<div class="pvp-grid guide-grid">
+        <div class="guide-card"><b>◈ Void Duel</b><span>Both players run from the Rising Void, taking turns in each round. Whoever dies first (shorter survival, lower altitude) loses a life. First to lose all 3 lives loses the match. Best of 5 rounds.</span><button type="button" class="cta" data-pvpmode="lives">START VOID DUEL</button></div>
+        <div class="guide-card"><b>▲ Sky Race</b><span>Normal Mode climb race, taken in turns. The first player to reach <b style="display:inline;font:inherit;text-transform:none;color:inherit">2,500 m</b> wins instantly. If neither reaches it, the higher climb wins. Boons &amp; OP upgrades are disabled for fairness.</span><button type="button" class="cta" data-pvpmode="race">START SKY RACE</button></div>
+      </div>`;
     } else if (modalKind === 'missions') {
       body.innerHTML = (challengeMode() ? '<div class="mode-panel-note">Missions advance in Normal mode only. Void Mode is practice.</div>' : '') + meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
     } else if (modalKind === 'guide') {
@@ -7109,6 +7261,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   }
   function resumeGame() { if (gameState === 'paused') { dropAllInputs(); setState('ready'); } }
   function toMenu() {
+    if (pvp) pvp = null;
     if (gameState === 'playing' || gameState === 'paused') rotateMissions();
     closeModal();
     persistMeta();
@@ -7159,6 +7312,8 @@ document.addEventListener('pointerdown', e => {
     if (!b) return;
     vibrate(5);
     const d = b.dataset;
+    if (d.pvpmode) { startPvp(d.pvpmode); return; }
+    if (d.pvpact) { pvpAction(d.pvpact); return; }
     if (b.classList.contains('mute-btn')) toggleMute();
     else if (b.id === 'pauseBtn') pauseGame();
     else if (d.open) openModal(d.open);
@@ -7942,8 +8097,8 @@ document.addEventListener('pointerdown', e => {
     c.restore();
   }
 
-  let lastRail = '', lastPips = '', lastDashCd = '';
-  let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null, boonNextEl = null;
+  let lastRail = '', lastPips = '', lastDashCd = '', lastPvpHud = '';
+  let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null, boonNextEl = null, pvpHudEl = null;
   let voidMeterEl = null, voidFillEl = null, voidDistEl = null, voidGlowShown = -1;
   function updateRail() {
     if (joyEl) {
@@ -7990,6 +8145,14 @@ document.addEventListener('pointerdown', e => {
     const b = challengeMode() ? '✧ ' + (meta.voidBank || 0) : '◆ ' + bank;
     const bh = bankHudEl ||= $('bankHud');
     if (bh.textContent !== b) bh.textContent = b;
+    const ph = pvpHudEl ||= $('pvpHud');
+    if (pvp && gameState === 'playing') {
+      const txt = pvp.mode === 'lives'
+        ? `⚔ VOID DUEL · R${pvp.round} · P${pvp.turn + 1} · P1 ${pvpHearts(pvp.lives[0])} P2 ${pvpHearts(pvp.lives[1])}`
+        : `⚔ SKY RACE · P${pvp.turn + 1} · ${Math.floor(maxAlt * METERS_PER_UNIT)} / ${pvp.target} m`;
+      if (txt !== lastPvpHud) { lastPvpHud = txt; ph.textContent = txt; }
+      ph.style.display = 'block';
+    } else if (ph.style.display !== 'none') ph.style.display = 'none';
   }
   let runStartBest = 0;
 
@@ -8236,8 +8399,8 @@ document.addEventListener('pointerdown', e => {
   }
 
   function grantBoon() {
-    // Void Mode has NO boons at all — no normal boons, no overflow bonus.
-    if (challengeMode()) { nextDraftAlt += 1500; return; }
+    // Void Mode & PvP have NO boons at all.
+    if (challengeMode() || pvp) { nextDraftAlt += 1500; return; }
     const pool = PERKS.filter(p => pk(p.id) < p.max);
     nextDraftAlt += 1500;
     if (!pool.length) { boonOverflow(); return; }
