@@ -930,6 +930,18 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
 body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
 body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
+/* ═══ Button ripple + micro-animations ═══ */
+button{position:relative}
+button:not(.cta){overflow:hidden}
+.sd-ripple{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.38) 0,rgba(255,255,255,.12) 45%,rgba(255,255,255,0) 70%);transform:scale(0);opacity:.9;animation:sdRipple .58s ease-out forwards;z-index:0}
+@keyframes sdRipple{to{transform:scale(1);opacity:0}}
+button>*{position:relative;z-index:1}
+button>.sd-ripple{position:absolute;z-index:0}
+.mode-row button.sel{animation:modeGlow 2.8s ease-in-out infinite}
+@keyframes modeGlow{50%{filter:brightness(1.08)}}
+#modeChallenge.sel{animation-name:modeGlowV}
+@keyframes modeGlowV{50%{filter:brightness(1.14) saturate(1.12)}}
+@media (prefers-reduced-motion:reduce){.sd-ripple,.mode-row button.sel{animation:none!important;display:none}}
 /* ═══ Living menus & screen transitions ═══ */
 #titleScreen .title-aurora{position:absolute;inset:-22%;z-index:-1;pointer-events:none;
   background:
@@ -7044,6 +7056,20 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (e.target && e.target.dataset && e.target.dataset.vol) saveMeta();
   });
 
+  // Tactile click ripple on every button (purely visual, no interference).
+document.addEventListener('pointerdown', e => {
+    const b = e.target && e.target.closest && e.target.closest('button');
+    if (!b || b.disabled) return;
+    const rect = b.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 1.7;
+    const rip = document.createElement('span');
+    rip.className = 'sd-ripple';
+    rip.style.width = rip.style.height = size + 'px';
+    rip.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    rip.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    b.appendChild(rip);
+    setTimeout(() => rip.remove(), 600);
+  }, { passive: true });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('button');
     if (!b) return;
