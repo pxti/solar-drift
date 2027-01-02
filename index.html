@@ -936,6 +936,13 @@ body[data-mode="challenge"] .touch-joy .joy-cap-l,body[data-mode="challenge"] .t
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 6px rgba(14,8,40,.38),inset 0 0 26px rgba(180,150,255,.18),0 12px 30px rgba(0,0,0,.38),0 0 30px rgba(160,120,255,.38)}
 /* Bottom persistent instruction text removed — only Void distance & boon/toast notices remain at the bottom */
 #hint{display:none!important}
+/* Void Arts (purple-shard ability shop) */
+.void-art{border-color:rgba(190,140,255,.5)!important;background:linear-gradient(160deg,rgba(86,42,160,.32),rgba(24,12,54,.5))!important}
+.void-art b{color:#e8d6ff}
+.void-art small{color:rgba(224,208,255,.78)}
+.void-art .cost{color:#d4acff}
+.void-art .pips i.on{background:#c58bff;box-shadow:0 0 6px rgba(197,139,255,.7)}
+body[data-mode="challenge"] #bankHud{color:#d4acff}
 </style>
 
 </head>
@@ -1905,9 +1912,12 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   let highScore = 0;
   let highScoreFree = 0;
   let bestAltFree = 0;
-  let bankCarry = 0;      // Void Mode 50% shard payout carries fractions between pickups
+  let bankCarry = 0;      // legacy fractional carry (unused after Void Shards change)
   let runBanked = 0;      // shards actually banked this run (shown on game over)
   let runBonus = 0;       // altitude bonus component of runBanked
+  let voidShardCount = 0; // Shard Pulse counter (Void Art)
+  let echoCharge = 0;     // banked Echo Resonance tiers for the next tether
+  let aegisT = 0;         // Umbral Aegis enemy-slowdown immunity timer
 
   // Per-mode records: Normal and Free each keep their own best score/altitude.
   const modeHighScore = () => challengeMode() ? highScoreFree : highScore;
@@ -2177,18 +2187,20 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     } catch (_) {}
   }
 
-  // Single gateway for every shard payout. Void Mode is a practice sandbox:
-  // 50% shards (fractional carry so single-shard pickups average out exactly),
-  // 50% XP, and no mission progress. Normal mode credits at face value.
+  // Single gateway for every shard payout. Void Mode shards are purple Void
+  // Shards (✧): they fill meta.voidBank — the currency for Void Arts only.
+  // Normal mode credits normal bank (◆) at face value.
   function creditBank(raw) {
     if (!(raw > 0)) return 0;
-    let scaled;
+    const scaled = Math.floor(raw);
+    if (scaled <= 0) return 0;
     if (challengeMode()) {
-      bankCarry += raw * 0.5;
-      scaled = Math.floor(bankCarry + 1e-9);
-      bankCarry -= scaled;
-    } else scaled = Math.floor(raw);
-    if (scaled > 0) { bank += scaled; runBanked += scaled; persistMeta(); }
+      meta.voidBank = Math.max(0, Math.floor(+meta.voidBank || 0)) + scaled;
+      runBanked += scaled;
+      saveMeta();
+    } else {
+      bank += scaled; runBanked += scaled; persistMeta();
+    }
     return scaled;
   }
 
@@ -2223,9 +2235,29 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       const owned = skinsOwned.includes(s.id);
       return `<button type="button" class="skin-btn ${selectedSkin === s.id ? 'sel' : ''} ${owned ? '' : 'locked'}" data-skin="${s.id}">${owned ? s.name : s.cost ? `${s.name} ◆${s.cost}` : `${s.name} · ${s.reqAlt}m`}</button>`;
     }).join('');
-    return `<div class="upg-grid" style="width:100%">${ups}</div><div class="label">Trail</div><div class="chips">${skins}</div>`;
+    const arts = VOID_ARTS.map(d => {
+      const lvl = voidLvl(d.id), maxed = lvl >= 3, cost = maxed ? 0 : d.costs[lvl];
+      const pips = Array.from({ length: 3 }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+      return `<button type="button" class="upg-btn void-art" data-vupg="${d.id}" ${maxed || (meta.voidBank || 0) < cost ? 'disabled' : ''}><b>${d.icon} ${d.name}</b><small>${d.desc}</small><span class="pips">${pips}</span><span class="cost">${maxed ? 'MAXED' : '✧ ' + cost}</span></button>`;
+    }).join('');
+    return `<div class="upg-grid" style="width:100%">${ups}</div><div class="label">Trail</div><div class="chips">${skins}</div><div class="label" style="color:#c9a0ff">Void Arts · ✧ ${meta.voidBank || 0} purple shards · Void Mode abilities</div><div class="upg-grid void-arts" style="width:100%">${arts}</div>`;
   }
   function renderHangars() { renderModal(); }
+
+  function buyVoidUpg(id) {
+    const def = VOID_ARTS.find(x => x.id === id);
+    if (!def) return;
+    const lvl = voidLvl(id);
+    if (lvl >= 3) return;
+    const cost = def.costs[lvl];
+    if ((meta.voidBank || 0) < cost) { Sound.warn(); return; }
+    meta.voidBank = (meta.voidBank || 0) - cost;
+    meta.voidUpg = meta.voidUpg || {};
+    meta.voidUpg[id] = lvl + 1;
+    saveMeta(); renderHangars(true);
+    Sound.chime('mult', Math.min(10, 4 + lvl * 2));
+    vibrate([14, 30, 14]);
+  }
 
   function buyUpgrade(id) {
     const lvl = upgrades[id] || 0;
@@ -2689,6 +2721,13 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // Each new tether starts its charge chain clean: partial charge from an
     // earlier bail-out must never carry over and trigger an early auto-launch.
     if (!h.spent) { h.wound = 0; h.charged = false; h.tier2Shown = false; h.tier3Shown = false; h.fullCharged = false; }
+    // Void Art: Echo Resonance — next tether starts partway charged.
+    if (!h.spent && challengeMode() && echoCharge > 0) {
+      h.wound = echoCharge * WOUND_PER_TIER;
+      echoCharge = 0;
+      addPopup(player.x, player.y + 2.0, 'ECHO RESONANCE', '#c58bff', 1.1, true);
+      waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 3.6, life: 0.4, max: 0.4, color: '#c58bff', w: 0.12 });
+    }
     h.holdT = 0; // sling boost builds over TETHER_BUILD_TIME of real orbit
     const isNew = !h.latched;
     h.latched = true;
@@ -2705,7 +2744,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     }
 
     discover(h.kind);
-    if (challengeMode()) dashes = 1; // Void Mode: every tether grants one dash, no timer. Normal recharges on a 2s cooldown.
+    if (challengeMode()) dashes = 1 + voidLvl('phantom'); // Void: base 1 dash per tether + Phantom Frame bonus dashes, no timer. Normal recharges on a 2s cooldown.
     if (isNew) { track('latch'); if (h.kind === 'verdant') track('oasis'); }
     burst(player.x, player.y, isNew ? 14 : 7, [h.pal.accent, h.pal.light, '#ffffff'], 3, 8, 0.5, 'spark');
     waves.push({ x: h.x, y: h.y, r0: effR + 0.3, r1: effR + 3.4, life: 0.36, max: 0.36, color: h.pal.accent, w: 0.09 });
@@ -2940,6 +2979,13 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
         releasedFrom.spent = true;
         // Tier 2+ launch ignites the big vicious afterburner (for the burst window).
         if (chargedTier >= 2) exhaustBurnT = Math.max(exhaustBurnT, chargedTier >= 3 ? FULL_BURST_TIME : 1.2);
+        // Void Arts on tier 2+ launch: Umbral Aegis immunity + Echo Resonance bank.
+        if (challengeMode() && chargedTier >= 2) {
+          const ag = voidLvl('aegis');
+          if (ag > 0) { aegisT = Math.max(aegisT, 1.2 * ag); addPopup(player.x, player.y + 5.0, 'UMBRAL AEGIS', '#c58bff', 1.3, true); }
+          const ec = voidLvl('echo');
+          if (ec > 0) { echoCharge = Math.min(0.9, 0.3 * ec); addPopup(player.x, player.y + 5.6, 'ECHO STORED', '#c58bff', 1.1, true); }
+        }
         score += 120 * chargedTier * mult; track('charged');
         addPopup(player.x, player.y + 3, chargedTier >= 3 ? 'SUPERCHARGED LAUNCH!!' : chargedTier === 2 ? 'OVERCHARGED LAUNCH!' : 'CHARGED LAUNCH', chargedTier >= 3 ? (challengeMode() ? '#eddcff' : '#ffe27a') : (challengeMode() ? '#d9f4ff' : '#8dffb0'), 1.15, true);
         if (chargedTier === 2) {
@@ -3373,7 +3419,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
         hyperTimer = 1.1; goldTimer = Math.max(goldTimer, 0.7);
         chroma = Math.max(chroma, 0.55);
         creditBank(2);
-        addPopup(g.x, g.y + 1.4, 'BOOST GATE +' + pts + ' · +2◆', '#5ff3ff', 1.2, true);
+        addPopup(g.x, g.y + 1.4, 'BOOST GATE +' + pts + ' · +2' + (challengeMode() ? '✧' : '◆'), '#5ff3ff', 1.2, true);
         waves.push({ x: g.x, y: g.y, r0: 0.5, r1: 4.5, life: 0.4, max: 0.4, color: '#5ff3ff', w: 0.13 });
         burst(g.x, g.y, 22, ['#5ff3ff', '#ffffff', '#7df4ff'], 3, 12, 0.6, 'spark');
         shake = Math.min(1, shake + 0.3);
@@ -3385,10 +3431,11 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   }
 
   function collectShard(s) {
+    const vd = challengeMode();
     const got = (1 + pk('double')) * (buffOn('frenzy') ? 3 : 1);
     const pts = SHARD_SCORE * mult * (buffOn('frenzy') ? 3 : 1);
     score += pts;
-    creditBank(got);
+    creditBank(got); // Void: fills ✧ voidBank (Void Arts currency)
     shardsRun += got;
     track('shards', got);
     addComboEvent(0.22);
@@ -3396,18 +3443,62 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     if (player.energy > 0.28) energyWarn25 = false;
     if (player.energy > 0.1) energyWarn10 = false;
     ringPulse = 1;
-    addPopup(s.x, s.y + 0.95, '+' + pts, '#ffe27a', 0.95, false);
-    burst(s.x, s.y, 18, ['#ffe27a', '#fff4c4', '#ffb347', '#ffffff'], 3.5, 11, 0.62, 'spark');
-    waves.push({ x: s.x, y: s.y, r0: 0.2, r1: 2.8, life: 0.35, max: 0.35, color: '#ffe27a', w: 0.08 });
+    addPopup(s.x, s.y + 0.95, '+' + pts, vd ? '#d9a8ff' : '#ffe27a', 0.95, false);
+    burst(s.x, s.y, 18, vd ? ['#d9a8ff', '#f3e3ff', '#9b5cff', '#ffffff'] : ['#ffe27a', '#fff4c4', '#ffb347', '#ffffff'], 3.5, 11, 0.62, 'spark');
+    waves.push({ x: s.x, y: s.y, r0: 0.2, r1: 2.8, life: 0.35, max: 0.35, color: vd ? '#c58bff' : '#ffe27a', w: 0.08 });
     shake = Math.min(1, shake + 0.18);
-    flashRGB = '255,224,150'; flash = Math.max(flash, 0.07);
+    flashRGB = vd ? '190,130,255' : '255,224,150'; flash = Math.max(flash, 0.07);
     { const fz = clamp(0.03 + Math.hypot(player.vx, player.vy) * 0.0007, 0.03, 0.055); freezeT = freezeDur = fz; }
 
     Sound.chime('shard', mult);
     Sound.tick(4 + mult);
     calmT = 0;
-    impactFx(s.x, s.y, '#ffe27a', 0.32);
+    impactFx(s.x, s.y, vd ? '#c58bff' : '#ffe27a', 0.32);
     vibrate(8);
+    // Void Art: Shard Pulse — every 8/6/4 purple shards bursts a repelling pulse.
+    if (vd) {
+      const pl = voidLvl('pulse');
+      if (pl > 0) {
+        voidShardCount++;
+        if (voidShardCount >= 10 - 2 * pl) { voidShardCount = 0; voidPulse(s.x, s.y); }
+      }
+    }
+  }
+
+  // Void Art helper: shred enemy objects inside radius R with a colored burst.
+  function shredThreatsNear(x, y, R, color) {
+    let killed = 0;
+    const inR = (ox, oy) => Math.hypot(ox - x, oy - y) < R;
+    const kill = (ox, oy) => { killed++; burst(ox, oy, 10, [color, '#ffffff'], 2.2, 8, 0.45, 'comet'); };
+    meteors = meteors.filter(m => { if (!m.fall || !inR(m.x, m.y)) return true; kill(m.x, m.y); return false; });
+    mines = mines.filter(m => { if (!inR(m.x, m.y)) return true; kill(m.x, m.y); return false; });
+    seekers = seekers.filter(s => { if (!inR(s.x, s.y)) return true; kill(s.x, s.y); return false; });
+    darters = darters.filter(d => { if (!inR(d.x, d.y)) return true; kill(d.x, d.y); return false; });
+    snipers = snipers.filter(s => { if (!inR(s.x, s.y)) return true; kill(s.x, s.y); return false; });
+    bolts = bolts.filter(b => { if (!inR(b.x, b.y)) return true; kill(b.x, b.y); return false; });
+    if (killed > 0) {
+      const pts = 60 * mult * killed;
+      score += pts;
+      addPopup(x, y + 1.6, 'RIFT SHRED +' + pts, color, 1.1, true);
+    }
+    return killed;
+  }
+
+  // Void Art: Shard Pulse activation.
+  function voidPulse(x, y) {
+    const lvl = Math.max(1, voidLvl('pulse'));
+    doomY -= 7; // repels the Rising Void
+    voidStallT = Math.max(voidStallT, 0.9); // and holds it back briefly
+    dashes = Math.max(dashes, Math.min(1 + voidLvl('phantom'), dashes + 1)); // refill one dash
+    addPopup(x, y + 2.2, 'SHARD PULSE — VOID REPELLED', '#d9a8ff', 1.4, true);
+    waves.push({ x, y, r0: 0.4, r1: 8.5, life: 0.55, max: 0.55, color: '#c58bff', w: 0.22 });
+    waves.push({ x, y, r0: 0.3, r1: 5.5, life: 0.42, max: 0.42, color: '#f3e3ff', w: 0.14 });
+    burst(x, y, 30, ['#d9a8ff', '#9b5cff', '#f3e3ff', '#ffffff'], 4, 14, 0.8, 'comet');
+    shredThreatsNear(x, y, 8 + lvl * 1.5, '#c58bff');
+    flashRGB = '190,130,255'; flash = Math.max(flash, 0.12);
+    chroma = Math.max(chroma, 0.55); shake = Math.min(1, shake + 0.28);
+    Sound.riser(); Sound.chime('mult', 7); Sound.thump(0.45);
+    vibrate([16, 26, 16, 26, 40]);
   }
 
   // Shield save: slow-mo glass shatter, bounce clear, brief invulnerability.
@@ -3999,11 +4090,11 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     fillOverScreen(reason, final, maxAlt * METERS_PER_UNIT, maxMult, modeHighScore(), newBest);
     paintRank($('rankOver'), gained);
     $('finalShards').textContent = runBanked;
-    $('runBonus').textContent = runBonus > 0 ? `RUN BONUS +${runBonus} ◆ (altitude)` : '';
+    $('runBonus').textContent = runBonus > 0 ? `RUN BONUS +${runBonus} ${challengeMode() ? '✧ VOID SHARDS' : '◆'} (altitude)` : '';
     const noteEl = $('modeNote');
     if (noteEl) {
       noteEl.classList.toggle('show', challengeMode());
-      noteEl.textContent = challengeMode() ? 'VOID MODE · 50% shards & XP · no mission progress' : '';
+      noteEl.textContent = challengeMode() ? 'VOID MODE · purple shards → ✧ Void Shards for Void Arts · 50% XP · no mission progress' : '';
     }
     const shown = [...runDone, ...meta.missions.filter(m => m.have < m.goal)].slice(0, 3);
     $('overMissions').innerHTML = shown.map(missionHtml).join('');
@@ -4024,7 +4115,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     phoenixUsed = 0; pdTimer = 0;
     nearCooldown.clear();
     shieldCharges = (!challengeMode() && upgrades.shield > 0) ? 1 : 0;
-    bankCarry = 0; runBanked = 0; runBonus = 0;
+    bankCarry = 0; runBanked = 0; runBonus = 0; voidShardCount = 0; echoCharge = 0; aegisT = 0;
     doomY = DOOM_START_Y; doomWarned = false; voidStallT = 0; doomSurgeMul = 1;
     genLast = null; genCount = 0;
     runFirstX = (Math.random() * 2 - 1) * 2.6;
@@ -4252,6 +4343,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     chroma = chroma > 0.001 ? Math.max(0, chroma - rawDt * 2.2) : 0;
     latchSnap = latchSnap > 0.001 ? Math.max(0, latchSnap - rawDt * 4.5) : 0;
     for (let i = booms.length - 1; i >= 0; i--) { booms[i].t += rawDt; if (booms[i].t >= booms[i].dur) booms.splice(i, 1); }
+    if (aegisT > 0) aegisT = Math.max(0, aegisT - rawDt);
     zoomKick *= Math.exp(-rawDt * 7); if (Math.abs(zoomKick) < 0.001) zoomKick = 0;
     if (exhaustBurnT > 0) exhaustBurnT = Math.max(0, exhaustBurnT - rawDt);
     squashT *= Math.exp(-rawDt * 6); if (Math.abs(squashT) < 0.01) squashT = 0;
@@ -4913,10 +5005,11 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   }
 
   function drawShard(c, s) {
+    const voidSh = challengeMode(); // Void Mode shards are purple (Void Shard currency)
     c.save();
     c.translate(s.x, s.y + Math.sin(time * 2.1 + s.phase) * 0.22);
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = 0.75; c.drawImage(GLOW.shard, -1.6, -1.6, 3.2, 3.2); c.globalAlpha = 1;
+    c.globalAlpha = 0.78; c.drawImage(voidSh ? GLOW.voidShard : GLOW.shard, -1.6, -1.6, 3.2, 3.2); c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     c.save();
     c.rotate(time * 1.35 + s.phase);
@@ -4929,14 +5022,15 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     }
     c.closePath();
     const sg = c.createLinearGradient(-0.7, -0.7, 0.7, 0.7);
-    sg.addColorStop(0, '#fffbe0'); sg.addColorStop(0.45, '#ffe37e'); sg.addColorStop(1, '#ffa83d');
+    if (voidSh) { sg.addColorStop(0, '#f6e9ff'); sg.addColorStop(0.45, '#c58bff'); sg.addColorStop(1, '#6d34e0'); }
+    else { sg.addColorStop(0, '#fffbe0'); sg.addColorStop(0.45, '#ffe37e'); sg.addColorStop(1, '#ffa83d'); }
     c.fillStyle = sg; c.fill();
-    c.strokeStyle = 'rgba(255,255,235,0.95)'; c.lineWidth = 0.06; c.stroke();
+    c.strokeStyle = voidSh ? 'rgba(240,224,255,0.95)' : 'rgba(255,255,235,0.95)'; c.lineWidth = 0.06; c.stroke();
     c.beginPath(); c.moveTo(0, -0.34); c.lineTo(0.17, 0); c.lineTo(0, 0.34); c.lineTo(-0.17, 0); c.closePath();
     c.fillStyle = 'rgba(255,255,255,0.9)'; c.fill();
     c.restore();
     c.globalCompositeOperation = 'lighter';
-    c.strokeStyle = 'rgba(255,240,180,0.5)'; c.lineWidth = 0.05;
+    c.strokeStyle = voidSh ? 'rgba(216,170,255,0.55)' : 'rgba(255,240,180,0.5)'; c.lineWidth = 0.05;
     c.beginPath(); c.moveTo(-1.1, 0); c.lineTo(1.1, 0); c.moveTo(0, -1.1); c.lineTo(0, 1.1); c.stroke();
     c.restore();
   }
@@ -5210,6 +5304,19 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       c.save();
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = 0.5; c.drawImage(GLOW.fever, -3.2, -3.2, 6.4, 6.4);
+      c.restore();
+    }
+    // Umbral Aegis (Void Art): violet ward ring while immune to enemy slows.
+    if (aegisT > 0) {
+      const ap = 0.7 + 0.3 * Math.sin(time * 9);
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.strokeStyle = `rgba(197,139,255,${(0.55 * ap).toFixed(3)})`; c.lineWidth = lw(2.2);
+      c.setLineDash([lw(8), lw(5)]); c.lineDashOffset = time * lw(26);
+      c.beginPath(); c.arc(0, 0, 1.35, 0, TAU); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = `rgba(197,139,255,${(0.4 + 0.3 * ap).toFixed(3)})`;
+      for (let k = 0; k < 6; k++) { const a = time * 1.9 + k * TAU / 6; c.beginPath(); c.arc(Math.cos(a) * 1.35, Math.sin(a) * 1.35, lw(2.2), 0, TAU); c.fill(); }
       c.restore();
     }
     // SUPERBURST aura (Void full-charge launch): blazing plasma shell, twin
@@ -6028,7 +6135,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     if (c) c.classList.toggle('sel', !!meta.challenge);
     const desc = $('modeDesc');
     if (desc) desc.textContent = meta.challenge
-      ? 'VOID MODE: only the Void kills · one dash per tether · every planet breaks · 50% rewards'
+      ? 'VOID MODE: only the Void kills · dashing resets on tether · every planet breaks · purple shards buy Void Arts'
       : 'NORMAL: full hazards · energy, shields & rebounds matter · 2s dash cooldown';
     const mbest = $('modeBest');
     if (mbest) mbest.textContent = 'BEST ' + padScore(modeHighScore()) + ' · ' + Math.floor(modeBestAlt()).toLocaleString('en-US') + ' m';
@@ -6117,6 +6224,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
           op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
           warp: warpSeq ? { p: +((warpSeq.t / warpSeq.dur).toFixed(2)), t: +warpSeq.t.toFixed(2), dur: warpSeq.dur } : null,
           fullBurstT: +fullBurstT.toFixed(2), fullBurstMax: +fullBurstMax.toFixed(2), latchLocked,
+          voidBank: meta.voidBank || 0, voidUpg: { ...(meta.voidUpg || {}) }, voidShardCount, echoCharge: +echoCharge.toFixed(2), aegisT: +aegisT.toFixed(2),
           ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, max: 1, cool: challengeMode() ? 0 : DASH_COOLDOWN, t: +dashChargeT.toFixed(2), breach: breachCharges, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
@@ -6418,6 +6526,15 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   ];
   const INTRO = { 8: 'verdant', 10: 'ice', 12: 'booster', 15: 'pulsar', 18: 'repulsor', 21: 'cracked', 24: 'binary' };
 
+  // Void Arts: Void-Mode-only abilities bought with purple Void Shards (✧).
+  // Deeper than boons: each has 3 levels and changes how you play Void Mode.
+  const VOID_ARTS = [
+    { id: 'riftdash', icon: '◈', name: 'Rift Dash', costs: [20, 45, 90], desc: 'Dashing tears a rift: stalls the Rising Void (0.4s + 0.2s/lv) and shreds threats nearby.' },
+    { id: 'aegis', icon: '❖', name: 'Umbral Aegis', costs: [25, 55, 110], desc: 'Tier 2+ launches wrap you in shadow: immune to enemy slowdowns for 1.2s per level.' },
+    { id: 'pulse', icon: '✧', name: 'Shard Pulse', costs: [20, 50, 100], desc: 'Every 8/6/4 purple shards bursts a pulse: pushes the Void back 7 wu, refills a dash and shreds threats.' },
+    { id: 'echo', icon: '∿', name: 'Echo Resonance', costs: [30, 60, 120], desc: 'Tier 2+ launches store an echo: your next tether starts with +0.3/0.6/0.9 tiers of charge.' },
+    { id: 'phantom', icon: '⟁', name: 'Phantom Frame', costs: [35, 75, 150], desc: '+1 dash per tether per level; at Lv3 dashing grants 0.7s burst-through-everything.' },
+  ];
   const PERKS = [
     { id: 'burn', icon: '⇈', name: 'Afterburner', desc: 'Dash burst is 15% stronger.', max: 2 },
     { id: 'perfect', icon: '◎', name: 'Wide Sweet Spot', desc: 'Perfect releases are much easier.', max: 2 },
@@ -6450,8 +6567,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {} };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {} };
   const challengeMode = () => !!meta.challenge;
+  const voidLvl = id => (meta.voidUpg && meta.voidUpg[id]) || 0;
   const CHALLENGE_BREAK_TIME = 2.2; // seconds of orbiting before ANY planet breaks in challenge mode
   const LS_META = 'solarDrift.meta.v2';
 
@@ -6466,6 +6584,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   function saveMeta() { try { localStorage.setItem(LS_META, JSON.stringify(meta)); } catch (_) {} }
   function loadMeta() {
     try { Object.assign(meta, JSON.parse(localStorage.getItem(LS_META) || '{}')); } catch (_) {}
+    meta.voidBank = Math.max(0, Math.floor(+meta.voidBank || 0));
+    meta.voidUpg = (meta.voidUpg && typeof meta.voidUpg === 'object') ? meta.voidUpg : {};
+    for (const a of VOID_ARTS) meta.voidUpg[a.id] = clamp(parseInt(meta.voidUpg[a.id], 10) || 0, 0, 3);
     meta.missions = (meta.missions || []).filter(m => MISSIONS[m.type]);
     while (meta.missions.length < 3) meta.missions.push(newMission());
     saveMeta();
@@ -6537,8 +6658,8 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     if (!modalKind) return;
     const body = $('modalBody');
     $('modalTitle').textContent = modalKind;
-    $('modalBank').textContent = '◆ ' + bank;
-    const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — practice sandbox: energy, shields and ALL ✦ OP upgrades are disabled here. Base upgrades still apply; hangar upgrades only take effect in Normal.</div>' : '';
+    $('modalBank').textContent = '◆ ' + bank + (challengeMode() || (meta.voidBank || 0) > 0 ? ' · ✧ ' + (meta.voidBank || 0) : '');
+    const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — purple shards feed ✧ Void Shards, spent on Void Arts below. Energy, shields and ALL ✦ OP upgrades are disabled here; normal hangar upgrades only take effect in Normal.</div>' : '';
     if (modalKind === 'hangar') {
       body.innerHTML = modeNote + hangarHtml();
     } else if (modalKind === 'missions') {
@@ -6612,6 +6733,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     else if (d.act === 'menu') toMenu();
     else if (d.act === 'resume') resumeGame();
     else if (d.optoggle) toggleOp(d.optoggle);
+    else if (d.vupg) buyVoidUpg(d.vupg);
     else if (d.upg) buyUpgrade(d.upg);
     else if (d.skin) buyOrSelectSkin(d.skin);
     else if (d.mode) { meta.challenge = d.mode === 'challenge'; saveMeta(); paintMode(); if (meta.challenge) vibrate([20, 40, 20]); }
@@ -6660,6 +6782,11 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
   function hitHazardObject(x, y, reason) {
     if (invulnTimer > 0 || supernovaTimer > 0) return;
+    if (challengeMode() && aegisT > 0) {
+      // Umbral Aegis: enemy contacts can't slow you while the shadow wraps you.
+      burst(x, y, 12, ['#c58bff', '#f3e3ff', '#ffffff'], 2.4, 8, 0.45, 'spark');
+      return;
+    }
     if (challengeMode() && fullBurstT > 0) {
       // SUPERBURST smashes enemy objects aside without slowing you.
       const pts = 250 * mult; score += pts;
@@ -7345,7 +7472,8 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       if (nd !== lastJoyNoDash) { lastJoyNoDash = nd; joyEl.classList.toggle('no-dash', nd); }
     }
     const recharging = !challengeMode() && dashes < 1;
-    const pips = `<i class="${dashes > 0 ? 'on' : recharging ? 'charging' : ''}"></i>`;
+    const pipN = Math.max(1, dashes);
+    const pips = Array.from({ length: pipN }, () => `<i class="${dashes > 0 ? 'on' : recharging ? 'charging' : ''}"></i>`).join('');
     if (pips !== lastPips) { lastPips = pips; (dashPipsEl ||= $('dashPips')).innerHTML = pips; }
     // Dash state: Normal recharges on a 2s timer; Void resets on each tether.
     const cdEl = dashCdEl ||= $('dashCd');
@@ -7377,9 +7505,10 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     }
     const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
       + Object.keys(buffs).filter(buffOn).map(id => `<span class="timed">${PICKUPS[id].icon} ${Math.ceil(buffs[id])}s</span>`).join('')
-      + (shieldCharges > 0 ? `<span>🛡 ${shieldCharges}</span>` : '');
+      + (shieldCharges > 0 ? `<span>🛡 ${shieldCharges}</span>` : '')
+      + (challengeMode() ? VOID_ARTS.filter(a => voidLvl(a.id) > 0).map(a => `<span class="timed" title="${a.name} Lv${voidLvl(a.id)} — ${a.desc}">${a.icon} ${a.name} Lv${voidLvl(a.id)}</span>`).join('') : '');
     if (html !== lastRail) { lastRail = html; (perkRailEl ||= $('perkRail')).innerHTML = html; }
-    const b = '◆ ' + bank;
+    const b = challengeMode() ? '✧ ' + (meta.voidBank || 0) : '◆ ' + bank;
     const bh = bankHudEl ||= $('bankHud');
     if (bh.textContent !== b) bh.textContent = b;
   }
@@ -7392,7 +7521,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return cv;
   }
-  const GLOW = { rock: glowSprite([255, 170, 96]), shard: glowSprite([255, 214, 120]), probe: glowSprite([120, 220, 255]), fever: glowSprite([255, 140, 230]), threat: glowSprite([255, 64, 50]) };
+  const GLOW = { rock: glowSprite([255, 170, 96]), shard: glowSprite([255, 214, 120]), voidShard: glowSprite([190, 110, 255]), probe: glowSprite([120, 220, 255]), fever: glowSprite([255, 140, 230]), threat: glowSprite([255, 64, 50]) };
   const rockCv = mkCanvas(64, 64);
   { const g = rockCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 64);
     gr.addColorStop(0, '#6a463c'); gr.addColorStop(0.5, '#2b1f33'); gr.addColorStop(1, '#140e20');
@@ -7567,6 +7696,24 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     Sound.release(player.vy, true);
     vibrate(saved ? [30, 30, 30, 30, 60] : [16, 30, 26]);
     squashT = Math.min(squashT, -0.7); // dash stretches the hull forward
+    // Void Arts on dash: Rift Dash (stall + shred) and Phantom Frame Lv3 burst.
+    if (challengeMode()) {
+      const rd = voidLvl('riftdash');
+      if (rd > 0) {
+        voidStallT = Math.max(voidStallT, 0.4 + 0.2 * rd);
+        addPopup(player.x, player.y + 2.4, 'RIFT DASH', '#c58bff', 1.25, true);
+        waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 6 + rd * 1.6, life: 0.5, max: 0.5, color: '#c58bff', w: 0.2 });
+        waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 4 + rd, life: 0.4, max: 0.4, color: '#f3e3ff', w: 0.12 });
+        burst(player.x, player.y, 22, ['#c58bff', '#9b5cff', '#ffffff'], 3.5, 12, 0.7, 'comet');
+        shredThreatsNear(player.x, player.y, 6.5 + rd * 2, '#c58bff');
+        Sound.riser();
+      }
+      if (voidLvl('phantom') >= 3) {
+        fullBurstT = Math.max(fullBurstT, 0.7); fullBurstMax = Math.max(fullBurstMax, 0.7);
+        addPopup(player.x, player.y + 2.9, 'PHANTOM PHASE', '#eddcff', 1.2, true);
+        waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 5, life: 0.42, max: 0.42, color: '#eddcff', w: 0.16 });
+      }
+    }
     track('dash');
   }
 
