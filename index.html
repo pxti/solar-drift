@@ -4885,7 +4885,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         const ga = h.rot * 2 + time * 0.35 + h.phase;
         const gx = x + Math.cos(ga) * R * 0.42, gy = y + R * 0.4 + Math.sin(ga * 0.7) * R * 0.14;
         const gl = c.createRadialGradient(gx, gy, 0, gx, gy, R * 0.5);
-        gl.addColorStop(0, rgbaArr(pal.light, 0.2)); gl.addColorStop(0.45, rgbaArr(pal.rgb, 0.08)); gl.addColorStop(1, rgbaArr(pal.light, 0));
+        gl.addColorStop(0, 'rgba(255,255,255,0.2)'); gl.addColorStop(0.45, rgbaArr(pal.rgb, 0.09)); gl.addColorStop(1, 'rgba(255,255,255,0)');
         c.fillStyle = gl;
         c.beginPath(); c.arc(x, y, R * 0.99, 0, TAU); c.fill();
         c.restore();
