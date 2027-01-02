@@ -3793,13 +3793,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // no catch-up floor) while you get moving.
     if (challengeMode() && simTime < FREE_VOID_HEADSTART) return;
 
-    // Organic, non-linear pacing: the Void breathes — its climb swells and
-    // eases smoothly over time (summed slow waves), never a flat constant
-    // rate and never sudden jumps. Fully dodgeable: no lunges.
-    doomSurgeMul = 1
-      + 0.18 * Math.sin(simTime * 0.55 + 0.7)
-      + 0.10 * Math.sin(simTime * 1.13 + 2.1)
-      + 0.05 * Math.sin(simTime * 2.37 + 4.3);
+    // No lunges and no lulls: the Void advances continuously and fast. Its
+    // non-linear acceleration comes from doomSpeedNow (altitude + run time +
+    // the Void's 45 s doubling clock), never from sudden jumps.
+    doomSurgeMul = 1;
     // Never let the Void fall hopelessly far behind — but catch up SMOOTHLY:
     // instead of snapping to the maxAlt-48 floor (which made the wall teleport
     // into view), sprint toward the floor at a fast, continuous rate.
