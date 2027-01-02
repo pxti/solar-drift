@@ -932,6 +932,10 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
 body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
 body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
+/* ═══ Over-screen extra stats ═══ */
+.stats-row.stats-extra{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:-2px}
+.stats-row.stats-extra>div{animation:fadeUp .35s both}
+.stats-row.stats-extra>div:nth-child(2){animation-delay:.05s}.stats-row.stats-extra>div:nth-child(3){animation-delay:.1s}
 /* ═══ PvP mode ═══ */
 .pvp-entry{width:100%;border-color:rgba(255,170,110,.5)!important;color:var(--solar2)!important;letter-spacing:.16em;background:linear-gradient(180deg,rgba(38,24,46,.86),rgba(18,12,30,.84))!important;font:700 11px var(--mono)}
 .pvp-entry:hover{border-color:var(--solar)!important;color:#fff!important}
@@ -1025,6 +1029,7 @@ body[data-mode="challenge"] .rank-badge{animation-name:badgePulseV}
 }
 /* ═══ Proper analog speedometer, bottom-left ═══ */
 #speedo{position:absolute;z-index:5;left:max(14px,env(safe-area-inset-left,0px));bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px));width:clamp(108px,13.5vmin,136px);margin:0;text-align:center;pointer-events:none;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45));transition:opacity .25s}
+body[data-state="title"] #speedo,body[data-state="over"] #speedo,body[data-state="paused"] #speedo{opacity:0;visibility:hidden}
 #speedo .spd-dial{display:block;width:100%;height:auto;overflow:visible}
 .spd-bg{fill:rgba(8,10,26,.72);stroke:rgba(255,255,255,.26);stroke-width:2}
 .spd-track{fill:none;stroke:rgba(255,255,255,.12);stroke-width:6;stroke-linecap:round}
@@ -1183,6 +1188,11 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       <div class="stats-row">
         <div><span>ALTITUDE</span><b id="finalAlt">0 m</b></div><div><span>CHAIN</span><b id="finalMult">×1</b></div>
         <div><span>SHARDS</span><b id="finalShards">0</b></div><div><span>BEST</span><b id="finalBest">0</b></div>
+      </div>
+      <div class="stats-row stats-extra">
+        <div><span>PERFECTS</span><b id="finalPerfects">0</b></div>
+        <div><span>TIME</span><b id="finalTime">0:00</b></div>
+        <div><span>MODE</span><b id="finalMode">NORMAL</b></div>
       </div>
       <div id="runBonus" class="keys" style="letter-spacing:.1em"></div>
       <div id="modeNote" class="mode-note"></div>
@@ -2028,7 +2038,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   let doomSurgeMul = 1; // smooth organic speed drift of the rising Void (never linear)
   let distantWorlds = [];
   let dustMotes = [];
-  let shardsRun = 0;
+  let shardsRun = 0, runPerfects = 0;
   let phoenixUsed = 0, pdTimer = 0;
   let shieldCharges = 0;
   let bank = 0;
@@ -3233,7 +3243,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const boosted = (upRatio > SLING_UP_THRESHOLD && build > 0.1) || chargedTier >= 3;
     const perfect = chargedTier >= 3 || (boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12);
     const forged = releasedFrom && releasedFrom.kind === 'booster';
-    if (perfect) { perfectStreak++; track('perfect'); track('streak', perfectStreak); } else perfectStreak = 0;
+    if (perfect) { perfectStreak++; runPerfects++; track('perfect'); track('streak', perfectStreak); } else perfectStreak = 0;
 
     if (releasedFrom && !releasedFrom.spent) {
       if (chargedTier > 0) {
@@ -4435,6 +4445,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     fillOverScreen(reason, final, maxAlt * METERS_PER_UNIT, maxMult, modeHighScore(), newBest);
     paintRank($('rankOver'), gained);
     $('finalShards').textContent = runBanked;
+    { const pf = $('finalPerfects'); if (pf) pf.textContent = runPerfects;
+      const tf = $('finalTime'); if (tf) { const tm = Math.floor(simTime); tf.textContent = Math.floor(tm / 60) + ':' + String(tm % 60).padStart(2, '0'); }
+      const mf = $('finalMode'); if (mf) mf.textContent = challengeMode() ? 'VOID' : 'NORMAL'; }
     $('runBonus').textContent = runBonus > 0 ? `RUN BONUS +${runBonus} ${challengeMode() ? '✧ VOID SHARDS' : '◆'} (altitude)` : '';
     const noteEl = $('modeNote');
     if (noteEl) {
@@ -4456,7 +4469,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     gameState = 'playing';
     hazards = []; shards = []; particles = []; popups = []; waves = []; booms = []; gates = []; trail.length = 0;
     multTier = 0; comboTimer = 0; comboCount = 0; supernovaTimer = 0; hyperTimer = 0; goldTimer = 0;
-    slowmoTimer = 0; invulnTimer = 0; chroma = 0; latchSnap = 0; shardsRun = 0;
+    slowmoTimer = 0; invulnTimer = 0; chroma = 0; latchSnap = 0; shardsRun = 0; runPerfects = 0;
     phoenixUsed = 0; pdTimer = 0;
     nearCooldown.clear();
     shieldCharges = (!challengeMode() && upgrades.shield > 0) ? 1 : 0;
