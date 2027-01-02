@@ -440,6 +440,68 @@ body[data-quality="low"] .card,body[data-quality="low"] .chip,body[data-quality=
   #banner.show{animation-duration:2.8s!important}
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   LIQUID GLASS LAYER — transparent frosted glass over the Helios cockpit
+   ═══════════════════════════════════════════════════════════════════ */
+:root{
+  --glass-img:linear-gradient(150deg,rgba(255,255,255,.2),rgba(255,255,255,.04) 34%,rgba(150,175,255,.085) 68%,rgba(255,255,255,.07));
+  --glass-tint:rgba(16,18,46,.33);
+  --glass-rim:inset 1.5px 1.5px 0 rgba(255,255,255,.44),inset -1px -1px 0 rgba(255,255,255,.14),inset 0 16px 32px rgba(255,255,255,.07),0 12px 34px rgba(0,0,8,.38);
+  --line:rgba(255,255,255,.28);
+}
+/* HUD chips & controls */
+.chip{background-color:var(--glass-tint);background-image:var(--glass-img);border:1px solid rgba(255,255,255,.3);border-radius:16px;box-shadow:var(--glass-rim);backdrop-filter:blur(16px) saturate(1.65) brightness(1.06);-webkit-backdrop-filter:blur(16px) saturate(1.65) brightness(1.06)}
+.hud-mult{border-left:2px solid var(--solar)}
+.hud-right .chip{border-right:2px solid var(--solar)}
+.icon-btn{border-radius:50%;border:1px solid rgba(255,255,255,.3);background-color:var(--glass-tint);background-image:var(--glass-img);box-shadow:var(--glass-rim);backdrop-filter:blur(14px) saturate(1.6) brightness(1.06);-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(1.06)}
+.icon-btn:hover{border-color:rgba(255,205,130,.85);color:var(--solar2);background-color:rgba(255,170,60,.2)}
+.hud-score{background:radial-gradient(ellipse 92% 100% at 50% 0,rgba(4,6,16,.7),rgba(4,6,16,.34) 56%,transparent 80%)}
+#voidMeter{border-radius:99px;background-color:rgba(16,14,44,.36);background-image:var(--glass-img);border:1px solid rgba(181,140,255,.48);box-shadow:var(--glass-rim);backdrop-filter:blur(14px) saturate(1.6) brightness(1.06);-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(1.06)}
+#voidMeter.warn{border-color:rgba(255,180,58,.7)}
+#voidMeter.danger{border-color:var(--bad);background-color:rgba(54,12,18,.46)}
+#perkRail span{border-radius:10px;background-color:rgba(16,18,46,.34);background-image:var(--glass-img);border:1px solid rgba(255,255,255,.24);border-left:2px solid var(--solar);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 6px 16px rgba(0,0,0,.26);backdrop-filter:blur(12px) saturate(1.55);-webkit-backdrop-filter:blur(12px) saturate(1.55)}
+#hint{border-radius:99px;background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 55%,rgba(150,175,255,.06));background-color:rgba(12,14,36,.32);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 20px rgba(0,0,0,.28);backdrop-filter:blur(12px) saturate(1.5);-webkit-backdrop-filter:blur(12px) saturate(1.5);padding:5px 12px}
+#banner::before{background:linear-gradient(90deg,transparent,rgba(12,15,34,.6) 16%,rgba(12,15,34,.6) 84%,transparent);border-top-color:rgba(255,180,58,.5);border-bottom-color:rgba(255,180,58,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+
+/* Title controls */
+#titleScreen{background:
+  radial-gradient(ellipse 62% 58% at 6% 14%,rgba(255,150,58,.17),transparent 70%),
+  linear-gradient(90deg,rgba(3,5,12,.84) 0,rgba(3,5,12,.5) 26%,rgba(3,5,12,.08) 46%,transparent 60%),
+  linear-gradient(180deg,rgba(3,5,12,.5) 0,transparent 20%,transparent 74%,rgba(3,5,12,.76) 100%)}
+.rank{background-color:var(--glass-tint);background-image:var(--glass-img);border:1px solid rgba(255,255,255,.28);border-radius:16px;box-shadow:var(--glass-rim);backdrop-filter:blur(14px) saturate(1.6) brightness(1.05);-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(1.05)}
+.rank-badge{background:linear-gradient(145deg,#ffeab8,var(--solar) 46%,var(--ember));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.65)}
+.nav button,.ghost{background-color:var(--glass-tint);background-image:var(--glass-img);border:1px solid rgba(255,255,255,.28);border-radius:16px;box-shadow:var(--glass-rim);backdrop-filter:blur(14px) saturate(1.6) brightness(1.05);-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(1.05)}
+.nav button:hover,.ghost:hover{border-color:rgba(255,205,130,.85);color:var(--solar2);background-color:rgba(255,168,60,.2)}
+.mode-row button{background-color:rgba(16,18,46,.32);background-image:var(--glass-img);border:1px solid rgba(255,255,255,.28);border-radius:14px;box-shadow:var(--glass-rim);backdrop-filter:blur(14px) saturate(1.6) brightness(1.05);-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(1.05)}
+.mode-row button:hover{border-color:rgba(255,255,255,.55);color:var(--cream);background-color:rgba(34,36,74,.36)}
+.mode-row button.sel{background-color:transparent;background-image:linear-gradient(180deg,rgba(255,255,255,.52),rgba(255,255,255,.03) 46%),linear-gradient(100deg,var(--solar2),var(--solar));border-color:rgba(255,255,255,.68);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.78),0 8px 24px rgba(255,170,58,.32);color:#170d04;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#modeChallenge.sel{background-color:transparent;background-image:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.03) 46%),linear-gradient(100deg,#7c5bff,#b05cff 55%,#ff5d5d);border-color:rgba(255,255,255,.62);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.66),0 8px 24px rgba(160,90,255,.42);color:#fff}
+.cta{background-color:var(--solar);background-image:linear-gradient(180deg,rgba(255,255,255,.58),rgba(255,255,255,.06) 42%,rgba(255,255,255,0) 46%),linear-gradient(100deg,#ffd88b 0%,var(--solar) 44%,var(--ember) 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.72),inset 0 -3px 0 rgba(120,40,0,.22),0 8px 28px rgba(255,150,58,.34)}
+.cta:hover{box-shadow:inset 0 2px 0 rgba(255,255,255,.82),inset 0 -3px 0 rgba(120,40,0,.22),0 10px 32px rgba(255,150,58,.46),0 0 46px rgba(255,150,58,.32)}
+
+/* Glass cards, modals & sheets */
+.dim{background:radial-gradient(ellipse at center,rgba(5,8,20,.3),rgba(2,3,10,.56));backdrop-filter:blur(3px) saturate(1.15);-webkit-backdrop-filter:blur(3px) saturate(1.15)}
+#modal{background:radial-gradient(ellipse at center,rgba(5,8,20,.32),rgba(2,3,10,.6));backdrop-filter:blur(4px) saturate(1.15);-webkit-backdrop-filter:blur(4px) saturate(1.15)}
+.card{background-color:rgba(18,20,50,.32);background-image:var(--glass-img),linear-gradient(180deg,rgba(8,10,26,.5),rgba(8,10,26,.36));border:1px solid rgba(255,255,255,.34);border-radius:26px;box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.46),inset -1px -1px 0 rgba(255,255,255,.14),inset 0 22px 42px rgba(255,255,255,.07),0 28px 84px rgba(0,0,8,.55);backdrop-filter:blur(26px) saturate(1.75) brightness(1.08);-webkit-backdrop-filter:blur(26px) saturate(1.75) brightness(1.08)}
+.card::before{inset:7px;border-radius:20px}
+.upg-btn{background-color:rgba(255,255,255,.05);background-image:linear-gradient(150deg,rgba(255,255,255,.15),rgba(255,255,255,.025) 55%,rgba(160,180,255,.07));border:1px solid rgba(255,255,255,.22);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 4px 14px rgba(0,0,8,.18)}
+.upg-btn:hover:not(:disabled){border-color:rgba(255,205,130,.85);background-color:rgba(255,170,60,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 22px rgba(255,160,60,.2)}
+.mission,.codex-item{background-color:rgba(255,255,255,.05);background-image:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.025) 60%,rgba(160,180,255,.06));border:1px solid rgba(255,255,255,.2);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.stats-row div{background-color:rgba(255,255,255,.05);background-image:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.2);border-radius:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin-btn{border-radius:99px;background-color:rgba(255,255,255,.06);background-image:linear-gradient(150deg,rgba(255,255,255,.15),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
+.ghost.toggle,.toggle{border-radius:14px;background-color:rgba(255,255,255,.048);background-image:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 55%);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.ghost.toggle:hover,.toggle:hover{border-color:rgba(255,205,130,.8);background-color:rgba(255,170,60,.13)}
+.toggle .sw,.bank-pill,.op-state{border-radius:99px;box-shadow:inset 0 1px 0 rgba(255,255,255,.24)}
+.bank-pill{background-color:rgba(255,180,58,.12);background-image:linear-gradient(150deg,rgba(255,255,255,.2),rgba(255,255,255,.02) 60%)}
+.op-card::after{border-radius:99px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.mode-panel-note{border-radius:14px;background-color:rgba(120,80,255,.14);background-image:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.02) 55%);border-color:rgba(255,255,255,.24);border-left:3px solid var(--violet);box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+
+/* Glass toast */
+#toast{border-radius:20px;background-color:rgba(20,22,52,.36);background-image:var(--glass-img),linear-gradient(180deg,rgba(10,12,30,.5),rgba(8,10,24,.4));border:1px solid rgba(255,190,90,.5);border-left:3px solid var(--solar);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.4),inset -1px -1px 0 rgba(255,255,255,.12),0 18px 46px rgba(0,0,0,.5);backdrop-filter:blur(20px) saturate(1.65) brightness(1.06);-webkit-backdrop-filter:blur(20px) saturate(1.65) brightness(1.06)}
+#toast.gold{background-color:rgba(46,28,24,.36);background-image:linear-gradient(150deg,rgba(255,255,255,.24),rgba(255,255,255,.03) 38%,rgba(255,170,70,.08)),linear-gradient(135deg,rgba(76,46,12,.66),rgba(28,18,14,.6) 55%,rgba(40,18,48,.64));border-color:rgba(255,195,100,.85);box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.46),inset -1px -1px 0 rgba(255,255,255,.12),0 18px 50px rgba(0,0,0,.55),0 0 34px rgba(255,170,60,.26)}
+
+/* quality fallback */
+body[data-quality="low"] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style>
 </head>
 <body data-state="title" data-muted="false">
