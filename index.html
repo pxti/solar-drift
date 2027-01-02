@@ -7441,7 +7441,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     player.x = x; player.y = y; player.vx = 0; player.vy = 9; player.energy = 1;
     prevPlayer.x = x; prevPlayer.y = y; trail.length = 0;
     cam.y = y + (0.5 - ANCHOR_FROM_BOTTOM) * viewHNow();
-    invulnTimer = Math.max(invulnTimer, 1.35); latchCooldown = 0.2;
+    invulnTimer = Math.max(invulnTimer, 3.0); latchCooldown = 0.2; // 3s immunity to enemy slowdowns/hits after warp
     for (let i = 0; i < 7; i++) shards.push({ x, y: y - 6 + i * 0.95, phase: i, dead: false });
     flash = Math.max(flash, 0.16); flashRGB = '190,160,255'; shake = Math.max(shake, 0.5);
     // Portal-side implosion + arrival-side burst.
