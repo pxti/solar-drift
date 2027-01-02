@@ -934,6 +934,12 @@ body[data-mode="challenge"] .touch-joy .joy-cap-l,body[data-mode="challenge"] .t
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 6px rgba(14,8,40,.38),inset 0 0 26px rgba(180,150,255,.18),0 12px 30px rgba(0,0,0,.38),0 0 30px rgba(160,120,255,.38)}
 /* Bottom persistent instruction text removed — only Void distance & boon/toast notices remain at the bottom */
 #hint{display:none!important}
+/* Bottom reserved for boons (compact) + Void distance meter only */
+#toast{bottom:max(66px,calc(env(safe-area-inset-bottom,0px) + 58px));max-width:min(76vw,360px);gap:8px;padding:5px 12px 7px 10px;border-left-width:2px;border-radius:14px}
+#toast .toast-ico{width:22px;height:22px;font-size:12px;border-radius:6px}
+#toast .toast-txt{font-size:10.5px;line-height:1.3}
+#toast .toast-txt b{font:800 13px/1.1 var(--display);letter-spacing:.06em}
+#toast .toast-txt small{font-size:9.5px;line-height:1.25;margin-top:1px}
 /* Void Arts (purple-shard ability shop) */
 .void-art{border-color:rgba(190,140,255,.5)!important;background:linear-gradient(160deg,rgba(86,42,160,.32),rgba(24,12,54,.5))!important}
 .void-art b{color:#e8d6ff}
@@ -6594,6 +6600,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   let lastBoonId = '', lastBoonAt = -99;
   const vibrate = p => { if (meta.haptics && navigator.vibrate) { try { navigator.vibrate(p); } catch (_) {} } };
   function toast(text, opts = {}) {
+    // Bottom notice area is reserved for boons only (plus the Void distance
+    // meter). All other status warnings/announcements are suppressed.
+    if (!opts.boon) return;
     const t = $('toast');
     const ms = opts.ms || 2600;
     t.className = 'chip show' + (opts.kind ? ' ' + opts.kind : '');
@@ -7726,7 +7735,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     supernovaTimer = Math.max(supernovaTimer, 2.5);
     hyperTimer = Math.max(hyperTimer, 0.9); goldTimer = Math.max(goldTimer, 0.9);
     addPopup(player.x, player.y + 2.4, 'BOONS MAXED +' + pts, '#ffe27a', 1.6, true);
-    toast('', { kind: 'gold', icon: '✦', ms: 3200, title: 'ALL BOONS MAXED', sub: `Overflow bonus +${pts.toLocaleString('en-US')} pts · dash refilled · brief Supernova` });
+    toast('', { boon: true, kind: 'gold', icon: '✦', ms: 3200, title: 'ALL BOONS MAXED', sub: `Overflow bonus +${pts.toLocaleString('en-US')} pts · dash refilled · brief Supernova` });
     burst(player.x, player.y, 26, ['#ffe27a', '#fff4c4', '#ffb347', '#ffffff'], 3.5, 13, 0.8, 'spark');
     waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 5.2, life: 0.5, max: 0.5, color: '#ffe27a', w: 0.15 });
     flashRGB = '255,220,140'; flash = Math.max(flash, 0.12);
@@ -7745,7 +7754,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     lastBoonId = p.id; lastBoonAt = time;
     const lvl = pk(p.id);
     toast('', {
-      kind: 'gold', icon: p.icon, ms: 3400,
+      boon: true, kind: 'gold', icon: p.icon, ms: 3000,
       title: `BOON ACQUIRED · ${p.name} Lv${lvl}`,
       sub: `${p.desc}  Active for the rest of this run.`,
     });
