@@ -822,39 +822,30 @@ body.tab-hidden *{animation-play-state:paused!important}
 <style id="sd-touch-joy">
 /* ═══ Mobile analog joystick — liquid glass puck ═══
    Hold = tether · pull left = dash right · pull right = dash left */
-.touch-joy{--joy:clamp(98px,15vmin,124px);position:absolute;z-index:5;left:50%;right:auto;transform:translateX(-50%);bottom:max(84px,calc(env(safe-area-inset-bottom,0px) + 78px));width:var(--joy);height:var(--joy);border-radius:50%;display:none;pointer-events:none;opacity:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
-  background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.3) 0,rgba(255,255,255,.09) 26%,rgba(160,190,255,.09) 52%,rgba(14,20,50,.44) 100%);
-  border:1px solid rgba(226,240,255,.34);
-  box-shadow:inset 0 2px 2px rgba(255,255,255,.48),inset 0 -3px 6px rgba(10,16,45,.36),inset 0 0 22px rgba(160,200,255,.09),0 12px 30px rgba(0,0,0,.36),0 0 22px rgba(120,220,255,.14);
-  transition:opacity .25s ease,border-color .2s ease}
+.touch-joy{--joy:clamp(88px,13.5vmin,110px);position:absolute;z-index:5;left:50%;right:auto;transform:translateX(-50%);bottom:max(88px,calc(env(safe-area-inset-bottom,0px) + 82px));width:var(--joy);height:var(--joy);border-radius:50%;display:none;pointer-events:none;opacity:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.22) 0,rgba(255,255,255,.06) 30%,rgba(160,190,255,.05) 56%,rgba(14,20,50,.34) 100%);
+  border:1px solid rgba(226,240,255,.28);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.34),inset 0 -2px 5px rgba(10,16,45,.28),0 8px 22px rgba(0,0,0,.3),0 0 16px rgba(120,220,255,.1);
+  transition:opacity .25s ease,border-color .2s ease,box-shadow .2s ease,background .2s ease}
 @media (pointer:coarse){ body[data-state="playing"] .touch-joy{display:block;pointer-events:auto;opacity:1} }
 body.joy-off .touch-joy{display:none!important}
 body.warping .touch-joy{opacity:0!important;pointer-events:none!important}
 body.tab-hidden .touch-joy{opacity:0!important}
 .touch-joy:before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(ellipse at 50% 18%,rgba(255,255,255,.24),rgba(255,255,255,0) 55%);pointer-events:none}
 .touch-joy:after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
-.joy-track{position:absolute;inset:15%;border-radius:50%;border:1px dashed rgba(226,240,255,.2);pointer-events:none}
-.joy-arrow{position:absolute;top:50%;transform:translateY(-52%);font:900 calc(var(--joy)*.26)/1 var(--display);color:rgba(242,231,207,.62);text-shadow:0 1px 5px rgba(0,0,0,.5);pointer-events:none;transition:color .15s,opacity .15s,transform .15s,text-shadow .15s}
-.joy-arrow-l{left:8%}
-.joy-arrow-r{right:8%}
-.touch-joy.active{border-color:rgba(190,245,255,.58);box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 6px rgba(10,16,45,.36),inset 0 0 26px rgba(160,210,255,.14),0 12px 30px rgba(0,0,0,.38),0 0 30px rgba(122,242,255,.32)}
-.touch-joy.left .joy-arrow-l,.touch-joy.right .joy-arrow-r{opacity:.22}
-.touch-joy.left .joy-arrow-r,.touch-joy.right .joy-arrow-l{color:#c7fbff;text-shadow:0 0 14px rgba(143,247,255,.9),0 1px 5px rgba(0,0,0,.5);transform:translateY(-52%) scale(1.22)}
-.touch-joy.no-dash .joy-arrow{opacity:.28;text-shadow:none}
-.touch-joy.no-dash .joy-knob{opacity:.65}
-.joy-knob{position:absolute;left:27%;top:27%;width:46%;height:46%;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.72) 0,rgba(255,255,255,.22) 26%,rgba(160,190,255,.16) 52%,rgba(20,28,66,.5) 100%);
-  border:1px solid rgba(240,248,255,.5);
-  box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 5px rgba(8,14,40,.4),0 6px 14px rgba(0,0,0,.34),0 0 14px rgba(143,247,255,.18);
-  transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .2s ease;will-change:transform}
-.joy-knob i{position:absolute;left:50%;top:50%;width:22%;height:22%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,255,255,.95),rgba(143,247,255,.35));box-shadow:0 0 10px rgba(143,247,255,.6)}
-.touch-joy.active .joy-knob{transition:opacity .2s ease;box-shadow:inset 0 2px 2px rgba(255,255,255,.72),inset 0 -3px 5px rgba(8,14,40,.4),0 4px 10px rgba(0,0,0,.3),0 0 20px rgba(143,247,255,.42)}
-.joy-cap{position:absolute;left:0;right:0;bottom:12%;text-align:center;font:600 calc(var(--joy)*.07)/1 var(--mono);letter-spacing:.14em;color:rgba(242,231,207,.62);text-shadow:0 1px 4px rgba(0,0,0,.75);pointer-events:none;transition:opacity .15s;white-space:nowrap}
-.joy-cap-l,.joy-cap-r{opacity:0;color:rgba(200,250,255,.96);text-shadow:0 1px 4px rgba(0,0,0,.75),0 0 10px rgba(143,247,255,.5)}
-.touch-joy.left .joy-cap-idle,.touch-joy.right .joy-cap-idle{opacity:0}
-.touch-joy.left .joy-cap-l,.touch-joy.right .joy-cap-r{opacity:1}
-.touch-joy.no-dash .joy-cap-idle{color:rgba(242,231,207,.45)}
-@media (prefers-reduced-motion:reduce){ .joy-knob,.joy-arrow,.joy-cap{transition:none!important} }
+.joy-track{position:absolute;inset:17%;border-radius:50%;border:1px solid rgba(226,240,255,.14);pointer-events:none}
+.touch-joy.active{border-color:rgba(190,245,255,.6);background:radial-gradient(circle at 34% 26%,rgba(190,245,255,.22) 0,rgba(255,255,255,.07) 32%,rgba(160,210,255,.08) 58%,rgba(14,20,50,.44) 100%);box-shadow:inset 0 1px 2px rgba(255,255,255,.44),inset 0 -2px 5px rgba(10,16,45,.3),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(122,242,255,.3)}
+.touch-joy.left{border-color:rgba(143,247,255,.62);box-shadow:inset 0 1px 2px rgba(255,255,255,.44),inset 0 -2px 5px rgba(10,16,45,.3),-8px 0 20px rgba(122,242,255,.22),0 0 22px rgba(122,242,255,.26)}
+.touch-joy.right{border-color:rgba(197,139,255,.62);box-shadow:inset 0 1px 2px rgba(255,255,255,.44),inset 0 -2px 5px rgba(10,16,45,.3),8px 0 20px rgba(190,150,255,.22),0 0 22px rgba(190,150,255,.26)}
+.touch-joy.no-dash .joy-knob{opacity:.62}
+.joy-knob{position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.62) 0,rgba(255,255,255,.16) 28%,rgba(160,190,255,.12) 54%,rgba(20,28,66,.46) 100%);
+  border:1px solid rgba(240,248,255,.42);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.5),inset 0 -2px 4px rgba(8,14,40,.34),0 4px 10px rgba(0,0,0,.3),0 0 12px rgba(143,247,255,.14);
+  transition:transform .14s cubic-bezier(.2,.8,.2,1),opacity .2s ease;will-change:transform}
+.joy-knob i{position:absolute;left:50%;top:50%;width:20%;height:20%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,255,255,.95),rgba(143,247,255,.35));box-shadow:0 0 8px rgba(143,247,255,.55)}
+.touch-joy.active .joy-knob{box-shadow:inset 0 1px 2px rgba(255,255,255,.64),inset 0 -2px 4px rgba(8,14,40,.34),0 3px 8px rgba(0,0,0,.28),0 0 16px rgba(143,247,255,.38)}
+@media (prefers-reduced-motion:reduce){ .joy-knob{transition:none!important} }
 </style>
 
 <style id="sd-zone-void-theme">
@@ -936,6 +927,9 @@ body[data-mode="challenge"] .touch-joy .joy-cap-l,body[data-mode="challenge"] .t
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 6px rgba(14,8,40,.38),inset 0 0 26px rgba(180,150,255,.18),0 12px 30px rgba(0,0,0,.38),0 0 30px rgba(160,120,255,.38)}
 /* Bottom persistent instruction text removed — only Void distance & boon/toast notices remain at the bottom */
 #hint{display:none!important}
+body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
+body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
+body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
 /* Bottom reserved for boons (compact) + Void distance meter only */
 #toast{bottom:max(66px,calc(env(safe-area-inset-bottom,0px) + 58px));max-width:min(76vw,360px);gap:8px;padding:5px 12px 7px 10px;border-left-width:2px;border-radius:14px}
 #toast .toast-ico{width:22px;height:22px;font-size:12px;border-radius:6px}
@@ -990,12 +984,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   </div>
   <div id="touchJoy" class="touch-joy" role="group" aria-label="Touch joystick: hold to tether, pull left to dash right, pull right to dash left">
     <span class="joy-track" aria-hidden="true"></span>
-    <span class="joy-arrow joy-arrow-l" aria-hidden="true">‹</span>
-    <span class="joy-arrow joy-arrow-r" aria-hidden="true">›</span>
     <span class="joy-knob" id="joyKnob" aria-hidden="true"><i></i></span>
-    <span class="joy-cap joy-cap-idle" aria-hidden="true">HOLD · TETHER</span>
-    <span class="joy-cap joy-cap-l" aria-hidden="true">DASH ›</span>
-    <span class="joy-cap joy-cap-r" aria-hidden="true">‹ DASH</span>
   </div>
 
   <section id="titleScreen" class="screen" aria-label="Title screen">
