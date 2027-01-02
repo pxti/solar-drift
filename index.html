@@ -5725,29 +5725,41 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
         g.addColorStop(0.55, `rgba(116,28,190,${((0.2 + 0.24 * glowK) * pulse).toFixed(3)})`);
         g.addColorStop(1, `rgba(186,62,235,${((0.3 + 0.38 * glowK) * pulse).toFixed(3)})`);
         c.fillStyle = g; c.fillRect(0, H - gH, W, gH);
-        // Creeping jagged tendrils / clawing silhouette peeking into view.
-        c.globalCompositeOperation = 'lighter';
-        const step2 = 34;
-        const baseY = H - 2;
-        const reach = (5 + 58 * glowK * glowK + 26 * surge * glowK);
-        c.beginPath();
-        c.moveTo(-10, H + 10);
-        for (let x = -10; x <= W + step2; x += step2) {
-          const wob = 0.5 + 0.5 * Math.sin(x * 0.045 + time * (2.2 + 4.5 * surge));
-          const wob2 = 0.5 + 0.5 * Math.sin(x * 0.11 - time * (3.4 + 6 * surge) + 1.7);
-          const tip = reach * (0.35 + 0.45 * wob + 0.2 * wob2);
-          c.lineTo(x, baseY - tip);
-          c.lineTo(x + step2 * 0.5, baseY);
-        }
-        c.lineTo(W + 10, H + 10);
-        c.closePath();
-        const tg = c.createLinearGradient(0, H - reach - 8, 0, H);
-        tg.addColorStop(0, `rgba(255,120,235,${((0.25 + 0.45 * glowK) * (0.7 + 0.5 * surge)).toFixed(3)})`);
-        tg.addColorStop(0.5, `rgba(150,50,235,${(0.3 + 0.3 * glowK).toFixed(3)})`);
-        tg.addColorStop(1, 'rgba(40,4,70,0.85)');
-        c.fillStyle = tg; c.fill();
-        c.strokeStyle = `rgba(255,150,245,${(0.25 + 0.45 * glowK).toFixed(3)})`;
-        c.lineWidth = 1.4; c.stroke();
+        // Smooth, heavy liquid-dark swells rolling in from below — a soft
+        // breathing wall of shadow with glowing rims (no jagged spikes).
+        const reach = 8 + 46 * glowK * glowK + 20 * surge * glowK;
+        const swell = (amp, freq, spd, phase, yOff, topCol, botCol, rimCol, rimW) => {
+          const pts = [];
+          for (let x = -14; x <= W + 14; x += 12) {
+            const y = H + yOff
+              - reach * amp * (0.5 + 0.5 * Math.sin(x * freq + time * spd + phase))
+              - reach * amp * 0.24 * Math.sin(x * freq * 1.9 - time * spd * 0.72 + phase * 2.3);
+            pts.push([x, y]);
+          }
+          c.beginPath();
+          c.moveTo(-14, H + 14);
+          for (const [x, y] of pts) c.lineTo(x, y);
+          c.lineTo(W + 14, H + 14);
+          c.closePath();
+          const wg = c.createLinearGradient(0, H - reach * amp * 1.25, 0, H + 4);
+          wg.addColorStop(0, topCol); wg.addColorStop(1, botCol);
+          c.fillStyle = wg; c.fill();
+          c.globalCompositeOperation = 'lighter';
+          c.beginPath();
+          pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+          c.strokeStyle = rimCol; c.lineWidth = rimW; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
+          c.globalCompositeOperation = 'source-over';
+        };
+        const a1 = (0.16 + 0.24 * glowK).toFixed(3);
+        const a2 = (0.22 + 0.3 * glowK).toFixed(3);
+        // Back swell: lighter violet, slower, wider.
+        swell(1.0, 0.006, 0.75 + 1.2 * surge, 0.4, 4,
+          `rgba(136,46,215,${a1})`, `rgba(56,10,110,${(0.18 + 0.22 * glowK).toFixed(3)})`,
+          `rgba(205,120,255,${((0.22 + 0.32 * glowK) * pulse).toFixed(3)})`, 2.2);
+        // Front swell: near-black body with a hot magenta rim.
+        swell(0.72, 0.0095, -(1.05 + 1.6 * surge), 2.1, 0,
+          `rgba(30,5,62,${a2})`, `rgba(8,0,20,${(0.55 + 0.35 * glowK).toFixed(3)})`,
+          `rgba(255,140,240,${((0.3 + 0.45 * glowK) * pulse).toFixed(3)})`, 1.6);
         c.restore();
       }
       return;
