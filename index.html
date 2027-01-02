@@ -761,7 +761,8 @@ button:active,.icon-btn:active,.cta:active,.nav button:active,.ghost:active{
 #titleScreen .nav{animation:lg-rise .76s .2s var(--lg-ease) both}
 #hud .chip,#hud .icon-btn{transition:background .25s ease,border-color .25s ease,transform .25s ease}
 #hud .chip{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.18)}
-#toast{animation:lg-toast-in .38s var(--lg-ease) both}
+#toast{opacity:0;animation:none}
+#toast.show{animation:lg-toast-in .38s var(--lg-ease) both}
 #banner{filter:drop-shadow(0 0 18px rgba(143,247,255,.16))}
 #voidMeter{transition:border-color .25s ease,background-color .25s ease,transform .25s ease}
 #voidMeter.warn{animation:lg-warning 1.25s ease-in-out infinite}
@@ -821,12 +822,13 @@ body.tab-hidden *{animation-play-state:paused!important}
 <style id="sd-touch-joy">
 /* ═══ Mobile analog joystick — liquid glass puck ═══
    Hold = tether · pull left = dash right · pull right = dash left */
-.touch-joy{--joy:clamp(98px,15vmin,124px);position:absolute;z-index:5;right:max(14px,calc(env(safe-area-inset-right,0px) + 10px));bottom:max(clamp(70px,14vh,108px),calc(env(safe-area-inset-bottom,0px) + 64px));width:var(--joy);height:var(--joy);border-radius:50%;display:none;pointer-events:none;opacity:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+.touch-joy{--joy:clamp(98px,15vmin,124px);position:absolute;z-index:5;left:50%;right:auto;transform:translateX(-50%);bottom:max(84px,calc(env(safe-area-inset-bottom,0px) + 78px));width:var(--joy);height:var(--joy);border-radius:50%;display:none;pointer-events:none;opacity:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
   background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.3) 0,rgba(255,255,255,.09) 26%,rgba(160,190,255,.09) 52%,rgba(14,20,50,.44) 100%);
   border:1px solid rgba(226,240,255,.34);
   box-shadow:inset 0 2px 2px rgba(255,255,255,.48),inset 0 -3px 6px rgba(10,16,45,.36),inset 0 0 22px rgba(160,200,255,.09),0 12px 30px rgba(0,0,0,.36),0 0 22px rgba(120,220,255,.14);
   transition:opacity .25s ease,border-color .2s ease}
 @media (pointer:coarse){ body[data-state="playing"] .touch-joy{display:block;pointer-events:auto;opacity:1} }
+body.joy-off .touch-joy{display:none!important}
 body.warping .touch-joy{opacity:0!important;pointer-events:none!important}
 body.tab-hidden .touch-joy{opacity:0!important}
 .touch-joy:before{content:"";position:absolute;inset:6%;border-radius:50%;background:radial-gradient(ellipse at 50% 18%,rgba(255,255,255,.24),rgba(255,255,255,0) 55%);pointer-events:none}
@@ -6201,6 +6203,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     buildBackdrop();
     loadMeta();
+    document.body.classList.toggle('joy-off', meta.joy === false);
     loadPreferences();
     paintMode(); // after records load, so the per-mode best line shows real values
     applyLayout(false);
@@ -6601,7 +6604,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {} };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {}, joy: true };
   const challengeMode = () => !!meta.challenge;
   const voidLvl = id => (meta.voidUpg && meta.voidUpg[id]) || 0;
   const CHALLENGE_BREAK_TIME = 3.5; // seconds of orbiting before ANY planet breaks in challenge mode (longer, so 4 charge tiers are reachable)
@@ -6703,7 +6706,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       body.innerHTML = (challengeMode() ? '<div class="mode-panel-note">Missions advance in Normal mode only. Void Mode is practice.</div>' : '') + meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
     } else if (modalKind === 'settings') {
       const row = (id, name, on) => `<button type="button" class="ghost toggle" style="width:100%" data-set="${id}"><span>${name}</span><span class="sw ${on ? 'on' : 'off'}">${on ? 'ON' : 'OFF'}</span></button>`;
-      body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + `<div class="ghost toggle slider-row"><span>Master volume</span><input type="range" min="0" max="100" step="1" value="${meta.masterVol ?? 80}" data-vol="master" aria-label="Master volume"><b>${meta.masterVol ?? 80}%</b></div>` + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span class="sw q">${meta.quality.toUpperCase()}</span></button>`;
+      body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + row('joy', 'Mobile joystick', meta.joy !== false) + `<div class="ghost toggle slider-row"><span>Master volume</span><input type="range" min="0" max="100" step="1" value="${meta.masterVol ?? 80}" data-vol="master" aria-label="Master volume"><b>${meta.masterVol ?? 80}%</b></div>` + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span class="sw q">${meta.quality.toUpperCase()}</span></button>`;
     } else {
       body.innerHTML = '<div class="codex">' + CODEX.map(e => `<div class="codex-item"><canvas width="92" height="92" data-k="${e[0]}"></canvas><div><b>${meta.seen.includes(e[0]) ? e[1] : '???'}</b><span>${meta.seen.includes(e[0]) ? e[2] : 'Climb higher to discover it.'}</span></div></div>`).join('') + '</div>';
       for (const cv of body.querySelectorAll('canvas')) {
@@ -6778,7 +6781,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     else if (d.set) {
       if (d.set === 'sound') toggleMute();
       else if (d.set === 'quality') { meta.quality = { auto: 'high', high: 'low', low: 'auto' }[meta.quality]; autoScale = 1; saveMeta(); applyLayout(false); }
-      else { meta[d.set] = !meta[d.set]; saveMeta(); }
+      else { meta[d.set] = d.set === 'joy' ? (meta.joy === false) : !meta[d.set]; if (d.set === 'joy') document.body.classList.toggle('joy-off', meta.joy === false); saveMeta(); }
       renderModal();
     }
     if (e.detail > 0) b.blur();
