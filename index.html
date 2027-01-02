@@ -1115,8 +1115,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const tetherRangeNow = () => TETHER_RANGE + 0.38 * (upgrades.magnet || 0) + 0.7 * pk('reach');
   const comboWindow = () => COMBO_WINDOW + 2 * pk('combo');
   const shieldMaxNow = () => upgrades.shield > 0 ? 1 + Math.floor(upgrades.shield / 2) : 0;
-  const maxSpeedNow = () => (challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP); // soft cap ALWAYS bleeds toward the mode cap (HYPER no longer bypasses it)
-  const hyperCapNow = () => challengeMode() ? HYPER_CAP : NORMAL_SOFT_CAP * 1.45; // launch/dash/gate ceiling: Free 145, Normal ~80 wu/s
+  // Void Mode: the same clock that accelerates the Void (doubling every 45s)
+  // also lifts the soft speed cap and the launch/dash/gate ceiling, so you can
+  // keep outrunning it as the run heats up. Normal mode caps stay fixed.
+  const VOID_RAMP_S = 45;
+  const voidRampNow = () => 1 + simTime / VOID_RAMP_S;
+  const maxSpeedNow = () => (challengeMode() ? MAX_SPEED * voidRampNow() : NORMAL_SOFT_CAP); // soft cap ALWAYS bleeds toward the mode cap (HYPER no longer bypasses it)
+  const hyperCapNow = () => challengeMode() ? HYPER_CAP * voidRampNow() : NORMAL_SOFT_CAP * 1.45; // launch/dash/gate ceiling: Void 145×ramp, Normal ~80 wu/s
   let maxAlt = 0;
   let maxMult = 1;
   let launches = 0;
@@ -2620,7 +2625,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     // Void Mode: the Void is the only killer and never plateaus — on top of
     // its ×7 base it keeps accelerating with run time (doubling every ~45s),
     // so free runs always come to a head fast.
-    if (challengeMode()) return raw * 7 * (1 + simTime / 45) * ward;
+    if (challengeMode()) return raw * 7 * voidRampNow() * ward;
     return Math.min(raw, 7) * ward;
   }
 
@@ -3028,8 +3033,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const spdNow = predictedReleaseSpeed();
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
     setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
-    const capSp = challengeMode() ? MAX_SPEED : NORMAL_SOFT_CAP;
-    const capKmh = capSp * METERS_PER_UNIT * 3.6; // mode-relative speedo: 4,000 Normal / 5,000 Void
+    const capSp = maxSpeedNow(); // live cap: Normal 4,000 fixed; Void starts at 5,000 and ramps with the Void
+    const capKmh = capSp * METERS_PER_UNIT * 3.6;
     el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / capSp, 0, 1).toFixed(3) + ')';
     el.speedo.classList.toggle('hi', kmh >= capKmh * 0.9);
     el.speedo.classList.toggle('max', kmh >= capKmh - 0.5);
@@ -4757,6 +4762,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           mult, maxMult, flux: +flux.toFixed(3), energy: +player.energy.toFixed(3),
           x: +player.x.toFixed(2), y: +player.y.toFixed(2), vx: +player.vx.toFixed(2), vy: +player.vy.toFixed(2),
           speed: +Math.hypot(player.vx, player.vy).toFixed(2), predSpeed: +predictedReleaseSpeed().toFixed(2),
+          simTime: +simTime.toFixed(2), softCap: +maxSpeedNow().toFixed(2), hyperCap: +hyperCapNow().toFixed(2), voidRamp: +voidRampNow().toFixed(3),
           tethered: tethered ? hazards.indexOf(tethered) : -1, tetherKind: tethered ? tethered.kind : null,
           orbitR: +orbitR.toFixed(2), orbitSpeed: +orbitSpeed.toFixed(2), skimming,
           launches, zoom: +cam.zoom.toFixed(3), camY: +cam.y.toFixed(2), B: +B.toFixed(2), W, H, dpr,
