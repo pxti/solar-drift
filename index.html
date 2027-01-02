@@ -7717,6 +7717,14 @@ document.addEventListener('pointerdown', e => {
       $('bannerName').textContent = BIOMES[bi].name;
       const b = $('banner'); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
       player.energy = 1;
+      // New sector milestone: bonus score, a shard and a celebratory burst.
+      const sectorBonus = 250 * bi * mult;
+      score += sectorBonus;
+      creditBank(1);
+      addPopup(player.x, player.y + 2.4, BIOMES[bi].name.toUpperCase() + ' +' + sectorBonus, '#ffe27a', 1.35, true);
+      waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 7, life: 0.55, max: 0.55, color: '#ffe27a', w: 0.14 });
+      burst(player.x, player.y, 22, ['#ffe27a', '#ffffff', '#8ff7ff'], 3.2, 11, 0.7, 'spark');
+      flashRGB = challengeMode() ? '190,150,255' : '255,230,170'; flash = Math.max(flash, 0.09);
       Sound.chime('mult', 8);
     }
     track('alt', Math.floor(altM)); track('score', Math.floor(score)); track('chain', mult);
