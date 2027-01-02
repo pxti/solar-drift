@@ -1091,7 +1091,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   const HYPER_CAP = 96;                  // Void Mode turbo ceiling at run start (after Perfect / Boost Gate / charged launch); Normal uses NORMAL_SOFT_CAP * 1.45
   const BURST_SPEED = 50;                // raw/predicted speed (wu/s = 3,600 km/h) needed to burst straight through a world
   const CRACKED_FUSE = 0.62;             // seconds of orbiting before a Cracked planet shatters into shards
-  const WOUND_PER_TIER = TAU;            // orbit angle (1 revolution) per charge tier — full charge at 3 revolutions
+  const WOUND_PER_TIER = TAU;            // orbit angle (1 revolution) per charge tier — full charge at 4 revolutions (T2 bonuses at T3, T3 bonuses at T4)
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
   const DOOM_BASE_SPEED = 2.05;          // wu/s at sea level, escalates with altitude (see doomSpeedNow)
   const FREE_VOID_HEADSTART = 1.0;       // Void Mode: seconds at run start before the Void begins to rise
@@ -2361,9 +2361,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const boosted = upRatio > SLING_UP_THRESHOLD && build > 0.1;
     const perfect = boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
     const forged = h.kind === 'booster';
-    const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
+    const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 4) : 0;
     if (boosted) {
-      const CM = [1, 1.3, 1.55, 1.85];
+      const CM = [1, 1.3, 1.45, 1.55, 1.85];
       let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.28)) * (skimming ? SKIM_SLING_EXTRA : 1);
       if (perfect) boost *= PERFECT_BOOST;
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
@@ -2371,7 +2371,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       if (chargedTier > 0) boost *= CM[chargedTier];
       return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6 * build);
     }
-    if (chargedTier > 0) return Math.min(hyperCapNow(), speed0 * [1, 1.3, 1.55, 1.85][chargedTier] + 2);
+    if (chargedTier > 0) return Math.min(hyperCapNow(), speed0 * [1, 1.3, 1.45, 1.55, 1.85][chargedTier] + 2);
     return cur;
   }
 
@@ -2825,12 +2825,12 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     h.holdT = (h.holdT || 0) + dt;
     h.wound = (h.wound || 0) + Math.abs(omega) * dt;
     if (!h.charged && h.wound >= WOUND_PER_TIER) { h.charged = true; addPopup(player.x, player.y + 1.9, 'LAUNCH CHARGED', '#8dffb0', 1, true); Sound.beep(5); }
-    else if (h.charged && !h.tier2Shown && h.wound >= WOUND_PER_TIER * 2) { h.tier2Shown = true; addPopup(player.x, player.y + 2.1, 'OVERCHARGED!', '#b6ff8d', 1.1, true); Sound.beep(6); }
-    else if (h.charged && !h.tier3Shown && h.wound >= WOUND_PER_TIER * 3) { h.tier3Shown = true; h.fullCharged = true; addPopup(player.x, player.y + 2.2, 'FULLY CHARGED!!', challengeMode() ? '#eddcff' : '#ffe27a', 1.4, true); Sound.beep(7); Sound.riser(); }
-    if (h.wound >= WOUND_PER_TIER * 3) h.fullCharged = true;
+    else if (h.charged && !h.tier2Shown && h.wound >= WOUND_PER_TIER * 3) { h.tier2Shown = true; addPopup(player.x, player.y + 2.1, 'OVERCHARGED!', '#b6ff8d', 1.1, true); Sound.beep(6); }
+    else if (h.charged && !h.tier3Shown && h.wound >= WOUND_PER_TIER * 4) { h.tier3Shown = true; h.fullCharged = true; addPopup(player.x, player.y + 2.2, 'FULLY CHARGED!!', challengeMode() ? '#eddcff' : '#ffe27a', 1.4, true); Sound.beep(7); Sound.riser(); }
+    if (h.wound >= WOUND_PER_TIER * 4) h.fullCharged = true;
     // Fully charged: the hold strains — rumble and hot flashes build with over-wind.
-    if (h.wound >= WOUND_PER_TIER * 3) {
-      const overFrac = clamp((h.wound - WOUND_PER_TIER * 3) / (WOUND_PER_TIER * 2), 0, 1);
+    if (h.wound >= WOUND_PER_TIER * 4) {
+      const overFrac = clamp((h.wound - WOUND_PER_TIER * 4) / (WOUND_PER_TIER * 2), 0, 1);
       shake = Math.min(1, shake + dt * ((challengeMode() ? 0.9 : 0.5) + 2.0 * overFrac));
       flashRGB = challengeMode() ? '214,186,255' : '255,214,120';
       flash = Math.max(flash, ((challengeMode() ? 0.055 : 0.035) + 0.06 * overFrac) * (0.55 + 0.45 * Math.sin(time * 9)));
@@ -2985,28 +2985,28 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // tap-spam releases give almost no boost; a real hold (0.42 s) gives full.
     const build = clamp((releasedFrom && releasedFrom.holdT || 0) / TETHER_BUILD_TIME, 0, 1);
     // Charge tier from how long you wound this orbit (0 = none, 3 = fully charged).
-    const chargedTier = (releasedFrom && !releasedFrom.spent) ? clamp(Math.floor((releasedFrom.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
-    // Tier 2/3 charged launches ALWAYS count as PERFECT launches.
-    const boosted = (upRatio > SLING_UP_THRESHOLD && build > 0.1) || chargedTier >= 2;
-    const perfect = chargedTier >= 2 || (boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12);
+    const chargedTier = (releasedFrom && !releasedFrom.spent) ? clamp(Math.floor((releasedFrom.wound || 0) / WOUND_PER_TIER), 0, 4) : 0;
+    // Tier 3/4 charged launches (old T2/T3 bonuses) ALWAYS count as PERFECT launches.
+    const boosted = (upRatio > SLING_UP_THRESHOLD && build > 0.1) || chargedTier >= 3;
+    const perfect = chargedTier >= 3 || (boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12);
     const forged = releasedFrom && releasedFrom.kind === 'booster';
     if (perfect) { perfectStreak++; track('perfect'); track('streak', perfectStreak); } else perfectStreak = 0;
 
     if (releasedFrom && !releasedFrom.spent) {
       if (chargedTier > 0) {
         releasedFrom.spent = true;
-        // Tier 2+ launch ignites the big vicious afterburner (for the burst window).
-        if (chargedTier >= 2) exhaustBurnT = Math.max(exhaustBurnT, chargedTier >= 3 ? FULL_BURST_TIME : 1.2);
-        // Void Arts on tier 2+ launch: Umbral Aegis immunity + Echo Resonance bank.
-        if (challengeMode() && chargedTier >= 2) {
+        // Tier 3+ launch (old Tier 2+) ignites the big vicious afterburner.
+        if (chargedTier >= 3) exhaustBurnT = Math.max(exhaustBurnT, chargedTier >= 4 ? FULL_BURST_TIME : 1.2);
+        // Void Arts on tier 3+ launch: Umbral Aegis immunity + Echo Resonance bank.
+        if (challengeMode() && chargedTier >= 3) {
           const ag = voidLvl('aegis');
           if (ag > 0) { aegisT = Math.max(aegisT, 1.2 * ag); addPopup(player.x, player.y + 5.0, 'UMBRAL AEGIS', '#c58bff', 1.3, true); }
           const ec = voidLvl('echo');
           if (ec > 0) { echoCharge = Math.min(0.9, 0.3 * ec); addPopup(player.x, player.y + 5.6, 'ECHO STORED', '#c58bff', 1.1, true); }
         }
         score += 120 * chargedTier * mult; track('charged');
-        addPopup(player.x, player.y + 3, chargedTier >= 3 ? 'SUPERCHARGED LAUNCH!!' : chargedTier === 2 ? 'OVERCHARGED LAUNCH!' : 'CHARGED LAUNCH', chargedTier >= 3 ? (challengeMode() ? '#eddcff' : '#ffe27a') : (challengeMode() ? '#d9f4ff' : '#8dffb0'), 1.15, true);
-        if (chargedTier === 2) {
+        addPopup(player.x, player.y + 3, chargedTier >= 4 ? 'SUPERCHARGED LAUNCH!!' : chargedTier === 3 ? 'OVERCHARGED LAUNCH!' : 'CHARGED LAUNCH', chargedTier >= 4 ? (challengeMode() ? '#eddcff' : '#ffe27a') : (challengeMode() ? '#d9f4ff' : (chargedTier === 3 ? '#b6ff8d' : '#8dffb0')), 1.15, true);
+        if (chargedTier === 3) {
           if (challengeMode()) {
             // Void Mode tier 2: TURBO BURST — smashes through everything for 1.2 s only.
             fullBurstT = 1.2; fullBurstMax = 1.2;
@@ -3021,9 +3021,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
             vibrate([24, 20, 40, 20, 60]);
           } else Sound.riser();
         }
-        if (chargedTier === 3) {
+        if (chargedTier === 4) {
           if (challengeMode()) {
-            // Void Mode reward: SUPERBURST — bursts straight through everything.
+            // Void Mode reward (tier 4): SUPERBURST — bursts straight through everything.
             fullBurstT = FULL_BURST_TIME; fullBurstMax = FULL_BURST_TIME;
             addPopup(player.x, player.y + 4.3, 'SUPERBURST — SMASH THROUGH EVERYTHING!', '#eddcff', 1.7, true);
             burst(player.x, player.y, 80, ['#ffffff', '#eddcff', '#c59bff', '#8ff7ff', '#ff9fe6'], 6, 22, 1.15, 'comet');
@@ -3044,7 +3044,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         }
       }
     }
-    const CHARGED_MULT = [1, 1.3, 1.55, 1.85];
+    const CHARGED_MULT = [1, 1.3, 1.45, 1.55, 1.85];
 
     if (boosted) {
       // Velocity-based launch: faster orbits fling proportionally harder.
@@ -4742,8 +4742,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       y += (Math.random() * 2 - 1) * amp;
     }
     // Fully-charged strain: the planet itself trembles, harder the longer you over-wind.
-    if (tethered === h && (h.wound || 0) >= WOUND_PER_TIER * 3) {
-      const of = clamp(((h.wound || 0) - WOUND_PER_TIER * 3) / (WOUND_PER_TIER * 2), 0, 1);
+    if (tethered === h && (h.wound || 0) >= WOUND_PER_TIER * 4) {
+      const of = clamp(((h.wound || 0) - WOUND_PER_TIER * 4) / (WOUND_PER_TIER * 2), 0, 1);
       const amp = 0.025 + 0.055 * of;
       x += (Math.random() * 2 - 1) * amp;
       y += (Math.random() * 2 - 1) * amp;
@@ -4890,18 +4890,18 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     }
 
     if (tethered === h && !h.spent && h.wound) {
-      const ct = clamp(Math.floor(h.wound / WOUND_PER_TIER), 0, 3);
+      const ct = clamp(Math.floor(h.wound / WOUND_PER_TIER), 0, 4);
       const vd = challengeMode();
-      c.strokeStyle = ct >= 3 ? (vd ? '#eddcff' : '#ffe27a') : '#8dffb0';
-      c.lineWidth = lw(2.4 + ct * 1.3);
+      c.strokeStyle = ct >= 4 ? (vd ? '#eddcff' : '#ffe27a') : '#8dffb0';
+      c.lineWidth = lw(2.4 + ct * 1.1);
       c.beginPath(); c.arc(x, y, R + 0.35, Math.PI / 2, Math.PI / 2 - TAU * Math.min(1, h.wound / WOUND_PER_TIER), true); c.stroke();
       if (ct >= 2) { // tier halo: second ring fills toward the next tier
-        c.strokeStyle = ct >= 3 ? (vd ? 'rgba(226,200,255,.62)' : 'rgba(255,226,122,.55)') : 'rgba(182,255,141,.4)';
+        c.strokeStyle = ct >= 4 ? (vd ? 'rgba(226,200,255,.62)' : 'rgba(255,226,122,.55)') : (ct >= 3 ? 'rgba(200,255,170,.6)' : 'rgba(182,255,141,.4)');
         c.lineWidth = lw(1.6);
         c.beginPath(); c.arc(x, y, R + 0.85, Math.PI / 2, Math.PI / 2 - TAU * clamp((h.wound - WOUND_PER_TIER * ct) / WOUND_PER_TIER, 0, 1), true); c.stroke();
       }
-      if (ct >= 3) { // FULLY CHARGED: blazing supercharge halo, shock pulses, spokes & corona
-        const of = clamp((h.wound - WOUND_PER_TIER * 3) / (WOUND_PER_TIER * 2), 0, 1);
+      if (ct >= 4) { // FULLY CHARGED: blazing supercharge halo, shock pulses, spokes & corona
+        const of = clamp((h.wound - WOUND_PER_TIER * 4) / (WOUND_PER_TIER * 2), 0, 1);
         const pulse = 0.6 + 0.4 * Math.sin(time * (10 + 8 * of));
         const cA = vd ? '226,200,255' : '255,226,122';
         const cB = vd ? '143,247,255' : '255,252,230';
@@ -5077,8 +5077,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const boosted = upRatio > SLING_UP_THRESHOLD && build > 0.1;
     const perfect = boosted && build >= 1 && upRatio > PERFECT_UP_RATIO - 0.05 * pk('perfect') && speed0 >= 12;
     const forged = h.kind === 'booster';
-    const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
-    const CM = [1, 1.3, 1.55, 1.85];
+    const chargedTier = !h.spent ? clamp(Math.floor((h.wound || 0) / WOUND_PER_TIER), 0, 4) : 0;
+    const CM = [1, 1.3, 1.45, 1.55, 1.85];
     let vx = rp.vx, vy = rp.vy;
     if (boosted) {
       let boost = (SLING_BOOST + clamp((speed0 - 14) / 40, 0, 0.28)) * (skimming ? SKIM_SLING_EXTRA : 1);
@@ -5432,14 +5432,14 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       c.scale((1 + stretch) * (1 + 0.2 * sq), (1 - stretch * 0.45) * (1 - 0.24 * sq));
       if (tethered) c.rotate(-orbitDir * 0.16 * clamp(orbitSpeed / 30, 0, 1)); }
     c.globalCompositeOperation = 'lighter';
-    const woundTierP = tethered ? clamp(Math.floor((tethered.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
+    const woundTierP = tethered ? clamp(Math.floor((tethered.wound || 0) / WOUND_PER_TIER), 0, 4) : 0;
     // Big vicious afterburner only after launching from charge tier 2 or 3.
     const shielded = exhaustBurnT > 0 && gameState === 'playing';
     const flame = shielded
       ? (1.55 + 0.3 * Math.sin(time * 41) + 0.14 * Math.sin(time * 67) + 0.1 * Math.sin(time * 97)) // tier 2+ launch roar
       : (0.62 + 0.34 * Math.sin(time * 42)) * (1 + 0.16 * woundTierP); // anticipation: exhaust swells as charge builds
     if (shielded) {
-      // Tier 2+ charged launch: a HUGE, violent, jagged plasma afterburner —
+      // Tier 3+ charged launch: a HUGE, violent, jagged plasma afterburner —
       // layered roaring flame cones, forked side tongues and flying embers.
       const fl = 1.0 + 0.17 * Math.sin(time * 43) + 0.1 * Math.sin(time * 71) + 0.06 * Math.sin(time * 101);
       c.save();
@@ -6560,9 +6560,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   // Deeper than boons: each has 3 levels and changes how you play Void Mode.
   const VOID_ARTS = [
     { id: 'riftdash', icon: '◈', name: 'Rift Dash', costs: [360, 180, 270], desc: 'Dashing tears a rift: stalls the Rising Void (0.4s + 0.2s/lv) and shreds threats nearby.' },
-    { id: 'aegis', icon: '❖', name: 'Umbral Aegis', costs: [450, 225, 330], desc: 'Tier 2+ launches wrap you in shadow: immune to enemy slowdowns for 1.2s per level.' },
+    { id: 'aegis', icon: '❖', name: 'Umbral Aegis', costs: [450, 225, 330], desc: 'Tier 3+ launches wrap you in shadow: immune to enemy slowdowns for 1.2s per level.' },
     { id: 'pulse', icon: '✧', name: 'Shard Pulse', costs: [360, 195, 300], desc: 'Every 8/6/4 purple shards bursts a pulse: pushes the Void back 7 wu, refills a dash and shreds threats.' },
-    { id: 'echo', icon: '∿', name: 'Echo Resonance', costs: [540, 270, 420], desc: 'Tier 2+ launches store an echo: your next tether starts with +0.3/0.6/0.9 tiers of charge.' },
+    { id: 'echo', icon: '∿', name: 'Echo Resonance', costs: [540, 270, 420], desc: 'Tier 3+ launches store an echo: your next tether starts with +0.3/0.6/0.9 tiers of charge.' },
     { id: 'phantom', icon: '⟁', name: 'Phantom Frame', costs: [630, 330, 510], desc: '+1 dash per tether per level; at Lv3 dashing grants 0.7s burst-through-everything.' },
   ];
   const PERKS = [
