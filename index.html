@@ -2953,7 +2953,6 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
             flashRGB = '214,186,255'; flash = Math.max(flash, 0.28);
             chroma = Math.max(chroma, 0.85); shake = Math.min(1, shake + 0.62);
             zoomKick = Math.min(zoomKick, -0.15);
-            hitstop = Math.max(hitstop, 0.05); slowmoTimer = Math.max(slowmoTimer, 0.14);
             Sound.thump(0.65); Sound.riser();
             vibrate([24, 20, 40, 20, 60]);
           } else Sound.riser();
@@ -2971,7 +2970,6 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
             flashRGB = '214,186,255'; flash = Math.max(flash, 0.42);
             chroma = Math.max(chroma, 1); shake = Math.min(1, shake + 0.9);
             zoomKick = Math.min(zoomKick, -0.2);
-            hitstop = Math.max(hitstop, 0.085); slowmoTimer = Math.max(slowmoTimer, 0.2);
             Sound.supernovaSfx(); Sound.thump(0.85); Sound.perfect(4);
             vibrate([30, 25, 45, 25, 90]);
           } else {
@@ -3026,7 +3024,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
           });
         }
         flashRGB = '255,238,190'; flash = Math.max(flash, 0.17);
-        shake = Math.min(1, shake + 0.3); hitstop = Math.max(hitstop, 0.028);
+        shake = Math.min(1, shake + 0.3);
         zoomKick = Math.min(zoomKick, -0.11);
         Sound.sonicBoom(perfectStreak);
         addComboEvent(0.34);
