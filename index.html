@@ -6836,7 +6836,6 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     streak: { text: n => `Hit ${n} Perfects in a row`, base: 2, step: 1, single: true },
     oasis: { text: n => `Visit ${n} Oasis worlds`, base: 2, step: 2 },
     dash: { text: n => `Air dash ${n} times`, base: 5, step: 3 },
-    bounce: { text: n => `Bounce off ${n} bumpers`, base: 3, step: 2 },
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
@@ -8070,7 +8069,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (genCount > 12 && genCount - lastWarpGen > 18 && roll < 0.1) {
       if (clear(x, midY, 3.9)) { warps.push({ x, y: midY }); lastWarpGen = genCount; }
     } else if (roll < 0.3) {
-      if (clear(x, midY, 2.2)) bumpers.push({ x, y: midY, hit: 0 });
+      // Pink bumpers removed — this roll slot stays empty.
     } else if (genCount > 10 && roll < 0.58) {
       if (clear(x, midY, 3.6)) mines.push({ x, bx: x, y: midY, phase: Math.random() * TAU });
     }
