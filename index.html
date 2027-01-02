@@ -3251,6 +3251,21 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         zoomKick = Math.min(zoomKick, -0.11);
         Sound.sonicBoom(perfectStreak);
         addComboEvent(0.34);
+        // Every 3rd consecutive PERFECT: Resonance bonus — score burst,
+        // extra shock rings and a pair of bonus shards.
+        if (perfectStreak >= 3 && perfectStreak % 3 === 0) {
+          const bonus = 100 * perfectStreak * mult;
+          score += bonus;
+          addPopup(player.x, player.y + 3.1, 'RESONANCE ×' + perfectStreak + ' +' + bonus, '#fff3c4', 1.5, true);
+          waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 8.5, life: 0.5, max: 0.5, color: '#fff3c4', w: 0.2 });
+          waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 5.5, life: 0.42, max: 0.42, color: '#ff9fe6', w: 0.13 });
+          for (let bs = 0; bs < 2; bs++) {
+            const sba = dirA + Math.PI * 0.5 + bs * Math.PI + (Math.random() - 0.5) * 0.6;
+            shards.push({ x: clamp(player.x + Math.cos(sba) * 2.2, -B + 0.6, B - 0.6), y: player.y + Math.sin(sba) * 2.2, phase: Math.random() * TAU, dead: false });
+          }
+          Sound.chime('mult', Math.min(10, 4 + perfectStreak));
+          vibrate([14, 20, 14, 20, 40]);
+        }
       } else {
         addPopup(player.x, player.y + 1.8, (wasSkim ? 'SOLAR SLING +' : 'SLINGSHOT +') + pct + '%', wasSkim ? '#ffe27a' : '#8ff7ff', 1.0, true);
       }
