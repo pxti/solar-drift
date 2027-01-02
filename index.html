@@ -2929,18 +2929,13 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     player.vx = -sn * orbitSpeed * orbitDir;
     player.vy = cs * orbitSpeed * orbitDir;
 
-    // Void Mode: ONLY a true tier-3 full charge (h.fullCharged, set when this
-    // tether's third charge tier completes) auto-releases — the instant the
-    // orbit stops looking down (vy >= 0) — never flung downward into the Void.
+    // Void Mode: at max charge you can keep spinning for as long as you like.
+    // Auto-release ONLY fires when the Rising Void is actually about to reach
+    // you; releaseTether() then aimbots the launch upward, never downward.
     if (challengeMode() && !h.spent && h.fullCharged) {
-      const spA = Math.hypot(player.vx, player.vy) || 1e-6;
-      if (player.vy / spA >= 0) {
-        // Aim the auto-launch mostly STRAIGHT UP (tiny sideways lean, keeping
-        // its sign) so it never sails sideways into a rail/wall.
-        const lean = clamp(player.vx / spA, -0.18, 0.18);
-        const up = Math.sqrt(Math.max(0.01, 1 - lean * lean));
-        player.vx = spA * lean;
-        player.vy = spA * up;
+      const gapV = player.y - doomY;
+      const imminent = gapV < Math.max(10, doomSpeedNow() * 0.35);
+      if (imminent) {
         latchLocked = true; // still holding? don't instantly re-latch after the auto launch
         releaseTether();
         return;
@@ -3143,6 +3138,13 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build); // flat kick scales in with hold time
       const k = sp / speed0;
       player.vx *= k; player.vy *= k;
+      // Max charge (T4) aimbot: letting go always sends you upward, never down.
+      if (chargedTier >= 4) {
+        const spA = Math.hypot(player.vx, player.vy) || 1e-6;
+        const lean = clamp(player.vx / spA, -0.36, 0.36);
+        player.vx = spA * lean;
+        player.vy = spA * Math.sqrt(Math.max(0.01, 1 - lean * lean));
+      }
       const pts = (perfect ? 150 * Math.min(5, perfectStreak) : wasSkim ? SKIM_SLING_SCORE : SLING_SCORE) * mult;
       score += pts;
       const pct = Math.round((boost - 1) * 100);
@@ -3385,8 +3387,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
           continue;
         }
       }
-      // CHALLENGE: every planet breaks under a sustained latch (2.2s of orbiting).
-      if (challengeMode() && tethered === h && h.kind !== 'cracked' && h.kind !== 'giant' && h.kind !== 'blackhole') {
+      // CHALLENGE: every planet breaks under a sustained latch — except while
+      // you're holding a max-charge tether (fullCharged), which you may spin
+      // as long as you like.
+      if (challengeMode() && tethered === h && h.kind !== 'cracked' && h.kind !== 'giant' && h.kind !== 'blackhole' && !(h.fullCharged && !h.spent)) {
         h.breakFuse = (h.breakFuse || 0) + dt;
         const remF = 1 - h.breakFuse / CHALLENGE_BREAK_TIME;
         const stage = remF > 0.65 ? 1 : remF > 0.35 ? 2 : remF > 0 ? 3 : 0;
@@ -5202,6 +5206,11 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       if (chargedTier > 0) boost *= CM[chargedTier];
       const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build);
       const k = sp / speed0; vx *= k; vy *= k;
+      if (chargedTier >= 4) {
+        const s2 = Math.hypot(vx, vy) || 1e-6;
+        const lean = clamp(vx / s2, -0.36, 0.36);
+        vx = s2 * lean; vy = s2 * Math.sqrt(Math.max(0.01, 1 - lean * lean));
+      }
     } else if (chargedTier > 0) {
       const csp = Math.min(hyperCapNow(), speed0 * CM[chargedTier] + 2);
       const k = csp / speed0; vx *= k; vy *= k;
