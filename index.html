@@ -1819,6 +1819,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   let nearCooldown = new Map();
   let doomY = DOOM_START_Y;
   let doomWarned = false;
+  let voidStallT = 0; // warp portal reward: seconds the Rising Void is held completely still
   let distantWorlds = [];
   let dustMotes = [];
   let shardsRun = 0;
@@ -3619,6 +3620,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   const giantFuseNow = () => challengeMode() ? GIANT_FUSE : GIANT_FUSE_NORMAL;
 
   function updateDoom(dt) {
+    // Warp portal reward: the Void is stalled completely (no rise, no catch-up,
+    // no consumption) for the duration of voidStallT.
+    if (voidStallT > 0) { voidStallT = Math.max(0, voidStallT - dt); return; }
     // Void Mode gives a 1 s headstart: the wall holds perfectly still (no rise,
     // no catch-up floor) while you get moving.
     if (challengeMode() && simTime < FREE_VOID_HEADSTART) return;
@@ -3956,7 +3960,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     nearCooldown.clear();
     shieldCharges = (!challengeMode() && upgrades.shield > 0) ? 1 : 0;
     bankCarry = 0; runBanked = 0; runBonus = 0;
-    doomY = DOOM_START_Y; doomWarned = false;
+    doomY = DOOM_START_Y; doomWarned = false; voidStallT = 0;
     genLast = null; genCount = 0;
     runFirstX = (Math.random() * 2 - 1) * 2.6;
     runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
@@ -5883,7 +5887,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
           hyperTimer: +hyperTimer.toFixed(2), goldTimer: +goldTimer.toFixed(2), chroma: +chroma.toFixed(2),
           multTier, tetherRange: +tetherRangeNow().toFixed(2), gates: gates.map(g => ({ x: +g.x.toFixed(2), y: +g.y.toFixed(2), used: g.used })),
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
-          doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned, giantFuse: +giantFuseNow().toFixed(2),
+          doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned, voidStall: +voidStallT.toFixed(2), giantFuse: +giantFuseNow().toFixed(2),
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length,
           blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
           op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
@@ -7257,7 +7261,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     burst(x, y, 22, ['#8ff7ff', '#d4acff', '#ffffff'], 3.4, 12, 0.75, 'comet');
     waves.push({ x, y, r0: 0.4, r1: 4.6, life: 0.5, max: 0.5, color: '#d4acff', w: 0.16 });
     zoomKick = Math.min(zoomKick, -0.14);
+    voidStallT = Math.max(voidStallT, 2.0); // wormhole stalls the Rising Void for 2s
     addPopup(x, y + 2.6, 'WARP JUMP!', '#d4acff', 1.8, true);
+    addPopup(x, y + 4.0, 'VOID STALLED — 2s', '#8ff7ff', 1.6, true);
     // Wormhole cutscene: ~1s of tunnel-rush, whiteout (hides the jump), exit burst.
     const dur = reduceMotion ? 0.45 : 0.95;
     const streaks = [];
