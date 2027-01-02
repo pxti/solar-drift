@@ -3128,7 +3128,9 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       prevCamYFast = cam.y;
       blurVecX = 0;
       blurVecY = camVelSmooth * baseScale * cam.zoom; // px/sec of background scroll (down-screen as camera climbs)
-    }
+      blurStepX = blurVecX * rawDt; // actual screen displacement this frame (px)
+      blurStepY = blurVecY * rawDt;
+    } else { blurStepX = 0; blurStepY = 0; }
     // Camera roll: lean into horizontal velocity so the world tilts with you.
     { const rollT = gameState === 'playing' ? clamp(-player.vx * 0.0016, -0.035, 0.035) : 0;
       camRoll = lerp(camRoll, rollT, 1 - Math.exp(-rawDt * 3)); }
@@ -4572,26 +4574,13 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
-    drawBackground(c);
-
-    // Background motion blur (velocity-gather, GPU-Gems style): taps trail
-    // BEHIND the scroll direction only, so leading edges stay sharp and
-    // features streak like an open shutter — no symmetric defocus halo.
-    captureBgFrame();
+    // Background pass: when motion blur is active the backdrop renders into
+    // a half-res buffer, gets shutter-true weighted directional blur, and is
+    // blitted back before the (always sharp) gameplay layer. Otherwise it
+    // draws straight to the screen at full resolution.
     const mba = motionBlurAlpha();
-    if (mba > 0 && bgPrevValid) {
-      const bvx = blurVecX / 60, bvy = blurVecY / 60; // px per 1/60s shutter step
-      c.save();
-      if (mba > 0.38) {
-        c.globalAlpha = mba * 0.1;
-        c.drawImage(bgPrevCv, -bvx * 3, -bvy * 3, W, H);
-      }
-      c.globalAlpha = mba * 0.18;
-      c.drawImage(bgPrevCv, -bvx * 2, -bvy * 2, W, H);
-      c.globalAlpha = mba * 0.3;
-      c.drawImage(bgPrevCv, -bvx, -bvy, W, H);
-      c.restore();
-    }
+    if (mba > 0) drawBlurredBackground(c, mba);
+    else { bgBlurSamples = 0; bgBlurLen = 0; drawBackground(c); }
 
     const rp = computeRenderPlayer();
     const sc = baseScale * cam.zoom;
@@ -4760,6 +4749,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned,
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
+          blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
           ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
@@ -5672,35 +5662,86 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   let skimTickT = 0;
   let prevCamYFast = 0, camVelSmooth = 0;
   let blurVecX = 0, blurVecY = 0; // screen-space scroll velocity (px/sec) for motion-blur taps
+  let blurStepX = 0, blurStepY = 0; // actual scroll displacement over the last frame (px)
   let speedTier = 0;
   let doomPulseT = 0;
   const prevCv = mkCanvas(2, 2), prevCtx = prevCv.getContext('2d');
   let prevFrameValid = false;
-  const bgPrevCv = mkCanvas(2, 2), bgPrevCtx = bgPrevCv.getContext('2d');
-  let bgPrevValid = false;
-  // Background-only snapshot for motion blur, taken right after
-  // drawBackground and BEFORE the gameplay layer — taps of this buffer can
-  // never smear planets, the probe, or UI (the old whole-frame feedback did).
-  function captureBgFrame() {
-    if (motionBlurAlpha() <= 0) return;
-    const pw = Math.max(2, Math.round(el.canvas.width * 0.6)), ph = Math.max(2, Math.round(el.canvas.height * 0.6));
-    if (bgPrevCv.width !== pw || bgPrevCv.height !== ph) { bgPrevCv.width = pw; bgPrevCv.height = ph; }
-    bgPrevCtx.setTransform(1, 0, 0, 1, 0, 0);
-    bgPrevCtx.globalCompositeOperation = 'source-over';
-    bgPrevCtx.globalAlpha = 1;
-    bgPrevCtx.drawImage(el.canvas, 0, 0, pw, ph);
-    bgPrevValid = true;
+  // Shutter-true directional background blur (Canvas2D velocity gather):
+  // 1. render the clean backdrop into a half-res buffer
+  // 2. pad it by edge replication so shifted taps never run out of pixels
+  // 3. average K uniformly weighted taps along the frame's real screen-space
+  //    scroll displacement (open-shutter integration, energy-preserving)
+  // 4. blit the blurred backdrop at full size; the gameplay layer stays sharp.
+  const BG_BLUR_SCALE = 0.5, BG_BLUR_PAD = 28, BG_BLUR_MAX = 26;
+  const bgCleanBuf = mkCanvas(2, 2), bgCleanCtx = bgCleanBuf.getContext('2d');
+  const bgPadBuf = mkCanvas(2, 2), bgPadCtx = bgPadBuf.getContext('2d');
+  const bgBlurBuf = mkCanvas(2, 2), bgBlurCtx = bgBlurBuf.getContext('2d');
+  let bgBlurSamples = 0, bgBlurLen = 0, bgBlurDx = 0, bgBlurDy = 0;
+
+  function drawBlurredBackground(c, mba) {
+    const s = BG_BLUR_SCALE;
+    const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
+    if (bgCleanBuf.width !== w || bgCleanBuf.height !== h) { bgCleanBuf.width = w; bgCleanBuf.height = h; }
+    // Clean backdrop at buffer resolution (drawBackground works in CSS-pixel coords).
+    bgCleanCtx.setTransform(w / W, 0, 0, h / H, 0, 0);
+    bgCleanCtx.globalAlpha = 1; bgCleanCtx.globalCompositeOperation = 'source-over'; bgCleanCtx.imageSmoothingEnabled = true;
+    drawBackground(bgCleanCtx);
+
+    // Open-shutter displacement over this frame: real scroll step × exposure boost.
+    const exposure = 1.12 + mba * 1.7;
+    const dx = clamp(blurStepX * exposure, -BG_BLUR_MAX, BG_BLUR_MAX);
+    const dy = clamp(blurStepY * exposure, -BG_BLUR_MAX, BG_BLUR_MAX);
+    const len = Math.hypot(dx, dy);
+    bgBlurDx = dx; bgBlurDy = dy; bgBlurLen = len;
+    c.imageSmoothingEnabled = true;
+    if (len < 0.7) { // no visible motion: single blit, zero taps
+      bgBlurSamples = 0;
+      c.drawImage(bgCleanBuf, 0, 0, w, h, 0, 0, W, H);
+      return;
+    }
+    const K = clamp(Math.ceil(len / 1.7) + 1, 3, 9);
+    bgBlurSamples = K;
+
+    // Padded copy: center + edge-replicated margins so shifted taps stay opaque.
+    const pad = Math.ceil(BG_BLUR_PAD * s);
+    const pw = w + pad * 2, ph = h + pad * 2;
+    if (bgPadBuf.width !== pw || bgPadBuf.height !== ph) { bgPadBuf.width = pw; bgPadBuf.height = ph; }
+    const p = bgPadCtx;
+    p.setTransform(1, 0, 0, 1, 0, 0); p.globalAlpha = 1; p.globalCompositeOperation = 'source-over';
+    p.imageSmoothingEnabled = true;
+    p.drawImage(bgCleanBuf, 0, 0, w, h, pad, pad, w, h);
+    p.drawImage(bgCleanBuf, 0, 0, w, 3, 0, 0, pw, pad);             // top margin
+    p.drawImage(bgCleanBuf, 0, h - 3, w, 3, 0, pad + h, pw, pad);   // bottom margin
+    p.drawImage(bgCleanBuf, 0, 0, 3, h, 0, pad, pad, h);            // left margin
+    p.drawImage(bgCleanBuf, w - 3, 0, 3, h, pad + w, pad, pad, h);  // right margin
+
+    // Weighted gather across the shutter interval: uniform box weights, sum = 1.
+    if (bgBlurBuf.width !== pw || bgBlurBuf.height !== ph) { bgBlurBuf.width = pw; bgBlurBuf.height = ph; }
+    const b = bgBlurCtx;
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
+    b.clearRect(0, 0, pw, ph);
+    b.globalCompositeOperation = 'lighter';
+    b.imageSmoothingEnabled = true;
+    b.globalAlpha = 1 / K;
+    for (let i = 0; i < K; i++) {
+      const t = i / (K - 1); // 0 = current frame … 1 = oldest sample inside the shutter
+      b.drawImage(bgPadBuf, dx * t * s, dy * t * s);
+    }
+    b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
+    c.drawImage(bgBlurBuf, pad, pad, w, h, 0, 0, W, H);
   }
 
   function motionBlurAlpha() {
     if (!meta.motionblur || reduceMotion || meta.quality === 'low' || autoScale < 1) return 0;
-    if (gameState === 'title') return 0.08;
+    if (gameState === 'title') return 0; // title uses the crisp full-res background path
     const sp = Math.hypot(player.vx, player.vy);
-    // Background shutter blur: driven mainly by camera scroll velocity
-    // (how fast the backdrop itself streams past), plus probe speed.
+    // Blur exposure: driven mainly by camera scroll velocity (how fast the
+    // backdrop itself streams past), plus probe speed.
     let a = 0.04 + clamp(Math.abs(camVelSmooth) / 28, 0, 1) * 0.34 + clamp((sp - 12) / 30, 0, 1) * 0.12;
     if (supernovaTimer > 0 || goldTimer > 0) a += 0.05;
-    return a < 0.08 ? 0 : clamp(a, 0, 0.5); // skip the full-screen passes when it'd be invisible
+    return a < 0.08 ? 0 : clamp(a, 0, 0.5); // skip the blur pipeline when it'd be invisible
   }
 
   function capturePrevFrame() {
