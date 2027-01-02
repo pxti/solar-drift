@@ -1892,6 +1892,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   let activePointers = new Set();
   let heldPrimary = new Set();
   let inputDown = false;
+  let latchLocked = false; // set after a Void full-charge auto-release: ignore held input until released
 
   // Keep the phone screen awake during a run (Screen Wake Lock API where
   // supported; silently no-ops elsewhere).
@@ -1929,6 +1930,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
   function syncInput() {
     inputDown = joyHeld || activePointers.size > 0 || heldPrimary.size > 0;
+    if (!inputDown) latchLocked = false;
   }
 
   function resetJoy() {
@@ -2303,9 +2305,14 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   // before you let go. Black holes always stay Void-colored. Supernova cores bounce too.
   function voidBounceOnly(h) {
     if (!challengeMode()) return false;
+    if (supernovaTimer > 0) return true;
+    // Superburst window (or a fully charged tether about to auto-release):
+    // every world, black holes included, becomes smashable.
+    if (fullBurstT > 0) return false;
+    if (tethered && !tethered.spent && (tethered.wound || 0) >= WOUND_PER_TIER * 3) return false;
     if (h.kind === 'blackhole') return true;
     const burstReady = breachCharges > 0 || predictedReleaseSpeed() >= BURST_SPEED;
-    return supernovaTimer > 0 || !burstReady;
+    return !burstReady;
   }
 
   // A binary system's two sub-bodies; every other kind is a single point.
@@ -2727,13 +2734,14 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     h.wound = (h.wound || 0) + Math.abs(omega) * dt * (challengeMode() ? 3.2 : 1); // Void Mode charges up WAY faster (beats the 2.2s break fuse); Normal stays 1×
     if (!h.charged && h.wound >= WOUND_PER_TIER) { h.charged = true; addPopup(player.x, player.y + 1.9, 'LAUNCH CHARGED', '#8dffb0', 1, true); Sound.beep(5); }
     else if (h.charged && !h.tier2Shown && h.wound >= WOUND_PER_TIER * 2) { h.tier2Shown = true; addPopup(player.x, player.y + 2.1, 'OVERCHARGED!', '#b6ff8d', 1.1, true); Sound.beep(6); }
-    else if (h.charged && !h.tier3Shown && h.wound >= WOUND_PER_TIER * 3) { h.tier3Shown = true; addPopup(player.x, player.y + 2.2, 'FULLY CHARGED!!', '#ffe27a', 1.3, true); Sound.beep(7); Sound.riser(); }
-    // Fully charged: the hold strains — rumble and gold flashes build with over-wind.
+    else if (h.charged && !h.tier3Shown && h.wound >= WOUND_PER_TIER * 3) { h.tier3Shown = true; addPopup(player.x, player.y + 2.2, 'FULLY CHARGED!!', challengeMode() ? '#eddcff' : '#ffe27a', 1.4, true); Sound.beep(7); Sound.riser(); }
+    // Fully charged: the hold strains — rumble and hot flashes build with over-wind.
     if (h.wound >= WOUND_PER_TIER * 3) {
       const overFrac = clamp((h.wound - WOUND_PER_TIER * 3) / (WOUND_PER_TIER * 2), 0, 1);
-      shake = Math.min(1, shake + dt * (0.5 + 1.6 * overFrac));
-      flashRGB = '255,214,120';
-      flash = Math.max(flash, (0.035 + 0.05 * overFrac) * (0.55 + 0.45 * Math.sin(time * 9)));
+      shake = Math.min(1, shake + dt * ((challengeMode() ? 0.9 : 0.5) + 2.0 * overFrac));
+      flashRGB = challengeMode() ? '214,186,255' : '255,214,120';
+      flash = Math.max(flash, ((challengeMode() ? 0.055 : 0.035) + 0.06 * overFrac) * (0.55 + 0.45 * Math.sin(time * 9)));
+      if (challengeMode()) chroma = Math.max(chroma, 0.25 + 0.55 * overFrac);
     }
     const cs = Math.cos(orbitAngle), sn = Math.sin(orbitAngle);
     const lp = latchPoint(h);
@@ -2742,6 +2750,29 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // Tangential velocity: v = ω·R·(−sinθ, cosθ)·dir.
     player.vx = -sn * orbitSpeed * orbitDir;
     player.vy = cs * orbitSpeed * orbitDir;
+
+    // Void Mode: full charge auto-releases the instant the orbit stops looking
+    // down (vy >= 0) — you are never flung downward into the Void.
+    if (challengeMode() && !h.spent && h.wound >= WOUND_PER_TIER * 3) {
+      const spA = Math.hypot(player.vx, player.vy) || 1e-6;
+      if (player.vy / spA >= 0) {
+        latchLocked = true; // still holding? don't instantly re-latch after the auto launch
+        releaseTether();
+        return;
+      }
+    }
+    // Supercharged sparks swirling off a fully-charged world.
+    if (challengeMode() && h.wound >= WOUND_PER_TIER * 3 && meta.particles && autoScale > 0.55 && Math.random() < dt * 50) {
+      const pc = latchPoint(h);
+      const a2 = Math.random() * TAU, rr = orbitR * (0.85 + Math.random() * 0.55);
+      particles.push({
+        x: pc.x + Math.cos(a2) * rr, y: pc.y + Math.sin(a2) * rr,
+        vx: -Math.sin(a2) * 3.4 + Math.cos(a2) * 1.2, vy: Math.cos(a2) * 3.4 + Math.sin(a2) * 1.2,
+        life: 0.45 + Math.random() * 0.4, max: 0.85, size: 0.055 + Math.random() * 0.06,
+        color: Math.random() < 0.45 ? '#ffffff' : (Math.random() < 0.5 ? '#e8d5ff' : '#8ff7ff'),
+        kind: 'spark', drag: 0.75,
+      });
+    }
 
     Sound.setHum(true, orbitSpeed);
 
@@ -2862,12 +2893,29 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       if (chargedTier > 0) {
         releasedFrom.spent = true;
         score += 120 * chargedTier * mult; track('charged');
-        addPopup(player.x, player.y + 3, chargedTier >= 3 ? 'SUPERCHARGED LAUNCH!!' : chargedTier === 2 ? 'OVERCHARGED LAUNCH!' : 'CHARGED LAUNCH', chargedTier >= 3 ? '#ffe27a' : '#8dffb0', 1.15, true);
+        addPopup(player.x, player.y + 3, chargedTier >= 3 ? 'SUPERCHARGED LAUNCH!!' : chargedTier === 2 ? 'OVERCHARGED LAUNCH!' : 'CHARGED LAUNCH', chargedTier >= 3 ? (challengeMode() ? '#eddcff' : '#ffe27a') : '#8dffb0', 1.15, true);
         if (chargedTier === 2) Sound.riser();
         if (chargedTier === 3) {
-          breachCharges = Math.min(2, breachCharges + 1);
-          addPopup(player.x, player.y + 1.5, 'BREACH READY — NEXT PLANET WON\u2019T STOP YOU', '#ffe27a', 1.3, true);
-          Sound.perfect(4); vibrate([20, 30, 20, 30, 50]);
+          if (challengeMode()) {
+            // Void Mode reward: SUPERBURST — bursts straight through everything.
+            fullBurstT = FULL_BURST_TIME;
+            addPopup(player.x, player.y + 4.3, 'SUPERBURST — SMASH THROUGH EVERYTHING!', '#eddcff', 1.7, true);
+            burst(player.x, player.y, 80, ['#ffffff', '#eddcff', '#c59bff', '#8ff7ff', '#ff9fe6'], 6, 22, 1.15, 'comet');
+            burst(player.x, player.y, 34, ['#8ff7ff', '#ffffff'], 3, 12, 1.3, 'spark');
+            waves.push({ x: player.x, y: player.y, r0: 0.6, r1: 11, life: 0.6, max: 0.6, color: '#eddcff', w: 0.26 });
+            waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 8, life: 0.5, max: 0.5, color: '#8ff7ff', w: 0.17 });
+            waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 5.5, life: 0.42, max: 0.42, color: '#ff9fe6', w: 0.12 });
+            flashRGB = '214,186,255'; flash = Math.max(flash, 0.42);
+            chroma = Math.max(chroma, 1); shake = Math.min(1, shake + 0.9);
+            zoomKick = Math.min(zoomKick, -0.2);
+            hitstop = Math.max(hitstop, 0.085); slowmoTimer = Math.max(slowmoTimer, 0.2);
+            Sound.supernovaSfx(); Sound.thump(0.85); Sound.perfect(4);
+            vibrate([30, 25, 45, 25, 90]);
+          } else {
+            breachCharges = Math.min(2, breachCharges + 1);
+            addPopup(player.x, player.y + 1.5, 'BREACH READY — NEXT PLANET WON\u2019T STOP YOU', '#ffe27a', 1.3, true);
+            Sound.perfect(4); vibrate([20, 30, 20, 30, 50]);
+          }
         }
       }
     }
@@ -2999,7 +3047,19 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       if (p.life <= 0) { popups[i] = popups[popups.length - 1]; popups.pop(); continue; }
       p.y += p.rise * dt;
     }
-    const pCap = challengeMode() ? 170 : (autoScale < 0.8 ? 180 : 420);
+    // SUPERBURST comet exhaust: violet-white plasma sparks streaming off the hull.
+    if (fullBurstT > 0 && gameState === 'playing' && meta.particles && autoScale > 0.55 && Math.random() < dt * 75) {
+      const ang = Math.atan2(player.vy, player.vx) + Math.PI + (Math.random() - 0.5) * 1.0;
+      const sp = 4 + Math.random() * 9;
+      particles.push({
+        x: player.x + (Math.random() - 0.5) * 0.4, y: player.y + (Math.random() - 0.5) * 0.4,
+        vx: Math.cos(ang) * sp + player.vx * 0.12, vy: Math.sin(ang) * sp + player.vy * 0.12,
+        life: 0.32 + Math.random() * 0.36, max: 0.68, size: 0.06 + Math.random() * 0.075,
+        color: Math.random() < 0.45 ? '#ffffff' : (Math.random() < 0.5 ? '#e8d5ff' : '#8ff7ff'),
+        kind: 'comet', drag: 1.3,
+      });
+    }
+    const pCap = challengeMode() ? 210 : (autoScale < 0.8 ? 180 : 420);
     if (particles.length > pCap) particles.splice(0, particles.length - pCap); // hard cap: bursts can't spiral fill cost
   }
 
@@ -3322,7 +3382,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   // Fully-charged breach: smash clean through a planet instead of dying.
   // The planet is destroyed, you emerge on the far side still flying fast,
   // briefly invulnerable — and the banked charge is spent.
-  function burstThrough(h, px, py, free = false) {
+  function burstThrough(h, px, py, free = false, overcharged = false) {
     if (!free) breachCharges--;
     h.dead = true;
     const effR = hazardEffR(h);
@@ -3338,24 +3398,45 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     invulnTimer = Math.max(invulnTimer, 0.85);
     hyperTimer = Math.max(hyperTimer, 0.7);
     goldTimer = Math.max(goldTimer, 0.7);
-    const pts = (free ? 600 : 1000) * mult;
-    score += pts;
-    addPopup(px, py + effR + 1.6, (free ? 'BURST THROUGH! +' : 'PLANET BREACHED! +') + pts, '#ffe27a', 1.4, true);
-    burst(px, py, 60, ['#ffe27a', '#ffb45c', '#ff5040', '#ffffff'], 5, 22, 1.1, 'comet');
-    burst(px, py, 26, ['#ffb45c', '#ff8a5c'], 2, 9, 1.3, 'ember');
-    waves.push({ x: px, y: py, r0: effR * 0.5, r1: effR + 4.5, life: 0.55, max: 0.55, color: '#ffb45c', w: 0.22 });
-    waves.push({ x: px, y: py, r0: effR * 0.2, r1: effR + 6, life: 0.7, max: 0.7, color: '#ffe27a', w: 0.1 });
-    shake = Math.min(1, shake + 0.75);
-    flashRGB = '255,190,110'; flash = Math.max(flash, 0.28);
-    hitstop = Math.max(hitstop, 0.055);
-    zoomKick = Math.min(zoomKick, -0.06);
-    chroma = Math.max(chroma, 0.7);
-    Sound.crunch();
-    Sound.explosion(1.2);
-    Sound.perfect(4);
-    vibrate([40, 30, 60]);
-    addComboEvent(0.4);
-    impactFx(px, py, '#ffb45c', 1.3);
+    if (overcharged) {
+      const pts = 1500 * mult;
+      score += pts;
+      fullBurstT = Math.min(FULL_BURST_TIME, fullBurstT + 0.3); // smashing extends the rampage a touch
+      addPopup(px, py + effR + 1.6, 'SUPERCHARGE SMASH! +' + pts, '#eddcff', 1.6, true);
+      burst(px, py, 92, ['#ffffff', '#eddcff', '#c59bff', '#8ff7ff', '#ff9fe6'], 6, 25, 1.2, 'comet');
+      burst(px, py, 38, ['#c59bff', '#8ff7ff', '#ffffff'], 3, 13, 1.45, 'spark');
+      waves.push({ x: px, y: py, r0: effR * 0.6, r1: effR + 8.5, life: 0.65, max: 0.65, color: '#eddcff', w: 0.28 });
+      waves.push({ x: px, y: py, r0: effR * 0.3, r1: effR + 6, life: 0.52, max: 0.52, color: '#8ff7ff', w: 0.16 });
+      waves.push({ x: px, y: py, r0: effR * 0.2, r1: effR + 4, life: 0.4, max: 0.4, color: '#ff9fe6', w: 0.1 });
+      shake = Math.min(1, shake + 0.9);
+      flashRGB = '215,190,255'; flash = Math.max(flash, 0.3);
+      hitstop = Math.max(hitstop, 0.075);
+      zoomKick = Math.min(zoomKick, -0.1);
+      chroma = Math.max(chroma, 1);
+      Sound.crunch(); Sound.explosion(1.35); Sound.perfect(4);
+      vibrate([30, 20, 50]);
+      addComboEvent(0.55);
+      impactFx(px, py, '#c59bff', 1.6);
+    } else {
+      const pts = (free ? 600 : 1000) * mult;
+      score += pts;
+      addPopup(px, py + effR + 1.6, (free ? 'BURST THROUGH! +' : 'PLANET BREACHED! +') + pts, '#ffe27a', 1.4, true);
+      burst(px, py, 60, ['#ffe27a', '#ffb45c', '#ff5040', '#ffffff'], 5, 22, 1.1, 'comet');
+      burst(px, py, 26, ['#ffb45c', '#ff8a5c'], 2, 9, 1.3, 'ember');
+      waves.push({ x: px, y: py, r0: effR * 0.5, r1: effR + 4.5, life: 0.55, max: 0.55, color: '#ffb45c', w: 0.22 });
+      waves.push({ x: px, y: py, r0: effR * 0.2, r1: effR + 6, life: 0.7, max: 0.7, color: '#ffe27a', w: 0.1 });
+      shake = Math.min(1, shake + 0.75);
+      flashRGB = '255,190,110'; flash = Math.max(flash, 0.28);
+      hitstop = Math.max(hitstop, 0.055);
+      zoomKick = Math.min(zoomKick, -0.06);
+      chroma = Math.max(chroma, 0.7);
+      Sound.crunch();
+      Sound.explosion(1.2);
+      Sound.perfect(4);
+      vibrate([40, 30, 60]);
+      addComboEvent(0.4);
+      impactFx(px, py, '#ffb45c', 1.3);
+    }
     hazards = hazards.filter(o => !o.dead);
   }
 
@@ -3418,6 +3499,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
         for (const p of bodyPoints(h)) {
           const d = Math.hypot(p.x - player.x, p.y - player.y);
           if (d < effR + PLAYER_R) {
+            // SUPERBURST (Void full-charge launch): plow straight through
+            // EVERYTHING — planets, giants, binaries, black holes — never bounce.
+            if (fullBurstT > 0 && challengeMode()) { burstThrough(h, p.x, p.y, true, true); return; }
             if (supernovaTimer > 0) {
               // Invincible: bounce off the core instead of dying.
               const nx = (player.x - p.x) / (d || 1), ny = (player.y - p.y) / (d || 1);
@@ -3597,6 +3681,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     if (hyperTimer > 0) hyperTimer = Math.max(0, hyperTimer - dt);
     if (goldTimer > 0) goldTimer = Math.max(0, goldTimer - dt);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+    if (fullBurstT > 0) fullBurstT = Math.max(0, fullBurstT - dt);
     // Normal mode: dash recharges on a flat 2 s cooldown (no tether reset there).
     // Void mode never ticks a dash timer — its dash resets on every tether.
     if (!challengeMode() && dashes < 1) {
@@ -3618,7 +3703,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       if (tethered) {
         if (!inputDown) releaseTether();
         else updateOrbit(dt);
-      } else if (inputDown && latchCooldown <= 0) {
+      } else if (inputDown && latchCooldown <= 0 && !latchLocked) {
         // A held press that outlasts the tap window is a latch, not a dash.
         if (holdDashPending && performance.now() - pressAt > DASH_TAP_MS) holdDashPending = false;
         if (!holdDashPending && tryLatch()) updateOrbit(dt);
@@ -3848,7 +3933,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
     pickups = []; meteors = []; comets = []; seekers = []; darters = []; snipers = []; bolts = []; buffs = {}; perks = {}; runDone = [];
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
-    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; dashChargeT = 0; lastReleaseAt = -9999; breachCharges = 0; perfGrace = 0; slowTime = 0;
+    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; dashChargeT = 0; lastReleaseAt = -9999; breachCharges = 0; fullBurstT = 0; latchLocked = false; perfGrace = 0; slowTime = 0;
     if (warpSeq) { warpSeq = null; document.body.classList.remove('warping'); }
     eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = modeBestAlt();
     seekerTimer = 6; darterTimer = 5; sniperTimer = 9; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
@@ -4556,31 +4641,58 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
     if (tethered === h && !h.spent && h.wound) {
       const ct = clamp(Math.floor(h.wound / WOUND_PER_TIER), 0, 3);
-      c.strokeStyle = ct >= 3 ? '#ffe27a' : '#8dffb0';
+      const vd = challengeMode();
+      c.strokeStyle = ct >= 3 ? (vd ? '#eddcff' : '#ffe27a') : '#8dffb0';
       c.lineWidth = lw(2.4 + ct * 1.3);
       c.beginPath(); c.arc(x, y, R + 0.35, Math.PI / 2, Math.PI / 2 - TAU * Math.min(1, h.wound / WOUND_PER_TIER), true); c.stroke();
       if (ct >= 2) { // tier halo: second ring fills toward the next tier
-        c.strokeStyle = ct >= 3 ? 'rgba(255,226,122,.55)' : 'rgba(182,255,141,.4)';
+        c.strokeStyle = ct >= 3 ? (vd ? 'rgba(226,200,255,.62)' : 'rgba(255,226,122,.55)') : 'rgba(182,255,141,.4)';
         c.lineWidth = lw(1.6);
         c.beginPath(); c.arc(x, y, R + 0.85, Math.PI / 2, Math.PI / 2 - TAU * clamp((h.wound - WOUND_PER_TIER * ct) / WOUND_PER_TIER, 0, 1), true); c.stroke();
       }
-      if (ct >= 3) { // FULLY CHARGED: strains hotter the longer you over-wind
+      if (ct >= 3) { // FULLY CHARGED: blazing supercharge halo, shock pulses, spokes & corona
         const of = clamp((h.wound - WOUND_PER_TIER * 3) / (WOUND_PER_TIER * 2), 0, 1);
-        const pulse = 0.6 + 0.4 * Math.sin(time * (9 + 7 * of));
+        const pulse = 0.6 + 0.4 * Math.sin(time * (10 + 8 * of));
+        const cA = vd ? '226,200,255' : '255,226,122';
+        const cB = vd ? '143,247,255' : '255,252,230';
         c.save();
         c.globalCompositeOperation = 'lighter';
-        c.strokeStyle = `rgba(255,226,122,${(0.65 + 0.35 * of) * pulse})`;
-        c.lineWidth = lw(3.6 + 2.2 * of);
-        c.beginPath(); c.arc(x, y, R + 1.3 + pulse * (0.14 + 0.3 * of), 0, TAU); c.stroke();
-        // White-hot rim strobing at full strain.
-        c.strokeStyle = `rgba(255,252,230,${(0.3 + 0.6 * of) * pulse})`;
-        c.lineWidth = lw(1.6 + 1.6 * of);
+        // wide soft corona
+        c.globalAlpha = 0.38 + 0.3 * pulse;
+        c.drawImage(GLOW.fever, x - R * 3.4, y - R * 3.4, R * 6.8, R * 6.8);
+        c.drawImage(GLOW.probe, x - R * 2.6, y - R * 2.6, R * 5.2, R * 5.2);
+        c.globalAlpha = 1;
+        // thick halo + white-hot rim
+        c.strokeStyle = `rgba(${cA},${(0.7 + 0.3 * of) * pulse})`;
+        c.lineWidth = lw(4.4 + 2.6 * of);
+        c.beginPath(); c.arc(x, y, R + 1.3 + pulse * (0.18 + 0.34 * of), 0, TAU); c.stroke();
+        c.strokeStyle = `rgba(${cB},${(0.35 + 0.6 * of) * pulse})`;
+        c.lineWidth = lw(1.8 + 1.8 * of);
         c.beginPath(); c.arc(x, y, R * 0.99, 0, TAU); c.stroke();
-        c.strokeStyle = `rgba(255,240,180,${(0.45 + 0.4 * of) * pulse})`;
-        c.lineWidth = lw(2 + 1.5 * of);
-        c.setLineDash([lw(6), lw(5)]); c.lineDashOffset = -time * lw(34 + 40 * of);
+        // dashed charge orbit
+        c.strokeStyle = `rgba(${cA},${(0.55 + 0.4 * of) * pulse})`;
+        c.lineWidth = lw(2.4 + 1.8 * of);
+        c.setLineDash([lw(7), lw(5)]); c.lineDashOffset = -time * lw(40 + 50 * of);
         c.beginPath(); c.arc(x, y, orbitR, 0, TAU); c.stroke();
         c.setLineDash([]);
+        // expanding shock pulses racing outward
+        for (let k2 = 0; k2 < 2; k2++) {
+          const ph = (time * (1.5 + 0.8 * of) + k2 * 0.5) % 1;
+          const rr = R + 0.9 + ph * (2.2 + 1.8 * of);
+          c.strokeStyle = `rgba(${cA},${(1 - ph) * (0.55 + 0.35 * pulse)})`;
+          c.lineWidth = lw(3.4 * (1 - ph) + 0.8);
+          c.beginPath(); c.arc(x, y, rr, 0, TAU); c.stroke();
+        }
+        // radiant spokes
+        c.lineCap = 'round';
+        const spoke = 14;
+        for (let si = 0; si < spoke; si++) {
+          const sa = time * 2.2 + si * TAU / spoke;
+          const r0 = R + 1.5 + 0.25 * Math.sin(time * 14 + si * 2.1), r1 = r0 + 0.45 + 0.45 * pulse + 0.6 * of;
+          c.strokeStyle = `rgba(${cB},${(0.4 + 0.45 * pulse) * (0.5 + 0.5 * Math.sin(time * 10 + si))})`;
+          c.lineWidth = lw(2 + 1.2 * of);
+          c.beginPath(); c.moveTo(x + Math.cos(sa) * r0, y + Math.sin(sa) * r0); c.lineTo(x + Math.cos(sa) * r1, y + Math.sin(sa) * r1); c.stroke();
+        }
         c.restore();
       }
     }
@@ -4978,6 +5090,34 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       c.save();
       c.globalCompositeOperation = 'lighter';
       c.globalAlpha = 0.5; c.drawImage(GLOW.fever, -3.2, -3.2, 6.4, 6.4);
+      c.restore();
+    }
+    // SUPERBURST aura (Void full-charge launch): blazing plasma shell, twin
+    // counter-rotating energy rings and radiating spokes while it lasts.
+    if (fullBurstT > 0) {
+      const fbPulse = 0.65 + 0.35 * Math.sin(time * 22);
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 0.5 + 0.35 * fbPulse;
+      c.drawImage(GLOW.fever, -4.4, -4.4, 8.8, 8.8);
+      c.globalAlpha = 0.55;
+      c.drawImage(GLOW.probe, -3.3, -3.3, 6.6, 6.6);
+      c.globalAlpha = 1;
+      c.save(); c.rotate(time * 4.2);
+      c.strokeStyle = `rgba(232,213,255,${(0.75 * fbPulse).toFixed(3)})`; c.lineWidth = lw(2.6);
+      c.setLineDash([lw(9), lw(5)]); c.beginPath(); c.arc(0, 0, 1.55, 0, TAU); c.stroke();
+      c.setLineDash([]); c.restore();
+      c.save(); c.rotate(-time * 3.1);
+      c.strokeStyle = `rgba(143,247,255,${(0.6 * fbPulse).toFixed(3)})`; c.lineWidth = lw(1.8);
+      c.beginPath(); c.arc(0, 0, 2.1, 0.4, 2.2); c.stroke();
+      c.beginPath(); c.arc(0, 0, 2.1, 3.5, 5.3); c.stroke();
+      c.restore();
+      c.strokeStyle = `rgba(255,255,255,${(0.55 + 0.35 * fbPulse).toFixed(3)})`; c.lineWidth = lw(1.6); c.lineCap = 'round';
+      for (let fi = 0; fi < 8; fi++) {
+        const fa = time * 2.4 + fi * TAU / 8;
+        const fr0 = 1.35 + 0.15 * Math.sin(time * 16 + fi), fr1 = fr0 + 0.55 + 0.35 * Math.sin(time * 11 + fi * 2);
+        c.beginPath(); c.moveTo(Math.cos(fa) * fr0, Math.sin(fa) * fr0); c.lineTo(Math.cos(fa) * fr1, Math.sin(fa) * fr1); c.stroke();
+      }
       c.restore();
     }
 
@@ -5719,6 +5859,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
           blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
           op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
           warp: warpSeq ? { p: +((warpSeq.t / warpSeq.dur).toFixed(2)), t: +warpSeq.t.toFixed(2), dur: warpSeq.dur } : null,
+          fullBurstT: +fullBurstT.toFixed(2), latchLocked,
           ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, max: 1, cool: challengeMode() ? 0 : DASH_COOLDOWN, t: +dashChargeT.toFixed(2), breach: breachCharges, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
@@ -6261,6 +6402,15 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
   function hitHazardObject(x, y, reason) {
     if (invulnTimer > 0 || supernovaTimer > 0) return;
+    if (challengeMode() && fullBurstT > 0) {
+      // SUPERBURST smashes enemy objects aside without slowing you.
+      const pts = 250 * mult; score += pts;
+      burst(x, y, 30, ['#ffffff', '#eddcff', '#c59bff', '#8ff7ff'], 4, 15, 0.7, 'comet');
+      waves.push({ x, y, r0: 0.3, r1: 3.6, life: 0.4, max: 0.4, color: '#eddcff', w: 0.13 });
+      addPopup(x, y + 1.4, 'SMASHED +' + pts, '#eddcff', 1.0, true);
+      Sound.thump(0.5);
+      return;
+    }
     if (challengeMode()) {
       // Void mode: enemies can't kill, but contact saps your momentum just
       // like the wall does (keep 70% of entry speed, 6 wu/s floor, 48 cap).
@@ -6784,7 +6934,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       let cdKey, cls, html;
       if (charged) {
         cdKey = 'fullcharged'; cls = 'full';
-        html = `★ FULLY CHARGED — RELEASE! <span class="bar"><i style="width:100%"></i></span>`;
+        html = challengeMode()
+          ? `★ FULL CHARGE — SUPERBURST! <span class="bar"><i style="width:100%"></i></span>`
+          : `★ FULLY CHARGED — RELEASE! <span class="bar"><i style="width:100%"></i></span>`;
       } else if (ready) {
         cdKey = 'ready'; cls = 'ready';
         html = `DASH READY <span class="bar"><i style="width:100%"></i></span>`;
@@ -6914,6 +7066,11 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   let warpSeq = null; // active wormhole cutscene ({ t, dur, exitSfx, streaks, ... })
   let pressAt = 0, holdDashPending = false, dashDir = 0, dashChargeT = 0;
   let breachCharges = 0; // banked by fully-charged launches; next planet impact bursts through it
+  // Void Mode supercharged launch: a fully charged release grants a timed
+  // SUPERBURST window that smashes straight through every world (even black
+  // holes) without bouncing.
+  const FULL_BURST_TIME = 2.6;
+  let fullBurstT = 0;
   let calmT = 0, calmTier = 0, calmBeepT = 0; // uninterrupted-rising tension clock
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
   // Dash economy: always a single air dash charge.
