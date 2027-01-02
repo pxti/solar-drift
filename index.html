@@ -930,6 +930,47 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
 body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
 body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
+/* ═══ Living menus & screen transitions ═══ */
+#titleScreen .title-aurora{position:absolute;inset:-22%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse 38% 46% at 22% 28%,rgba(255,150,58,.22),transparent 66%),
+    radial-gradient(ellipse 44% 48% at 80% 66%,rgba(120,170,255,.15),transparent 66%),
+    radial-gradient(ellipse 30% 38% at 62% 18%,rgba(255,90,200,.1),transparent 70%);
+  filter:blur(8px);animation:auroraDrift 15s ease-in-out infinite alternate;will-change:transform}
+body[data-mode="challenge"] #titleScreen .title-aurora{
+  background:
+    radial-gradient(ellipse 40% 48% at 24% 30%,rgba(150,90,255,.26),transparent 66%),
+    radial-gradient(ellipse 40% 46% at 78% 68%,rgba(90,150,255,.14),transparent 66%),
+    radial-gradient(ellipse 30% 36% at 60% 15%,rgba(255,90,210,.08),transparent 70%)}
+@keyframes auroraDrift{0%{transform:translate3d(-3%,-2%,0) scale(1.04) rotate(-2deg)}100%{transform:translate3d(3%,2%,0) scale(1.12) rotate(2deg)}}
+.title-kicker i{animation:kickerBeam 2.6s ease-in-out infinite}
+@keyframes kickerBeam{50%{opacity:.45;transform:scaleX(.7)}}
+.title-side i{animation:sideBeam 3.4s ease-in-out infinite}
+@keyframes sideBeam{50%{opacity:.35}}
+.title-side b{animation:sideGlow 3.4s ease-in-out infinite}
+@keyframes sideGlow{50%{text-shadow:0 0 14px rgba(255,180,58,.6)}}
+body[data-mode="challenge"] .title-side b{animation-name:sideGlowV}
+@keyframes sideGlowV{50%{text-shadow:0 0 14px rgba(190,150,255,.65)}}
+@keyframes sideIn{from{opacity:0;transform:translate(18px,-50%) rotate(180deg)}to{opacity:1;transform:translate(0,-50%) rotate(180deg)}}
+body[data-state="title"] #titleScreen>div:nth-child(2){animation:fadeUp .6s cubic-bezier(.2,.9,.3,1) both}
+body[data-state="title"] #titleScreen .stack{animation:fadeUp .6s .14s cubic-bezier(.2,.9,.3,1) both}
+body[data-state="title"] #titleScreen .rank{animation:fadeUp .55s .2s both}
+body[data-state="title"] #titleScreen .title-side{animation:sideIn .8s .3s both}
+body[data-state="title"] #titleScreen .keys{animation:fadeUp .6s .42s both}
+body[data-state="over"] #overScreen .card{animation:cardIn .42s cubic-bezier(.2,1.3,.3,1) both}
+body[data-state="paused"] #pauseScreen .card{animation:cardIn .34s cubic-bezier(.2,1.3,.3,1) both}
+.rank-badge{animation:badgePulse 3.8s ease-in-out infinite}
+@keyframes badgePulse{50%{box-shadow:0 0 18px rgba(255,180,58,.36),inset 0 1px 0 rgba(255,255,255,.25)}}
+body[data-mode="challenge"] .rank-badge{animation-name:badgePulseV}
+@keyframes badgePulseV{50%{box-shadow:0 0 18px rgba(190,150,255,.42),inset 0 1px 0 rgba(255,255,255,.25)}}
+.mode-badge{animation:badgeBlink 3.2s ease-in-out infinite}
+@keyframes badgeBlink{50%{box-shadow:0 0 16px rgba(181,140,255,.45),inset 0 0 12px rgba(181,140,255,.18)}}
+@media (prefers-reduced-motion:reduce){
+  #titleScreen .title-aurora,.title-kicker i,.title-side i,.title-side b,.rank-badge,.mode-badge{animation:none!important}
+  body[data-state="title"] #titleScreen>div:nth-child(2),body[data-state="title"] #titleScreen .stack,
+  body[data-state="title"] #titleScreen .rank,body[data-state="title"] #titleScreen .title-side,
+  body[data-state="title"] #titleScreen .keys,body[data-state="over"] #overScreen .card,body[data-state="paused"] #pauseScreen .card{animation:none!important}
+}
 /* ═══ Proper analog speedometer, bottom-left ═══ */
 #speedo{position:absolute;z-index:5;left:max(14px,env(safe-area-inset-left,0px));bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px));width:clamp(108px,13.5vmin,136px);margin:0;text-align:center;pointer-events:none;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45));transition:opacity .25s}
 #speedo .spd-dial{display:block;width:100%;height:auto;overflow:visible}
@@ -975,7 +1016,7 @@ button:focus-visible{outline:2px solid var(--solar);outline-offset:2px}
 .cta:hover{letter-spacing:.27em;transition:transform .12s,filter .15s,box-shadow .2s,letter-spacing .25s ease}
 .skin-btn.sel{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 0 16px rgba(255,190,100,.28)}
 ::selection{background:rgba(255,196,92,.34);color:#fff8e8}
-#titleScreen .title-side{animation:fadeUp .8s .3s both}
+#titleScreen .title-side{transform:translateY(-50%) rotate(180deg)}
 #titleScreen .keys{animation:fadeUp .6s .42s both}
 #titleScreen .rank{animation:fadeUp .55s .22s both}
 .upg-btn b,.skin-btn,.nav button,.ghost{will-change:transform}
@@ -1068,6 +1109,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   </div>
 
   <section id="titleScreen" class="screen" aria-label="Title screen">
+    <div class="title-aurora" aria-hidden="true"></div>
     <div><div class="title-kicker"><i></i><span>Orbital slingshot · Flight deck 07</span></div><h1><span>Solar</span><em>Drift</em></h1><p class="tagline">Hold to tether. Release to fly. Outrun the Void.</p></div>
     <div class="stack">
       <div class="rank chip" id="rankTitle"></div>
