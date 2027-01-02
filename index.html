@@ -1825,7 +1825,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   let doomY = DOOM_START_Y;
   let doomWarned = false;
   let voidStallT = 0; // warp portal reward: seconds the Rising Void is held completely still
-  let doomSurgeMul = 1, doomSurgeTarget = 1, doomSurgeT = 2.2; // erratic predatory pacing of the Void
+  let doomSurgeMul = 1; // smooth organic speed drift of the rising Void (never linear)
   let distantWorlds = [];
   let dustMotes = [];
   let shardsRun = 0;
@@ -3643,28 +3643,13 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // no catch-up floor) while you get moving.
     if (challengeMode() && simTime < FREE_VOID_HEADSTART) return;
 
-    // Erratic, predatory pacing: sudden aggressive surges (it lunges for you)
-    // and unsettling crawls/lulls (it pretends to relent), never predictable.
-    doomSurgeT -= dt;
-    if (doomSurgeT <= 0) {
-      const r = Math.random();
-      if (r < 0.36) {
-        doomSurgeTarget = 1.32 + Math.random() * 0.48;       // lunge (short, gentler)
-        doomSurgeT = 0.45 + Math.random() * 0.5;
-        if (challengeMode()) {
-          const visibleNow = doomY > cam.y - viewHNow() * 0.7;
-          if (visibleNow) { shake = Math.min(1, shake + 0.1); Sound.doomPulse(0.8); }
-          flashRGB = '150,60,230'; flash = Math.max(flash, 0.04);
-        }
-      } else if (r < 0.72) {
-        doomSurgeTarget = 0.34 + Math.random() * 0.28;       // creepy lull
-        doomSurgeT = 1.2 + Math.random() * 1.6;
-      } else {
-        doomSurgeTarget = 0.9 + Math.random() * 0.28;        // uneasy drift
-        doomSurgeT = 1.2 + Math.random() * 2.2;
-      }
-    }
-    doomSurgeMul += (doomSurgeTarget - doomSurgeMul) * Math.min(1, dt * (doomSurgeTarget > doomSurgeMul ? 3.6 : 2.4));
+    // Organic, non-linear pacing: the Void breathes — its climb swells and
+    // eases smoothly over time (summed slow waves), never a flat constant
+    // rate and never sudden jumps. Fully dodgeable: no lunges.
+    doomSurgeMul = 1
+      + 0.18 * Math.sin(simTime * 0.55 + 0.7)
+      + 0.10 * Math.sin(simTime * 1.13 + 2.1)
+      + 0.05 * Math.sin(simTime * 2.37 + 4.3);
     // Never let the Void fall hopelessly far behind: the pressure stays on.
     doomY = Math.max(doomY + doomSpeedNow() * dt, maxAlt - 48);
 
@@ -3999,7 +3984,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     nearCooldown.clear();
     shieldCharges = (!challengeMode() && upgrades.shield > 0) ? 1 : 0;
     bankCarry = 0; runBanked = 0; runBonus = 0;
-    doomY = DOOM_START_Y; doomWarned = false; voidStallT = 0; doomSurgeMul = 1; doomSurgeTarget = 1; doomSurgeT = 2.2;
+    doomY = DOOM_START_Y; doomWarned = false; voidStallT = 0; doomSurgeMul = 1;
     genLast = null; genCount = 0;
     runFirstX = (Math.random() * 2 - 1) * 2.6;
     runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
@@ -5774,7 +5759,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // second/offscreen void effect.
     if (topScreen > H) return;
 
-    const surge = clamp((doomSurgeMul - 0.65) / 1.5, 0, 1);
+    const surge = clamp((doomSurgeMul - 0.7) / 0.6, 0, 1);
     const step = 26;
     const edgeY = x => topScreen
       + Math.sin(x * 0.018 + time * (2.6 + 2.2 * surge)) * (7 + 7 * surge)
