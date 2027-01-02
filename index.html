@@ -2003,6 +2003,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     { id: 'seraph', name: 'Solar Seraph', reqAlt: 9000, cost: 0, shape: 'seraph' },
     { id: 'wraith', name: 'Wraith Husk', reqAlt: 999999, cost: 300, shape: 'wraith' },
     { id: 'mech', name: 'Ironclad', reqAlt: 14000, cost: 0, shape: 'mech' },
+    { id: 'aurora', name: 'Aurora Drift', reqAlt: 18000, cost: 0 },
   ];
   const tetherRangeNow = () => TETHER_RANGE + 0.38 * (upgrades.magnet || 0) + 0.7 * pk('reach');
   const comboWindow = () => COMBO_WINDOW + 2 * pk('combo');
@@ -5434,6 +5435,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (selectedSkin === 'seraph') { if (ageT < 0.5) return lerpRgb([255, 246, 210], [255, 200, 110], ageT * 2); return lerpRgb([255, 200, 110], [255, 150, 220], (ageT - 0.5) * 2); }
     if (selectedSkin === 'wraith') { if (ageT < 0.5) return lerpRgb([190, 150, 255], [110, 60, 220], ageT * 2); return lerpRgb([110, 60, 220], [36, 12, 84], (ageT - 0.5) * 2); }
     if (selectedSkin === 'mech') { if (ageT < 0.5) return lerpRgb([255, 195, 125], [255, 110, 60], ageT * 2); return lerpRgb([255, 110, 60], [170, 64, 40], (ageT - 0.5) * 2); }
+    if (selectedSkin === 'aurora') { if (ageT < 0.5) return lerpRgb([120, 255, 220], [90, 180, 255], ageT * 2); return lerpRgb([90, 180, 255], [255, 110, 230], (ageT - 0.5) * 2); }
     if (selectedSkin === 'gold') {
       if (ageT < 0.5) return lerpRgb([255, 240, 170], [255, 170, 70], ageT * 2);
       return lerpRgb([255, 170, 70], [255, 90, 170], (ageT - 0.5) * 2);
@@ -5785,6 +5787,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       hg.addColorStop(0, '#2a1052'); hg.addColorStop(0.45, '#7b3ff0'); hg.addColorStop(1, '#c9a6ff');
     } else if (selectedSkin === 'mech') {
       hg.addColorStop(0, '#3a3f4c'); hg.addColorStop(0.45, '#8a93a6'); hg.addColorStop(1, '#ffb347');
+    } else if (selectedSkin === 'aurora') {
+      hg.addColorStop(0, '#1f8f9a'); hg.addColorStop(0.45, '#5fe6d8'); hg.addColorStop(1, '#ffd9ff');
     } else {
       hg.addColorStop(0, '#5b6cff'); hg.addColorStop(0.45, '#7df4ff'); hg.addColorStop(1, '#ffffff');
     }
