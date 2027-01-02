@@ -7868,7 +7868,9 @@ document.addEventListener('pointerdown', e => {
         comets.splice(i, 1);
         const n = 15 * (1 + pk('double'));
         const banked = creditBank(n); shardsRun += n; score += 750 * mult; track('shards', n);
-        addPopup(player.x, player.y + 2, `COMET CAUGHT +${banked} ◆`, '#ffe27a', 1.4, true);
+        buffs.frenzy = Math.max(buffs.frenzy || 0, 2.6); // brief comet fever
+        addPopup(player.x, player.y + 2, `COMET CAUGHT +${banked} ${challengeMode() ? '✧' : '◆'} · FEVER!`, '#ffe27a', 1.4, true);
+        waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 5.2, life: 0.45, max: 0.45, color: '#ffe27a', w: 0.16 });
         burst(player.x, player.y, 40, ['#ffe27a', '#ffffff'], 4, 16, 0.9, 'comet');
         addComboEvent(0.4);
       } else if (Math.abs(m.x) > B + 3) comets.splice(i, 1);
