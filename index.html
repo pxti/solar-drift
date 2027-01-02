@@ -930,6 +930,17 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 body[data-mode="challenge"] .touch-joy.active{border-color:rgba(220,200,255,.66);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.34),0 0 22px rgba(180,150,255,.34)}
 body[data-mode="challenge"] .touch-joy.left{border-color:rgba(190,240,255,.68);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),-8px 0 20px rgba(150,230,255,.24),0 0 22px rgba(180,150,255,.3)}
 body[data-mode="challenge"] .touch-joy.right{border-color:rgba(214,174,255,.72);box-shadow:inset 0 1px 2px rgba(255,255,255,.5),8px 0 20px rgba(200,150,255,.26),0 0 22px rgba(180,150,255,.3)}
+/* ═══ Guide modal ═══ */
+.nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;width:100%}
+.guide-card{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);animation:fadeUp .4s both}
+.guide-card:nth-child(2){animation-delay:.03s}.guide-card:nth-child(3){animation-delay:.06s}.guide-card:nth-child(4){animation-delay:.09s}
+.guide-card:nth-child(5){animation-delay:.12s}.guide-card:nth-child(6){animation-delay:.15s}.guide-card:nth-child(7){animation-delay:.18s}.guide-card:nth-child(8){animation-delay:.21s}
+.guide-card b{display:block;font:800 15px/1.15 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--solar2);margin-bottom:4px}
+.guide-card span{display:block;font:500 11.5px/1.45 var(--body);color:var(--dim)}
+body[data-mode="challenge"] .guide-card b{color:var(--solar2)}
+@media (max-width:460px){.nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.guide-card{animation:none!important}}
 /* ═══ Button ripple + micro-animations ═══ */
 button{position:relative}
 button:not(.cta){overflow:hidden}
@@ -1127,7 +1138,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       <div class="rank chip" id="rankTitle"></div>
       <div style="width:100%"><div class="mode-row" role="group" aria-label="Game mode"><button type="button" data-mode="normal" id="modeNormal">NORMAL</button><button type="button" data-mode="challenge" id="modeChallenge">VOID MODE</button></div><div id="modeDesc" class="mode-desc" style="margin-top:6px" aria-live="polite"></div><div id="modeBest" class="label" style="margin-top:5px;letter-spacing:.2em;color:rgba(255,226,122,.85)"></div></div>
       <button type="button" class="cta" data-act="play">LAUNCH</button>
-      <div class="nav"><button type="button" data-open="hangar">Hangar</button><button type="button" data-open="missions">Missions</button><button type="button" data-open="codex">Codex</button></div>
+      <div class="nav"><button type="button" data-open="hangar">Hangar</button><button type="button" data-open="missions">Missions</button><button type="button" data-open="codex">Codex</button><button type="button" data-open="guide">Guide</button></div>
       <div class="keys">CLICK / SPACE to launch · P pause · M sound</div>
     </div>
     <div class="title-side" aria-hidden="true"><span>Orbital slingshot program</span><i></i><b>Flight deck 07</b></div>
@@ -7000,6 +7011,17 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       body.innerHTML = modeNote + hangarHtml();
     } else if (modalKind === 'missions') {
       body.innerHTML = (challengeMode() ? '<div class="mode-panel-note">Missions advance in Normal mode only. Void Mode is practice.</div>' : '') + meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
+    } else if (modalKind === 'guide') {
+      body.innerHTML = `<div class="guide-grid">
+        <div class="guide-card"><b>Fly</b><span>Hold Space / mouse / touch to tether a world. Swing around it, then release to slingshot. Quick-tap to dash. Stay near worlds to grab stars and charge the chain.</span></div>
+        <div class="guide-card"><b>Perfect releases</b><span>Let go when your tangent points nearly straight up (the golden sweet-spot arc on the orbit). Tight ~15° window: bigger launch, chain bonus, sonic boom.</span></div>
+        <div class="guide-card"><b>Charge tiers</b><span>One full spin = one tier. T3 = Overcharged (Turbo Burst in Void, always Perfect). T4 = Fully Charged: Superburst in Void, auto-aims your launch upward. Hold max charge safely until the Void closes in.</span></div>
+        <div class="guide-card"><b>Normal Mode</b><span>Full hazards, energy drain, shields and boons. Boons arrive every 1,500 m of climb; hangar upgrades and ✦ OP upgrades apply here.</span></div>
+        <div class="guide-card"><b>Void Mode</b><span>Only the Rising Void kills. Every tether breaks a world after 3.5 s (paused at max charge). Dash resets each tether. Normal boons and OP upgrades are off; purple shards become ✧ Void Shards for Void Arts in the Hangar.</span></div>
+        <div class="guide-card"><b>The Void</b><span>Climbs continuously and accelerates over time, when you fly slowly, and when it is off-screen. Grazing a wormhole stalls it 2 s. Shard Pulse and Rift Dash can push it back.</span></div>
+        <div class="guide-card"><b>Snacks &amp; power-ups</b><span>Floating glass beacons: Shield, Magnet, Time Warp, Shard Frenzy, Void Pushback and Nova Burst (screen-clearing shockwave). Shards chain your multiplier ×1 → ×25.</span></div>
+        <div class="guide-card"><b>Hazards</b><span>Meteors, mines, seeker drones, darters, snipers, pulsar beams and black holes. Red light means danger; burst through worlds above 3,024 km/h or with a charged launch.</span></div>
+      </div>`;
     } else if (modalKind === 'settings') {
       const row = (id, name, on) => `<button type="button" class="ghost toggle" style="width:100%" data-set="${id}"><span>${name}</span><span class="sw ${on ? 'on' : 'off'}">${on ? 'ON' : 'OFF'}</span></button>`;
       body.innerHTML = row('sound', 'Sound', !muted) + row('music', 'Music', meta.music) + row('shake', 'Screen shake', meta.shake) + row('bloom', 'Glow effects', meta.bloom) + row('motionblur', 'Motion blur', meta.motionblur) + row('haptics', 'Haptics', meta.haptics) + row('particles', 'Particles', meta.particles) + row('trails', 'Trails', meta.trails) + row('flash', 'Flash FX', meta.flash) + row('speedfx', 'Speed FX', meta.speedfx) + row('joy', 'Mobile joystick', meta.joy !== false) + `<div class="ghost toggle slider-row"><span>Master volume</span><input type="range" min="0" max="100" step="1" value="${meta.masterVol ?? 80}" data-vol="master" aria-label="Master volume"><b>${meta.masterVol ?? 80}%</b></div>` + `<div class="ghost toggle slider-row"><span>Music volume</span><input type="range" min="0" max="100" step="1" value="${meta.musicVol}" data-vol="music" aria-label="Music volume"><b>${meta.musicVol}%</b></div>` + `<button type="button" class="ghost toggle" style="width:100%" data-set="quality"><span>Graphics</span><span class="sw q">${meta.quality.toUpperCase()}</span></button>`;
