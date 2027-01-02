@@ -2271,6 +2271,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // Let keyboard-focused mute button keep native Space/Enter activation.
     if (isUiButton(e.target)) return;
     e.preventDefault();
+    if (gameState === 'pvp' && pvp && pvp.phase === 'between') { if (!e.repeat) pvpBeginTurn(); return; }
     if (warpSeq) {
       if (gameState === 'ready' && !e.repeat) handleFreshPress();
       return; // cutscene locks the tether/dash controls
@@ -4467,6 +4468,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   function pvpRenderCard(html) {
     const c = $('pvpCard'); if (c) c.innerHTML = html;
     const sc = $('pvpScreen'); if (sc) sc.setAttribute('aria-hidden', 'false');
+    // Auto-focus the primary action so Space/Enter starts the turn/match.
+    const primary = c && c.querySelector('[data-pvpact="go"], [data-pvpact="rematch"]');
+    if (primary) setTimeout(() => { try { primary.focus({ preventScroll: true }); } catch (_) {} }, 30);
   }
   function pvpShowIntro(msg, sub) {
     if (!pvp) return;
@@ -4499,10 +4503,11 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   function startPvp(mode) {
     closeModal();
     Sound.init();
+    const prevChallenge = pvp ? pvp.prevChallenge : !!meta.challenge;
     meta.challenge = mode === 'lives';
     paintMode();
     saveMeta();
-    pvp = { mode, lives: [3, 3], round: 1, turn: 0, target: 2500, p1Alt: 0, p2Alt: 0, p1Time: 0, p2Time: 0, p1Score: 0, p2Score: 0, winner: -1, phase: 'between' };
+    pvp = { mode, prevChallenge, lives: [3, 3], round: 1, turn: 0, target: 2500, p1Alt: 0, p2Alt: 0, p1Time: 0, p2Time: 0, p1Score: 0, p2Score: 0, winner: -1, phase: 'between' };
     pvpShowIntro('', mode === 'lives'
       ? 'Survive the Rising Void. P1 runs first, then P2. Whoever dies first loses a life; first to lose all 3 lives loses the match.'
       : 'Climb in Normal Mode. Reach 2,500 m to win instantly. P1 runs first, then P2. If neither reaches it, the higher climb wins.');
@@ -4554,7 +4559,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     Sound.chime('mult', 10); Sound.perfect(4);
   }
   function exitPvp() {
+    const prev = pvp ? pvp.prevChallenge : undefined;
     pvp = null;
+    if (prev !== undefined) { meta.challenge = prev; saveMeta(); }
     closeModal();
     resetRun();
     setState('title');
