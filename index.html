@@ -3799,6 +3799,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     darters = darters.filter(d => { if (!inR(d.x, d.y)) return true; kill(d.x, d.y); return false; });
     snipers = snipers.filter(s => { if (!inR(s.x, s.y)) return true; kill(s.x, s.y); return false; });
     bolts = bolts.filter(b => { if (!inR(b.x, b.y)) return true; kill(b.x, b.y); return false; });
+    wardens = wardens.filter(w => { if (!inR(w.x, w.y)) return true; kill(w.x, w.y); return false; });
     if (killed > 0) {
       const pts = 60 * mult * killed;
       score += pts;
@@ -4492,7 +4493,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     genLast = null; genCount = 0;
     runFirstX = (Math.random() * 2 - 1) * 2.6;
     runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
-    pickups = []; meteors = []; comets = []; seekers = []; darters = []; snipers = []; bolts = []; buffs = {}; perks = {}; runDone = [];
+    pickups = []; meteors = []; comets = []; seekers = []; darters = []; snipers = []; wardens = []; bolts = []; buffs = {}; perks = {}; runDone = []; wardenTimer = 15;
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
     bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; dashChargeT = 0; lastReleaseAt = -9999; breachCharges = 0; fullBurstT = 0; fullBurstMax = FULL_BURST_TIME; latchLocked = false; perfGrace = 0; slowTime = 0;
     if (warpSeq) { warpSeq = null; document.body.classList.remove('warping'); }
@@ -6513,6 +6514,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     for (const sk of seekers) near = Math.min(near, Math.hypot(sk.x - player.x, sk.y - player.y));
     for (const dn of darters) if (dn.warn <= 0) near = Math.min(near, Math.hypot(dn.x - player.x, dn.y - player.y));
     for (const sn of snipers) if (sn.warn <= 0) near = Math.min(near, Math.hypot(sn.x - player.x, sn.y - player.y));
+    for (const wd of wardens) if (wd.warn <= 0) near = Math.min(near, Math.hypot(wd.x - player.x, wd.y - player.y));
     for (const b of bolts) near = Math.min(near, Math.hypot(b.x - player.x, b.y - player.y));
     for (const m of mines) near = Math.min(near, Math.hypot(m.x - player.x, m.y - player.y));
     if (near > 7) return;
@@ -7401,7 +7403,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         <div class="guide-card"><b>Void Mode</b><span>Only the Rising Void kills. Every tether breaks a world after 3.5 s (paused at max charge). Dash resets each tether. Normal boons and OP upgrades are off; purple shards become ✧ Void Shards for Void Arts in the Hangar.</span></div>
         <div class="guide-card"><b>The Void</b><span>Climbs continuously and accelerates over time, when you fly slowly, and when it is off-screen. Grazing a wormhole stalls it 2 s. Shard Pulse and Rift Dash can push it back.</span></div>
         <div class="guide-card"><b>Snacks &amp; power-ups</b><span>Floating glass beacons: Shield, Magnet, Time Warp, Shard Frenzy, Void Pushback and Nova Burst (screen-clearing shockwave). Shards chain your multiplier ×1 → ×25.</span></div>
-        <div class="guide-card"><b>Hazards</b><span>Meteors, mines, seeker drones, darters, snipers, pulsar beams and black holes. Red light means danger; burst through worlds above 3,024 km/h or with a charged launch.</span></div>
+        <div class="guide-card"><b>Hazards</b><span>Meteors, mines, seeker drones, darters, snipers, Wardens (radial bolt bursts), pulsar beams and black holes. Red light means danger; burst through worlds above 3,024 km/h or with a charged launch.</span></div>
         <div class="guide-card"><b>PvP Duels</b><span>Local 2-player from the title screen's PVP button: Void Duel (3 lives each, whoever dies first loses a life, first to lose 3 loses) and Sky Race (Normal Mode, first to climb 2,500 m wins). Boons and OP upgrades are disabled for fairness.</span></div>
         <div class="guide-card"><b>Events &amp; streaks</b><span>Shard Blossoms, Gravity Storms (1.75× gravity), meteor showers and golden comets appear mid-run. Every 5 rapid shards or 3 close calls pay bonuses; every 3rd PERFECT triggers Resonance. Reaching ×25 starts OVERDRIVE.</span></div>
       </div>`;
@@ -7524,7 +7526,7 @@ document.addEventListener('pointerdown', e => {
     repel: { icon: '▲', color: '#8dffb0', name: 'VOID PUSHBACK', time: 0 },
     nova: { icon: '✹', color: '#ff9f43', name: 'NOVA BURST', time: 0 },
   };
-  let pickups = [], meteors = [], comets = [], seekers = [], darters = [], snipers = [], bolts = [], buffs = {}, eventTimer = 18, perfectStreak = 0;
+  let pickups = [], meteors = [], comets = [], seekers = [], darters = [], snipers = [], wardens = [], bolts = [], buffs = {}, eventTimer = 18, perfectStreak = 0, wardenTimer = 15;
   let seekerTimer = 9, showerT = 0, showerSpawnT = 0, darterTimer = 8, sniperTimer = 12;
   const buffOn = id => (buffs[id] || 0) > 0;
 
@@ -7811,6 +7813,38 @@ document.addEventListener('pointerdown', e => {
       if (Math.random() < dt * (challengeMode() ? 15 : 36)) particles.push({ x: b.x, y: b.y, vx: -b.vx * 0.15, vy: -b.vy * 0.15, life: 0.3, max: 0.3, size: 0.07, color: '#ff5040', kind: 'ember', drag: 1 });
       if (Math.hypot(b.x - player.x, b.y - player.y) < 0.55 + PLAYER_R) { bolts.splice(i, 1); hitHazardObject(b.x, b.y, 'SHOT DOWN BY A SNIPER'); if (gameState !== 'playing') return; continue; }
       if (b.life <= 0 || Math.abs(b.x) > B + 5 || b.y < doomY - 2) bolts.splice(i, 1);
+    }
+    // Wardens: stationary spiked sentinels that fire radial bolt bursts.
+    wardenTimer -= dt;
+    if (altM > 1600 && wardenTimer <= 0 && wardens.length < (challengeMode() ? 2 : 2)) {
+      wardenTimer = (13 + Math.random() * 7) * freq;
+      const wsd = Math.random() < 0.5 ? -1 : 1;
+      wardens.push({ x: wsd * clamp(2.2 + Math.random() * (B - 4), 1, B - 1.5), y: player.y + viewHNow() * (0.22 + Math.random() * 0.14), warn: 1.25, fireT: 1.8, age: 0, spin: Math.random() * TAU });
+      addPopup(player.x, player.y + 2.7, 'WARDEN DEPLOYED!', '#ff7a6a', 1.4, true);
+      Sound.warn();
+    }
+    for (let i = wardens.length - 1; i >= 0; i--) {
+      const wd = wardens[i];
+      wd.age += dt;
+      if (wd.warn > 0) {
+        wd.warn -= dt;
+        if (Math.random() < dt * 14) particles.push({ x: wd.x + (Math.random() - 0.5) * 1.8, y: wd.y + (Math.random() - 0.5) * 1.8, vx: 0, vy: 0.7, life: 0.4, max: 0.4, size: 0.07, color: '#ff7a6a', kind: 'ember', drag: 0.8 });
+        continue;
+      }
+      wd.spin += dt * 2.1;
+      wd.fireT -= dt;
+      if (wd.fireT <= 0 && Math.abs(wd.y - player.y) < 26) {
+        wd.fireT = 2.5 + Math.random() * 0.6;
+        for (let bi = 0; bi < 8; bi++) {
+          const ba = wd.spin + bi / 8 * TAU;
+          bolts.push({ x: wd.x + Math.cos(ba) * 0.9, y: wd.y + Math.sin(ba) * 0.9, vx: Math.cos(ba) * 25, vy: Math.sin(ba) * 25, life: 3 });
+        }
+        burst(wd.x, wd.y, 16, ['#ff7a6a', '#ffffff'], 3, 10, 0.5, 'spark');
+        waves.push({ x: wd.x, y: wd.y, r0: 0.4, r1: 2.8, life: 0.34, max: 0.34, color: '#ff7a6a', w: 0.12 });
+        Sound.zap();
+      }
+      if (Math.hypot(wd.x - player.x, wd.y - player.y) < 0.95 + PLAYER_R) { wardens.splice(i, 1); hitHazardObject(wd.x, wd.y, 'CRUSHED BY A WARDEN'); if (gameState !== 'playing') return; continue; }
+      if (wd.age > 14 || wd.y < doomY - 2) wardens.splice(i, 1);
     }
     for (let i = meteors.length - 1; i >= 0; i--) {
       const m = meteors[i];
@@ -8154,6 +8188,32 @@ document.addEventListener('pointerdown', e => {
           c.strokeStyle = `rgba(255,55,45,${(0.08 + 0.22 * laserK).toFixed(3)})`; c.lineWidth = lw(1.0 + 0.7 * laserK); c.setLineDash([lw(6), lw(5)]);
           c.beginPath(); c.moveTo(1.5, 0); c.lineTo(1.5 + Math.hypot(player.x - sn.x, player.y - sn.y), 0); c.stroke(); c.setLineDash([]);
         }
+      }
+      c.restore();
+    }
+    for (const wd of wardens) {
+      drawThreatAura(c, wd.x, wd.y, 1.0, lw, 1);
+      c.save(); c.translate(wd.x, wd.y);
+      if (wd.warn > 0) {
+        const wa = 0.4 + 0.55 * Math.abs(Math.sin(time * 11));
+        c.strokeStyle = `rgba(255,70,58,${wa})`; c.lineWidth = lw(2.6);
+        c.beginPath(); c.arc(0, 0, 1.05, 0, TAU); c.stroke();
+        c.save(); c.rotate(time * 3.5); c.setLineDash([lw(7), lw(5)]);
+        c.beginPath(); c.arc(0, 0, 0.72, 0, TAU); c.stroke(); c.setLineDash([]); c.restore();
+      } else {
+        c.save(); c.rotate(wd.spin);
+        c.strokeStyle = 'rgba(255,70,54,.96)'; c.lineWidth = lw(2.6); c.lineJoin = 'round';
+        c.beginPath();
+        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, rr = i % 2 ? 0.46 : 0.92; const px = Math.cos(a) * rr, py = Math.sin(a) * rr; i ? c.lineTo(px, py) : c.moveTo(px, py); }
+        c.closePath(); c.stroke();
+        c.fillStyle = 'rgba(255,115,84,.22)'; c.fill();
+        c.fillStyle = (wd.fireT < 0.55 ? '#ffe6dd' : '#ff6a52');
+        c.beginPath(); c.arc(0, 0, 0.26 + 0.05 * Math.sin(time * 12), 0, TAU); c.fill();
+        c.restore();
+        // Charge arc showing time to next radial burst.
+        const ch = clamp(1 - wd.fireT / 2.5, 0, 1);
+        c.strokeStyle = `rgba(255,200,170,${(0.45 + 0.4 * ch).toFixed(3)})`; c.lineWidth = lw(2);
+        c.beginPath(); c.arc(0, 0, 1.18, -Math.PI / 2, -Math.PI / 2 + TAU * ch); c.stroke();
       }
       c.restore();
     }
