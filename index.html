@@ -3731,13 +3731,13 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   // lethal planet events are explosions: a latched cracked world shattering
   // under you, or a red giant's supernova blast.
   // Void mode: the side Void bounces you back into the playfield and takes a
-  // 30% cut of your momentum (light slow — 6 wu/s floor, 48 wu/s cap).
+  // 14% cut of your momentum (light slow — 6 wu/s floor, 58 wu/s cap).
   function bounceOffRail() {
     const side = player.x >= 0 ? 1 : -1;
     const entrySp = Math.hypot(player.vx, player.vy);
     player.x = side * (B - 0.15);
     if (Math.sign(player.vx) === side || player.vx === 0) player.vx = -side * Math.max(Math.abs(player.vx), 8);
-    const keepSp = clamp(entrySp * 0.7, 6, 48);
+    const keepSp = clamp(entrySp * 0.86, 6, 58); // softer wall bounce: lose only 14% speed
     const spNow = Math.hypot(player.vx, player.vy);
     if (spNow > 0) { player.vx *= keepSp / spNow; player.vy *= keepSp / spNow; }
     impactFx(side * B, player.y, '#b45cff', clamp(entrySp / 34, 0.45, 1.15));
@@ -3878,7 +3878,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // Void Mode: the Void is the only killer and never plateaus — on top of
     // its ×7 base it keeps accelerating with run time (doubling every ~45s),
     // so free runs always come to a head fast.
-    if (challengeMode()) return raw * 7 * voidRampNow() * ward * doomSurgeMul * offMul * hunt;
+    if (challengeMode()) return raw * 7 * 0.85 * voidRampNow() * ward * doomSurgeMul * offMul * hunt; // 15% slower Void
     return Math.min(raw, 7) * ward * doomSurgeMul * offMul * hunt;
   }
 
