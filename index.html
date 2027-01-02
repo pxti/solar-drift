@@ -4178,8 +4178,12 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       // would slip below the screen, hold the camera low so the probe rides
       // higher and the wall's edge stays visible at the bottom of the view.
       if (challengeMode() && gameState === 'playing') {
-        const maxCamY = doomY + 0.5 * vh - vh * 0.07;
-        if (targetY > maxCamY) targetY = maxCamY;
+        // Hold camera low to keep the wall in frame, but NEVER let the probe
+        // climb past the top of the screen: the player stays in view always,
+        // and the wall simply slips out when you outrun it.
+        const wallCapY = doomY + 0.5 * vh - vh * 0.07;
+        const playerKeepY = player.y - 0.2 * vh; // cam must stay >= this → probe below ~70% screen height
+        if (targetY > wallCapY && wallCapY >= playerKeepY) targetY = wallCapY;
       }
       cam.y = damp(cam.y, targetY, 6.5, dt);
     }
