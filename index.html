@@ -1102,7 +1102,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   const FLUX_DECAY = 0.055;              // flux lost per second while not skimming
   const MULT_TIERS = [1, 2, 5, 10, 25];
   const MAX_MULT = 25;
-  const PERFECT_UP_RATIO = 0.93;         // released tangent this close to vertical = Perfect window
+  const PERFECT_UP_RATIO = 0.965;        // released tangent this close to vertical = Perfect window (~15° cone, tighter)
   const PERFECT_BOOST = 1.2;             // extra multiplier on top of the slingshot boost
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
@@ -4748,10 +4748,10 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     c.lineCap = 'round';
     c.strokeStyle = `rgba(255,226,122,${0.22 * pulse})`;
     c.lineWidth = lw(7);
-    c.beginPath(); c.arc(lp.x, lp.y, orbitR, pc - 0.55, pc + 0.55); c.stroke();
+    c.beginPath(); c.arc(lp.x, lp.y, orbitR, pc - 0.46, pc + 0.46); c.stroke();
     c.strokeStyle = `rgba(255,240,180,${0.95 * pulse})`;
     c.lineWidth = lw(2.2);
-    c.beginPath(); c.arc(lp.x, lp.y, orbitR, pc - 0.32, pc + 0.32); c.stroke();
+    c.beginPath(); c.arc(lp.x, lp.y, orbitR, pc - 0.26, pc + 0.26); c.stroke();
     // Up chevrons at the sweet spot.
     const upX = lp.x + Math.cos(pc) * (orbitR + 0.75);
     const upY = lp.y + Math.sin(pc) * (orbitR + 0.75);
