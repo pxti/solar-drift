@@ -2145,11 +2145,52 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   let joyPointer = -1, joyHeld = false, joyFired = false, joyStartX = 0, joyStartY = 0, joyMax = 28;
   let lastJoyNoDash = null;
   let joyDir = 0; // -1 pulled left, +1 pulled right, 0 neutral: directional pull overrides tether
+  let padHold = false, padPrev = { dash: false, start: false };
 
   function syncInput() {
     // A directional pull cancels the tether hold: pulling = dash, releasing the stick = tether again.
-    inputDown = (joyHeld && joyDir === 0) || activePointers.size > 0 || heldPrimary.size > 0;
+    inputDown = (joyHeld && joyDir === 0) || activePointers.size > 0 || heldPrimary.size > 0 || padHold;
     if (!inputDown) latchLocked = false;
+  }
+
+  // Gamepad support: hold A/RT = tether, release = launch; B/X/LT = dash;
+  // Start = pause/resume, or start a PvP turn / run.
+  function pollGamepad() {
+    let gp = null;
+    try {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (const p of pads || []) if (p && p.connected) { gp = p; break; }
+    } catch (_) {}
+    if (!gp) {
+      if (padHold) { padHold = false; syncInput(); }
+      padPrev.dash = padPrev.start = false;
+      return;
+    }
+    const b = gp.buttons || [];
+    const pr = i => !!(b[i] && (b[i].pressed || b[i].value > 0.5));
+    const holdNow = pr(0) || pr(7);
+    const dashNow = pr(1) || pr(2) || pr(6);
+    const startNow = pr(9);
+    if (holdNow !== padHold) {
+      padHold = holdNow;
+      if (padHold) { Sound.init(); handleFreshPress(); }
+      syncInput();
+    }
+    if (dashNow && !padPrev.dash) {
+      if ((gameState === 'playing' && !warpSeq && !tethered && dashes >= 1)) {
+        const ax = gp.axes && gp.axes.length ? gp.axes[0] : 0;
+        dashDir = Math.abs(ax) > 0.35 ? (ax < 0 ? -1 : 1) : 0;
+        doDash();
+      } else if (gameState === 'pvp' && pvp && pvp.phase === 'between') pvpBeginTurn();
+      else if (gameState === 'title' || (gameState === 'dead' && deadTime > 0.7)) startGame();
+    }
+    if (startNow && !padPrev.start) {
+      if (gameState === 'playing') pauseGame();
+      else if (gameState === 'paused') resumeGame();
+      else if (gameState === 'pvp' && pvp && pvp.phase === 'between') pvpBeginTurn();
+      else if (gameState === 'title') startGame();
+    }
+    padPrev.dash = dashNow; padPrev.start = startNow;
   }
 
   function resetJoy() {
@@ -2296,6 +2337,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     activePointers.clear();
     heldPrimary.clear();
     holdDashPending = false;
+    padHold = false;
     resetJoy();
     syncInput();
   }
@@ -6661,6 +6703,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   function frame(now) {
     requestAnimationFrame(frame);
     if (wakeLockWanted !== (gameState === 'playing')) setWakeLock(gameState === 'playing');
+    pollGamepad();
     if (!lastTime) lastTime = now;
     let dt = (now - lastTime) / 1000;
     lastTime = now;
@@ -6751,7 +6794,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const keysEl = document.querySelector('#titleScreen .keys');
     if (keysEl) keysEl.textContent = coarse
       ? 'HOLD joystick to tether · PULL ←/→ to dash'
-      : 'CLICK / SPACE to launch · P pause · M sound';
+      : 'SPACE / CLICK / gamepad A to launch · P pause · M sound';
     prevHud.best = -1; // force HUD BEST to repaint for the new mode's record
     refreshHudSafe(); // mode badge / desc can change the HUD cluster height
   }
@@ -7271,7 +7314,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       body.innerHTML = (challengeMode() ? '<div class="mode-panel-note">Missions advance in Normal mode only. Void Mode is practice.</div>' : '') + meta.missions.map(missionHtml).join('') + `<div class="label">${meta.done} completed · rewards grow as you go</div>`;
     } else if (modalKind === 'guide') {
       body.innerHTML = `<div class="guide-grid">
-        <div class="guide-card"><b>Fly</b><span>Hold Space / mouse / touch to tether a world. Swing around it, then release to slingshot. Quick-tap to dash. Stay near worlds to grab stars and charge the chain.</span></div>
+        <div class="guide-card"><b>Fly</b><span>Hold Space / mouse / touch / gamepad A to tether a world. Swing around it, then release to slingshot. Quick-tap or gamepad B to dash; Start pauses. Stay near worlds to grab stars and charge the chain.</span></div>
         <div class="guide-card"><b>Perfect releases</b><span>Let go when your tangent points nearly straight up (the golden sweet-spot arc on the orbit). Tight ~15° window: bigger launch, chain bonus, sonic boom.</span></div>
         <div class="guide-card"><b>Charge tiers</b><span>One full spin = one tier. T3 = Overcharged (Turbo Burst in Void, always Perfect). T4 = Fully Charged: Superburst in Void, auto-aims your launch upward. Hold max charge safely until the Void closes in.</span></div>
         <div class="guide-card"><b>Normal Mode</b><span>Full hazards, energy drain, shields and boons. Boons arrive every 1,500 m of climb; hangar upgrades and ✦ OP upgrades apply here.</span></div>
