@@ -835,7 +835,7 @@ body.warping #perkRail{opacity:0}
   const PERFECT_BOOST = 1.16;            // extra multiplier on top of the slingshot boost
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
-  const HYPER_CAP = 145;                 // speed cap while HYPER (after Perfect / Boost Gate / charged launch)
+  const HYPER_CAP = 96;                  // Void Mode turbo ceiling at run start (after Perfect / Boost Gate / charged launch); Normal uses NORMAL_SOFT_CAP * 1.45
   const CRACKED_FUSE = 0.62;             // seconds of orbiting before a Cracked planet shatters into shards
   const WOUND_PER_TIER = TAU;            // orbit angle (1 revolution) per charge tier — full charge at 3 revolutions
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
@@ -1617,13 +1617,16 @@ body.warping #perkRail{opacity:0}
   const tetherRangeNow = () => TETHER_RANGE + 0.38 * (upgrades.magnet || 0) + 0.7 * pk('reach');
   const comboWindow = () => COMBO_WINDOW + 2 * pk('combo');
   const shieldMaxNow = () => upgrades.shield > 0 ? 1 + Math.floor(upgrades.shield / 2) : 0;
-  // Void Mode: the same clock that accelerates the Void (doubling every 45s)
-  // also lifts the soft speed cap and the launch/dash/gate ceiling, so you can
-  // keep outrunning it as the run heats up. Normal mode caps stay fixed.
+  // Void Mode: the Void itself accelerates on its own 45s clock (doubling),
+  // while the player's speed caps climb much more gently — +40% over 2 minutes,
+  // then capped — so top speed stays controllable and the Void gains ground.
   const VOID_RAMP_S = 45;
-  const voidRampNow = () => 1 + simTime / VOID_RAMP_S;
-  const maxSpeedNow = () => (challengeMode() ? MAX_SPEED * voidRampNow() : NORMAL_SOFT_CAP); // soft cap ALWAYS bleeds toward the mode cap (HYPER no longer bypasses it)
-  const hyperCapNow = () => challengeMode() ? HYPER_CAP * voidRampNow() : NORMAL_SOFT_CAP * 1.45; // launch/dash/gate ceiling: Void 145×ramp, Normal ~80 wu/s
+  const voidRampNow = () => 1 + simTime / VOID_RAMP_S; // Rising Void acceleration clock
+  const VOID_SPEED_RAMP_S = 120;           // player speed-cap ramp: +40% over 120s, capped
+  const VOID_SPEED_RAMP_MAX = 1.4;
+  const voidSpeedRampNow = () => 1 + Math.min(simTime / VOID_SPEED_RAMP_S, VOID_SPEED_RAMP_MAX - 1);
+  const maxSpeedNow = () => (challengeMode() ? MAX_SPEED * voidSpeedRampNow() : NORMAL_SOFT_CAP); // soft cap ALWAYS bleeds toward the mode cap (HYPER no longer bypasses it)
+  const hyperCapNow = () => challengeMode() ? HYPER_CAP * voidSpeedRampNow() : NORMAL_SOFT_CAP * 1.45; // launch/dash/gate ceiling: Void 96→134 max, Normal ~80 wu/s
   let maxAlt = 0;
   let maxMult = 1;
   let launches = 0;
@@ -3614,7 +3617,7 @@ body.warping #perkRail{opacity:0}
     const spdNow = predictedReleaseSpeed();
     const kmh = Math.round(spdNow * METERS_PER_UNIT * 3.6);
     setText(el.speedVal, kmh.toLocaleString('en-US') + ' km/h');
-    const capSp = maxSpeedNow(); // live cap: Normal 4,000 fixed; Void starts at 5,000 and ramps with the Void
+    const capSp = maxSpeedNow(); // live cap: Normal 4,000 fixed; Void 5,000 → 7,000 max (+40% over 2 min)
     const capKmh = capSp * METERS_PER_UNIT * 3.6;
     el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / capSp, 0, 1).toFixed(3) + ')';
     el.speedo.classList.toggle('hi', kmh >= capKmh * 0.9);
@@ -5360,7 +5363,7 @@ body.warping #perkRail{opacity:0}
           mult, maxMult, flux: +flux.toFixed(3), energy: +player.energy.toFixed(3),
           x: +player.x.toFixed(2), y: +player.y.toFixed(2), vx: +player.vx.toFixed(2), vy: +player.vy.toFixed(2),
           speed: +Math.hypot(player.vx, player.vy).toFixed(2), predSpeed: +predictedReleaseSpeed().toFixed(2),
-          simTime: +simTime.toFixed(2), softCap: +maxSpeedNow().toFixed(2), hyperCap: +hyperCapNow().toFixed(2), voidRamp: +voidRampNow().toFixed(3),
+          simTime: +simTime.toFixed(2), softCap: +maxSpeedNow().toFixed(2), hyperCap: +hyperCapNow().toFixed(2), voidRamp: +voidRampNow().toFixed(3), speedRamp: +voidSpeedRampNow().toFixed(3),
           tethered: tethered ? hazards.indexOf(tethered) : -1, tetherKind: tethered ? tethered.kind : null,
           orbitR: +orbitR.toFixed(2), orbitSpeed: +orbitSpeed.toFixed(2), skimming,
           launches, zoom: +cam.zoom.toFixed(3), camY: +cam.y.toFixed(2), B: +B.toFixed(2), W, H, dpr,
