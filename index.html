@@ -855,6 +855,87 @@ body.tab-hidden .touch-joy{opacity:0!important}
 @media (prefers-reduced-motion:reduce){ .joy-knob,.joy-arrow,.joy-cap{transition:none!important} }
 </style>
 
+<style id="sd-zone-void-theme">
+/* ═══ Zone banner: compact liquid-glass capsule (no dark slab) ═══ */
+#banner{top:calc(var(--hud-safe,200px) + 12px);left:0;right:0;text-align:center;pointer-events:none;opacity:0}
+#banner::before{display:none!important}
+#banner .banner-card{display:inline-flex;flex-direction:column;align-items:center;gap:3px;position:relative;max-width:calc(100vw - 44px);padding:6px 24px 8px;border-radius:999px;
+  background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(168,190,255,.07) 46%,rgba(18,22,54,.3));
+  border:1px solid rgba(236,245,255,.26);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.24),0 0 22px rgba(143,247,255,.08)}
+#banner .banner-card::before,#banner .banner-card::after{content:"";position:absolute;top:50%;width:22px;height:1px;transform:translateY(-50%);opacity:.65;pointer-events:none}
+#banner .banner-card::before{right:100%;margin-right:8px;background:linear-gradient(90deg,transparent,var(--solar))}
+#banner .banner-card::after{left:100%;margin-left:8px;background:linear-gradient(90deg,var(--solar),transparent)}
+#banner .label{color:var(--solar2);font:600 8px/1 var(--mono);letter-spacing:.34em;padding-left:.34em;text-shadow:0 1px 4px rgba(0,0,0,.55);opacity:.95}
+#banner b{display:block;font:800 clamp(18px,2.9vw,32px)/1 var(--display);letter-spacing:.18em;padding-left:.18em;text-transform:uppercase;color:var(--cream);text-shadow:0 2px 8px rgba(0,0,0,.5),0 0 16px rgba(143,247,255,.16);filter:none}
+
+/* ═══ VOID MODE: whole UI re-themed from amber/orange to violet/purple ═══ */
+body[data-mode="challenge"]{
+  --solar:#c59bff; --solar2:#eddcff; --ember:#7c4dff; --cyan:#d7c2ff; --violet:#d0a8ff;
+  --cream:#f3ecff; --text:#f3ecff;
+  --dim:rgba(243,236,255,.66); --faint:rgba(243,236,255,.16); --line:rgba(228,214,255,.24);
+  --lg-white:rgba(244,238,255,.94); --lg-line:rgba(224,207,255,.26); --lg-surface:rgba(24,16,58,.5);
+  --lg-cyan:#cfaaff; --lg-violet:#b98cff;
+  --glass-tint:rgba(22,16,54,.24);
+}
+body[data-mode="challenge"] #hudMult.hot #mult{text-shadow:0 0 18px rgba(197,155,255,.5)}
+body[data-mode="challenge"] #score{text-shadow:0 3px 0 rgba(0,0,0,.42),0 0 26px rgba(197,155,255,.22)}
+body[data-mode="challenge"] #speedo.burst #speedVal{text-shadow:0 0 14px rgba(210,170,255,.9)}
+body[data-mode="challenge"] #speedo.max #speedVal{text-shadow:0 0 12px rgba(215,194,255,.85)}
+body[data-mode="challenge"] #dashCd.ready{text-shadow:0 0 10px rgba(197,155,255,.45)}
+body[data-mode="challenge"] #dashCd.full{text-shadow:0 0 16px rgba(197,155,255,.85)}
+body[data-mode="challenge"] #dashPips i.on{background:#cfaaff;box-shadow:0 0 8px rgba(190,150,255,.65)}
+body[data-mode="challenge"] #dashPips i.charging{background:rgba(207,170,255,.4)}
+body[data-mode="challenge"] .mode-badge{border-color:rgba(200,170,255,.65);background:linear-gradient(90deg,rgba(165,120,255,.28),rgba(124,77,255,.22));color:#f0e4ff;text-shadow:0 0 10px rgba(181,140,255,.65)}
+body[data-mode="challenge"] .icon-btn:hover{border-color:var(--solar);color:var(--solar2);background-color:rgba(165,125,255,.18)}
+body[data-mode="challenge"] #voidMeter.warn{border-color:rgba(220,190,255,.78);color:var(--solar2)}
+body[data-mode="challenge"] #voidMeter.warn .void-cap,body[data-mode="challenge"] #voidMeter.warn .void-ico{color:var(--solar2)}
+body[data-mode="challenge"] #voidMeter .void-ico,body[data-mode="challenge"] #voidMeter .void-cap{color:#d9bcff}
+body[data-mode="challenge"] #titleScreen{background:radial-gradient(ellipse 62% 58% at 6% 14%,rgba(140,95,255,.22),transparent 70%),linear-gradient(90deg,rgba(3,5,12,.84) 0,rgba(3,5,12,.5) 26%,rgba(3,5,12,.08) 46%,transparent 60%),linear-gradient(180deg,rgba(3,5,12,.5) 0,transparent 20%,transparent 74%,rgba(3,5,12,.76) 100%)}
+body[data-mode="challenge"] h1 span{text-shadow:0 4px 0 rgba(0,0,0,.4),0 0 34px rgba(190,150,255,.22)}
+body[data-mode="challenge"] h1 em{background-image:linear-gradient(180deg,#f2e6ff 8%,#c59bff 48%,#7c4dff 96%)!important;filter:drop-shadow(0 4px 0 rgba(0,0,0,.42)) drop-shadow(0 0 26px rgba(140,90,255,.4))!important}
+body[data-mode="challenge"] .cta{color:#130a26;background-color:#b98cff;background-image:linear-gradient(180deg,rgba(255,255,255,.58),rgba(255,255,255,.06) 42%,rgba(255,255,255,0) 46%),linear-gradient(100deg,#ecdfff 0%,#b98cff 44%,#7c4dff 100%)!important;box-shadow:inset 0 2px 0 rgba(255,255,255,.72),inset 0 -3px 0 rgba(35,10,80,.25),0 8px 28px rgba(124,77,255,.36)!important}
+body[data-mode="challenge"] .cta:hover{box-shadow:inset 0 2px 0 rgba(255,255,255,.82),inset 0 -3px 0 rgba(35,10,80,.25),0 10px 32px rgba(124,77,255,.5),0 0 46px rgba(124,77,255,.35)!important}
+body[data-mode="challenge"] .mode-row button.sel{color:#130a26;background-image:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.03) 46%),linear-gradient(100deg,#e7d6ff,#b98cff)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.78),0 8px 24px rgba(150,100,255,.36)!important}
+body[data-mode="challenge"] #modeChallenge.sel{color:#fff;background-image:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.03) 46%),linear-gradient(100deg,#6f4bff,#9a5cff 55%,#c45cff)!important;border-color:rgba(255,255,255,.62)!important;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.66),0 8px 24px rgba(140,85,255,.45)!important}
+body[data-mode="challenge"] .nav button:hover,body[data-mode="challenge"] .ghost:hover{border-color:rgba(220,195,255,.78);color:var(--solar2);background-color:rgba(160,120,255,.2)}
+body[data-mode="challenge"] .card{scrollbar-color:rgba(190,150,255,.55) transparent}
+body[data-mode="challenge"] .card::-webkit-scrollbar-thumb{background:rgba(190,150,255,.48)}
+body[data-mode="challenge"] #nearBest.record{animation:sd-void-glow 1.2s ease-in-out infinite}
+@keyframes sd-void-glow{50%{text-shadow:0 0 16px rgba(197,155,255,.75)}}
+body[data-mode="challenge"] #readyScreen b{text-shadow:0 0 18px rgba(197,155,255,.55),0 2px 8px #000}
+body[data-mode="challenge"] .bank-pill{border-color:rgba(200,165,255,.45);background-color:rgba(160,120,255,.13)}
+body[data-mode="challenge"] .upg-btn:hover:not(:disabled){border-color:var(--solar);background-color:rgba(160,120,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 8px 22px rgba(140,100,255,.26)}
+body[data-mode="challenge"] .op-card{border-left-color:rgba(197,155,255,.62)}
+body[data-mode="challenge"] .op-card::after{border-color:rgba(197,155,255,.5);background:rgba(160,120,255,.1);color:var(--solar)}
+body[data-mode="challenge"] .op-state.on{border-color:rgba(197,155,255,.72);background:rgba(160,120,255,.16);color:var(--solar2)}
+body[data-mode="challenge"] .op-state.off{border-color:rgba(200,140,255,.45);background:rgba(160,90,255,.1);color:#e6bcff}
+body[data-mode="challenge"] .skin-btn.sel{background:rgba(160,120,255,.14)}
+body[data-mode="challenge"] .mission.done{border-color:rgba(197,155,255,.65);background:rgba(160,120,255,.1);animation:sd-void-mission 1.5s ease-in-out infinite alternate}
+@keyframes sd-void-mission{from{box-shadow:0 0 4px rgba(160,120,255,.14)}to{box-shadow:0 0 18px rgba(160,120,255,.36)}}
+body[data-mode="challenge"] .toggle .sw.on{color:var(--solar2);border-color:rgba(200,165,255,.55);background:rgba(160,120,255,.12)}
+body[data-mode="challenge"] .toggle .sw.off{color:#e9b6ff;border-color:rgba(180,110,255,.45);background:rgba(140,80,255,.12)}
+body[data-mode="challenge"] .toggle .sw.q{color:var(--solar);border-color:rgba(197,155,255,.5);background:rgba(160,120,255,.11)}
+body[data-mode="challenge"] .ghost.toggle:hover,body[data-mode="challenge"] .toggle:hover{border-color:rgba(220,195,255,.78);background-color:rgba(160,120,255,.15)}
+body[data-mode="challenge"] #toast{border-color:rgba(200,165,255,.45);background-image:var(--glass-img),linear-gradient(180deg,rgba(14,10,36,.5),rgba(10,8,28,.4))}
+body[data-mode="challenge"] #toast .toast-ico{border-color:rgba(197,155,255,.58);background:rgba(160,120,255,.13);color:var(--solar2)}
+body[data-mode="challenge"] #toast.gold{border-color:rgba(200,150,255,.82);background-color:rgba(38,22,72,.3);background-image:linear-gradient(150deg,rgba(255,255,255,.2),rgba(255,255,255,.025) 38%,rgba(170,120,255,.08)),linear-gradient(135deg,rgba(52,26,104,.58),rgba(22,14,48,.46) 55%,rgba(58,22,92,.54));box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.42),inset -1px -1px 0 rgba(255,255,255,.1),0 18px 50px rgba(0,0,0,.55),0 0 34px rgba(150,100,255,.28)}
+body[data-mode="challenge"] #toast.gold .toast-ico{border-color:rgba(197,155,255,.7);color:var(--solar2);background:rgba(160,120,255,.16)}
+body[data-mode="challenge"] .rank-badge{color:#140a2a}
+body[data-mode="challenge"] .title-side b,body[data-mode="challenge"] .title-kicker,body[data-mode="challenge"] .rank-info>div:first-child .num{color:var(--solar2)}
+body[data-mode="challenge"] #banner .banner-card{background:linear-gradient(160deg,rgba(255,255,255,.15),rgba(172,134,255,.11) 46%,rgba(26,12,60,.34));border-color:rgba(226,210,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.24),0 0 22px rgba(150,110,255,.16)}
+body[data-mode="challenge"] #banner .label{color:#e3ceff}
+body[data-mode="challenge"] #banner b{text-shadow:0 2px 8px rgba(0,0,0,.5),0 0 16px rgba(190,150,255,.22)}
+body[data-mode="challenge"] .touch-joy{background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.3) 0,rgba(255,255,255,.09) 26%,rgba(186,160,255,.12) 52%,rgba(20,14,48,.46) 100%);border-color:rgba(228,212,255,.38);box-shadow:inset 0 2px 2px rgba(255,255,255,.48),inset 0 -3px 6px rgba(14,8,40,.38),inset 0 0 22px rgba(180,150,255,.12),0 12px 30px rgba(0,0,0,.36),0 0 22px rgba(160,120,255,.2)}
+body[data-mode="challenge"] .touch-joy .joy-arrow{color:rgba(243,236,255,.66)}
+body[data-mode="challenge"] .touch-joy.left .joy-arrow-r,body[data-mode="challenge"] .touch-joy.right .joy-arrow-l{color:#eadcff;text-shadow:0 0 14px rgba(190,150,255,.95),0 1px 5px rgba(0,0,0,.5)}
+body[data-mode="challenge"] .touch-joy .joy-knob{background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.72) 0,rgba(255,255,255,.22) 26%,rgba(186,160,255,.2) 52%,rgba(28,16,64,.52) 100%);border-color:rgba(238,228,255,.52);box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 5px rgba(10,6,36,.42),0 6px 14px rgba(0,0,0,.34),0 0 14px rgba(190,150,255,.24)}
+body[data-mode="challenge"] .touch-joy .joy-knob i{background:radial-gradient(circle,rgba(255,255,255,.95),rgba(190,150,255,.45));box-shadow:0 0 10px rgba(190,150,255,.65)}
+body[data-mode="challenge"] .touch-joy .joy-cap{color:rgba(240,230,255,.68)}
+body[data-mode="challenge"] .touch-joy .joy-cap-l,body[data-mode="challenge"] .touch-joy .joy-cap-r{color:rgba(236,222,255,.98);text-shadow:0 1px 4px rgba(0,0,0,.75),0 0 10px rgba(190,150,255,.55)}
+body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);box-shadow:inset 0 2px 2px rgba(255,255,255,.6),inset 0 -3px 6px rgba(14,8,40,.38),inset 0 0 26px rgba(180,150,255,.18),0 12px 30px rgba(0,0,0,.38),0 0 30px rgba(160,120,255,.38)}
+</style>
+
 </head>
 <body data-state="title" data-muted="false">
 <div id="game">
@@ -884,7 +965,7 @@ body.tab-hidden .touch-joy{opacity:0!important}
   </header>
   <div class="corner btn-row"><button type="button" class="icon-btn mute-btn" aria-label="Toggle sound">♪</button><button type="button" class="icon-btn" data-open="settings" aria-label="Settings">⚙</button></div>
   <div id="perkRail"></div>
-  <div id="banner"><div class="label">Now entering</div><b id="bannerName"></b></div>
+  <div id="banner"><div class="banner-card"><div class="label">Now entering</div><b id="bannerName"></b></div></div>
   <div id="toast" class="chip" role="status"></div>
   <div id="hint" class="hide">HOLD tether · RELEASE fling · QUICK-TAP dash (2s cooldown) · tap left → darts right</div>
   <div id="voidMeter" aria-label="Void proximity">
