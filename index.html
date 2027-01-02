@@ -275,7 +275,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       <div class="combo-wrap" id="comboWrap"><div class="meter"><i id="comboFill"></i></div><div id="comboLabel" class="label">COMBO</div></div>
       <div id="speedo"><span id="speedVal" class="num">0 km/h</span><div class="meter"><i id="speedFill"></i></div></div>
       <div id="dashPips" aria-label="Air dashes"></div>
-      <div id="dashCd" aria-label="Dash cooldown"></div>
+      <div id="dashCd" aria-label="Dash status"></div>
       <span id="modeBadge" class="mode-badge">VOID MODE</span>
       <div id="boonNext" class="boon-next" aria-label="Next boon progress"></div>
     </div>
@@ -288,7 +288,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   <div id="perkRail"></div>
   <div id="banner"><div class="label">Now entering</div><b id="bannerName"></b></div>
   <div id="toast" class="chip" role="status"></div>
-  <div id="hint" class="hide">HOLD to tether · RELEASE to fling · QUICK-TAP to dash (tap left → darts right)</div>
+  <div id="hint" class="hide">HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · tap left → darts right</div>
   <div id="voidMeter" aria-label="Void proximity">
     <span class="void-ico">▼</span><span class="void-cap">VOID</span>
     <div class="void-bar"><i id="voidFill"></i></div>
@@ -1096,8 +1096,8 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     { id: 'phoenix', name: 'Phoenix Core', desc: '✦ OP: rebirth on death, once per level per run', max: 3, costs: [1250, 2500, 4500] },
     { id: 'ward', name: 'Point Defense', desc: '✦ OP: auto-destroys nearby meteors, mines, seekers, darters, snipers & bolts', max: 3, costs: [1000, 2000, 3500] },
     { id: 'voidward', name: 'Doomward Plating', desc: '✦ OP: the Rising Void climbs 12% slower per level', max: 3, costs: [900, 1800, 3200] },
-    { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases add 2.5s of dash recharge', max: 3, costs: [1100, 2200, 4000] },
-    { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash recharges 0.4s faster per level (0.8s min)', max: 3, costs: [1000, 2100, 3750] },
+    { id: 'adrenal', name: 'Adrenal Loop', desc: '✦ OP: Perfect releases extend Hyper by 0.5s per level', max: 3, costs: [1100, 2200, 4000] },
+    { id: 'overdrive', name: 'Overdrive Thrusters', desc: '✦ OP: dash burst +12% stronger per level', max: 3, costs: [1000, 2100, 3750] },
   ];
   // OP upgrades (defs with their own costs arrays) can be individually
   // disabled in the Hangar — effects check opOn() before applying.
@@ -1804,7 +1804,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     }
 
     discover(h.kind);
-    if (isNew) dashChargeT = Math.max(dashChargeT, dashCooldownNow() * 0.55); // latch speeds dash recharge (no instant refill)
+    dashes = 1; // every tether grants exactly one air dash (no cooldown timer)
     if (isNew) { track('latch'); if (h.kind === 'verdant') track('oasis'); }
     burst(player.x, player.y, isNew ? 14 : 7, [h.pal.accent, h.pal.light, '#ffffff'], 3, 8, 0.5, 'spark');
     waves.push({ x: h.x, y: h.y, r0: effR + 0.3, r1: effR + 3.4, life: 0.36, max: 0.36, color: h.pal.accent, w: 0.09 });
@@ -2027,6 +2027,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (perfect) {
         addPopup(player.x, player.y + 1.9, (perfectStreak > 1 ? 'PERFECT ×' + perfectStreak + ' +' : 'PERFECT! +') + pts, '#ffe27a', 1.15, true);
         goldTimer = 1.1; hyperTimer = 1.1; chroma = Math.max(chroma, 0.7);
+        if (opOn('adrenal') && upgrades.adrenal) { hyperTimer = Math.max(hyperTimer, 1.1 + 0.5 * upgrades.adrenal); goldTimer = Math.max(goldTimer, 1.1 + 0.5 * upgrades.adrenal); }
         waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 6.5, life: 0.45, max: 0.45, color: '#ffe27a', w: 0.17 });
         addComboEvent(0.34);
       } else {
@@ -2050,7 +2051,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           particles.push({ x: player.x, y: player.y, vx: Math.cos(ca) * cs, vy: Math.sin(ca) * cs, life: 0.35 + Math.random() * 0.3, max: 0.65, size: 0.06 + Math.random() * 0.07, color: Math.random() < 0.4 ? '#ffffff' : '#ff9fe6', kind: 'comet', drag: 1.6 });
         } }
       Sound.release(sp, true);
-      if (perfect) { Sound.perfect(perfectStreak); shake = Math.min(1, shake + 0.12); vibrate([16, 30, 16, 30, 28]); if (opOn('adrenal') && upgrades.adrenal && dashes < dashMax()) dashChargeT = Math.min(dashCooldownNow(), dashChargeT + 2.5 * upgrades.adrenal); }
+      if (perfect) { Sound.perfect(perfectStreak); shake = Math.min(1, shake + 0.12); vibrate([16, 30, 16, 30, 28]); }
     } else {
       // Fully charged sideways/downward releases still shoot out fast.
       if (chargedTier > 0) {
@@ -2731,7 +2732,6 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (hyperTimer > 0) hyperTimer = Math.max(0, hyperTimer - dt);
     if (goldTimer > 0) goldTimer = Math.max(0, goldTimer - dt);
     if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
-    if (dashes < dashMax()) { dashChargeT += dt; if (dashChargeT >= dashCooldownNow()) { dashes++; dashChargeT = 0; } }
 
     if (tethered) {
       if (!inputDown) releaseTether();
@@ -2964,7 +2964,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     runFirstY = START_PLANET_Y + (Math.random() * 2 - 1) * 1.1;
     pickups = []; meteors = []; comets = []; seekers = []; darters = []; snipers = []; bolts = []; buffs = {}; perks = {}; runDone = [];
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
-    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999; dashChargeT = 0; breachCharges = 0; perfGrace = 0; slowTime = 0;
+    bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; lastReleaseAt = -9999; breachCharges = 0; perfGrace = 0; slowTime = 0;
     if (challengeMode()) autoScale = Math.min(autoScale, 0.8); // challenge starts lean (no bloom/blur), earns quality back if frames allow
     eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = modeBestAlt();
     seekerTimer = 6; darterTimer = 5; sniperTimer = 9; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
@@ -4721,14 +4721,14 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     if (c) c.classList.toggle('sel', !!meta.challenge);
     const desc = $('modeDesc');
     if (desc) desc.textContent = meta.challenge
-      ? 'VOID MODE: only the Void kills · 0.5s dash · every planet breaks · 50% rewards'
-      : 'NORMAL: full hazards · energy, shields & rebounds matter · 2s dash';
+      ? 'VOID MODE: only the Void kills · one dash per tether · every planet breaks · 50% rewards'
+      : 'NORMAL: full hazards · energy, shields & rebounds matter · one dash per tether';
     const mbest = $('modeBest');
     if (mbest) mbest.textContent = 'BEST ' + padScore(modeHighScore()) + ' · ' + Math.floor(modeBestAlt()).toLocaleString('en-US') + ' m';
     const hint = $('hint');
     if (hint) hint.textContent = meta.challenge
-      ? 'HOLD tether · RELEASE fling · QUICK-TAP to dash (0.5s) · VOID MODE: only the Void kills'
-      : 'HOLD tether · RELEASE fling · QUICK-TAP to dash (2s) · tap left → darts right';
+      ? 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · VOID MODE: only the Void kills'
+      : 'HOLD tether · RELEASE fling · QUICK-TAP dash (once per tether) · tap left → darts right';
     prevHud.best = -1; // force HUD BEST to repaint for the new mode's record
   }
 
@@ -4790,7 +4790,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
           motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
           blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
           op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
-          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, breach: breachCharges, cool: dashCooldownNow(), t: Math.round(dashChargeT * 10) / 10, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
+          ost: Sound.ostState(), perf: { freeze: Math.round(freezeT * 1000) / 1000, avg: Math.round(frameAvg * 10) / 10, budget: Math.round(frameBudget() * 10) / 10, autoScale, kick: Math.round(zoomKick * 1000) / 1000, dash: { n: dashes, max: 1, breach: breachCharges, dir: dashDir, camVel: Math.round(camVelSmooth), mode: challengeMode() ? 'free' : 'normal', breakFuse: tethered ? Math.round((tethered.breakFuse || 0) * 10) / 10 : 0 } },
         };
       },
       start() { startGame(); },
@@ -5085,7 +5085,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   const INTRO = { 8: 'verdant', 10: 'ice', 12: 'booster', 15: 'pulsar', 18: 'repulsor', 21: 'cracked', 24: 'binary' };
 
   const PERKS = [
-    { id: 'dash', icon: '⇈', name: 'Twin Thrusters', desc: '+1 air dash.', max: 2 },
+    { id: 'burn', icon: '⇈', name: 'Afterburner', desc: 'Dash burst is 15% stronger.', max: 2 },
     { id: 'perfect', icon: '◎', name: 'Wide Sweet Spot', desc: 'Perfect releases are much easier.', max: 2 },
     { id: 'combo', icon: '∞', name: 'Long Chain', desc: 'Combo lasts 2 seconds longer.', max: 3 },
     { id: 'double', icon: '◆', name: 'Prospector', desc: '+1 shard banked per shard.', max: 2 },
@@ -5856,24 +5856,22 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   let dashPipsEl = null, perkRailEl = null, bankHudEl = null, dashCdEl = null, boonNextEl = null;
   let voidMeterEl = null, voidFillEl = null, voidDistEl = null, voidGlowShown = -1;
   function updateRail() {
-    const pips = Array.from({ length: dashMax() }, (_, i) => `<i class="${i < dashes ? 'on' : (i === dashes ? 'charging' : '')}"></i>`).join('');
+    const pips = `<i class="${dashes > 0 ? 'on' : ''}"></i>`;
     if (pips !== lastPips) { lastPips = pips; (dashPipsEl ||= $('dashPips')).innerHTML = pips; }
-    // Cooldown readout: live countdown + fill bar for the next charge.
+    // Dash state: one dash per tether, no cooldown countdown.
     const cdEl = dashCdEl ||= $('dashCd');
     if (cdEl) {
-      const full = dashes >= dashMax();
+      const ready = dashes >= 1;
       const charged = tethered && !tethered.spent && (tethered.wound || 0) >= WOUND_PER_TIER * 3;
-      const cdMax = dashCooldownNow();
-      const remain = clamp(cdMax - dashChargeT, 0, cdMax);
-      const cdKey = charged ? 'fullcharged' : full ? 'ready' : 'cd' + remain.toFixed(1);
+      const cdKey = charged ? 'fullcharged' : ready ? 'ready' : 'spent';
       if (cdKey !== lastDashCd) {
         lastDashCd = cdKey;
-        cdEl.className = charged ? 'full' : full ? 'ready' : 'cd';
+        cdEl.className = charged ? 'full' : ready ? 'ready' : 'cd';
         cdEl.innerHTML = charged
           ? `★ FULLY CHARGED — RELEASE! <span class="bar"><i style="width:100%"></i></span>`
-          : full
+          : ready
             ? `DASH READY <span class="bar"><i style="width:100%"></i></span>`
-            : `NEXT DASH ${remain.toFixed(1)}s <span class="bar"><i style="width:${(clamp(dashChargeT / cdMax, 0, 1) * 100).toFixed(1)}%"></i></span>`;
+            : `DASH SPENT · TETHER TO RESET`;
       }
     }
     const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
@@ -5976,13 +5974,12 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   /* ═══════════════ v3: dash, bumpers, mines, warps ═══════════════ */
   let dashes = 1, lastReleaseAt = -9999, bumpers = [], mines = [], warps = [], lastWarpGen = 0, boonTimer = 0;
-  let pressAt = 0, holdDashPending = false, dashDir = 0, dashChargeT = 0;
+  let pressAt = 0, holdDashPending = false, dashDir = 0;
   let breachCharges = 0; // banked by fully-charged launches; next planet impact bursts through it
   let calmT = 0, calmTier = 0, calmBeepT = 0; // uninterrupted-rising tension clock
   const DASH_TAP_MS = 170; // press released within this window = booster tap; held longer = tether latch
-  const DASH_COOLDOWN = 2; // Normal mode: seconds to recharge one dash charge (latching speeds it up; bumpers refill instantly)
-  const dashMax = () => 1 + pk('dash');
-  const dashCooldownNow = () => challengeMode() ? 0.5 : Math.max(0.8, DASH_COOLDOWN - 0.4 * (opOn('overdrive') ? (upgrades.overdrive || 0) : 0));
+  // Dash economy: ONE air dash per tether, zero cooldown timers. Latching a
+  // world resets dashes to 1; dashing spends it; bumpers also refill it.
 
   // A quick tap while airborne only *arms* the dash (releasing it fires);
   // holding instead latches. Tap side picks the bounce direction: tap on
@@ -6006,7 +6003,6 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
 
   function doDash() {
     dashes--; lastReleaseAt = -9999; latchCooldown = 0.28; calmT = 0;
-    if (dashes < dashMax()) dashChargeT = 0;
     const saved = player.vy < -6 || player.y - doomY < 7;
     let dir = dashDir;
     if (!dir) {
@@ -6019,8 +6015,10 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       dir = away;
     }
     // Directional burst: mostly up, strongly sideways — a genuine save move.
+    // Afterburner (boon) and Overdrive Thrusters (OP, Normal only) scale it.
     const curSp = Math.hypot(player.vx, player.vy);
-    const dashSp = clamp(Math.max(curSp + 14, 36), 0, hyperCapNow());
+    const dashPow = (1 + 0.15 * pk('burn')) * (1 + 0.12 * (opOn('overdrive') ? (upgrades.overdrive || 0) : 0));
+    const dashSp = clamp(Math.max(curSp + 14, 36) * dashPow, 0, hyperCapNow());
     const tx = dir * 0.62 * dashSp, ty = 0.78 * dashSp;
     player.vx = lerp(player.vx, tx, 0.78);
     player.vy = lerp(player.vy, ty, 0.82);
@@ -6060,7 +6058,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
   function boonOverflow() {
     const pts = 2500 * mult;
     score += pts;
-    dashes = dashMax(); dashChargeT = 0;
+    dashes = 1;
     supernovaTimer = Math.max(supernovaTimer, 2.5);
     hyperTimer = Math.max(hyperTimer, 0.9); goldTimer = Math.max(goldTimer, 0.9);
     addPopup(player.x, player.y + 2.4, 'BOONS MAXED +' + pts, '#ffe27a', 1.6, true);
@@ -6080,7 +6078,6 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
     const p = pool[Math.floor(Math.random() * pool.length)];
     perks[p.id] = pk(p.id) + 1;
     if (p.id === 'plate') shieldCharges++;
-    if (p.id === 'dash') dashes++;
     lastBoonId = p.id; lastBoonAt = time;
     const lvl = pk(p.id);
     toast('', {
@@ -6151,7 +6148,7 @@ h1{animation:titleFloat 5.5s ease-in-out infinite alternate}
       if (d > 1.15 + PLAYER_R) continue;
       player.vx = dx / d * 9;
       player.vy = Math.max(16, Math.abs(player.vy));
-      b.hit = 1; dashes = dashMax();
+      b.hit = 1; dashes = 1;
       const pts = 100 * mult; score += pts;
       addPopup(b.x, b.y + 1.8, 'BOUNCE +' + pts, '#ff9fe6', 0.9, true);
       burst(b.x, b.y, 16, ['#ff9fe6', '#ffffff'], 3, 10, 0.45, 'spark');
