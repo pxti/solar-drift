@@ -1211,6 +1211,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   <section id="pauseScreen" class="screen dim" aria-label="Paused">
     <div class="card"><h2>Paused</h2><div id="pauseMissions" class="stack" style="width:100%;gap:6px"></div>
       <button type="button" class="cta" data-act="resume">RESUME</button>
+      <button type="button" class="ghost" data-act="restart" style="width:100%">RESTART RUN</button>
       <div class="duo"><button type="button" class="ghost" data-open="settings">Settings</button><button type="button" class="ghost" data-act="menu">Quit run</button></div>
     </div>
   </section>
@@ -7453,6 +7454,7 @@ document.addEventListener('pointerdown', e => {
     else if (d.act === 'play') { Sound.init(); startGame(); }
     else if (d.act === 'menu') toMenu();
     else if (d.act === 'resume') resumeGame();
+    else if (d.act === 'restart') { if (pvp) pvpBeginTurn(); else { startGame(); } }
     else if (d.optoggle) toggleOp(d.optoggle);
     else if (b.hasAttribute('data-vreset')) resetVoidUpg();
     else if (d.vupg) buyVoidUpg(d.vupg);
