@@ -7820,6 +7820,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   }
 
   function warpJump(w) {
+    // Warping works from anywhere — including mid-tether.
+    if (tethered) { tethered = null; skimming = false; Sound.setHum(false); }
     const target = w.y + 34;
     ensureWorld(target + 30);
     const dest = hazards.find(h => h.y > target && h.kind !== 'asteroid' && h.kind !== 'binary') || hazards[hazards.length - 1];
@@ -8004,9 +8006,11 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     teach();
     for (const b of bumpers) {
       b.hit = Math.max(0, b.hit - dt * 3);
-      if (tethered || b.hit > 0) continue;
+      if (b.hit > 0) continue;
       const dx = player.x - b.x, dy = player.y - b.y, d = Math.hypot(dx, dy) || 1;
       if (d > 1.15 + PLAYER_R || warpSeq) continue;
+      // Bumpers work even while tethered: snap the tether and bounce free.
+      if (tethered) { tethered = null; skimming = false; latchCooldown = 0.16; Sound.setHum(false); }
       player.vx = dx / d * 9;
       player.vy = Math.max(16, Math.abs(player.vy));
       b.hit = 1; dashes = 1; dashChargeT = 0;
@@ -8051,8 +8055,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
           particles.push({ x: player.x, y: player.y, vx: -ux * 4 + (Math.random() - 0.5) * 2, vy: -uy * 4 + (Math.random() - 0.5) * 2, life: 0.25 + Math.random() * 0.2, max: 0.45, size: 0.05, color: Math.random() < 0.5 ? '#8ff7ff' : '#d4acff', kind: 'spark', drag: 1.2 });
         }
       }
+      // Wormholes pull you in even while tethered (tether snaps on warp).
       if (!warpSeq && wd < 3.0) {
-        if (tethered) continue;
         warps.splice(i, 1); track('warp'); warpJump(w);
       }
     }
