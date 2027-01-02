@@ -4173,7 +4173,14 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       const vh = viewHNow();
       // Anchor the probe at 36% from the bottom; velocity feed-forward cancels
       // most of the smoothing lag so rising quickly doesn't push it off-anchor.
-      const targetY = player.y + (0.5 - ANCHOR_FROM_BOTTOM) * vh + clamp(player.vy / 6.5, -2.2, 3.4) * 0.8;
+      let targetY = player.y + (0.5 - ANCHOR_FROM_BOTTOM) * vh + clamp(player.vy / 6.5, -2.2, 3.4) * 0.8;
+      // Void Mode: keep the real Rising Void in frame for longer. If the wall
+      // would slip below the screen, hold the camera low so the probe rides
+      // higher and the wall's edge stays visible at the bottom of the view.
+      if (challengeMode() && gameState === 'playing') {
+        const maxCamY = doomY + 0.5 * vh - vh * 0.07;
+        if (targetY > maxCamY) targetY = maxCamY;
+      }
       cam.y = damp(cam.y, targetY, 6.5, dt);
     }
 
@@ -5707,63 +5714,10 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     const topScreen = worldToScreen(0, doomY).y;
     const near = player.y - doomY < 8 && gameState === 'playing';
 
-    // Approaching glow + clawing tendrils bleeding up from below the screen
-    // edge. The Void now stays visibly present from MUCH farther below the
-    // viewport (roughly a full screen height), so it never really leaves view.
-    if (topScreen > H) {
-      const gapPx = topScreen - H;
-      const range = Math.max(900, H * 1.6);
-      const glowK = clamp(1 - gapPx / range, 0, 1);
-      if (glowK > 0.01) {
-        const surge = clamp((doomSurgeMul - 0.65) / 1.5, 0, 1);
-        const pulse = 0.72 + 0.28 * Math.sin(time * (3.2 + 5.5 * surge));
-        c.save();
-        // Deep violet dread pooling up the screen.
-        const gH = 150 + 360 * glowK;
-        const g = c.createLinearGradient(0, H - gH, 0, H);
-        g.addColorStop(0, 'rgba(110,30,190,0)');
-        g.addColorStop(0.55, `rgba(116,28,190,${((0.2 + 0.24 * glowK) * pulse).toFixed(3)})`);
-        g.addColorStop(1, `rgba(186,62,235,${((0.3 + 0.38 * glowK) * pulse).toFixed(3)})`);
-        c.fillStyle = g; c.fillRect(0, H - gH, W, gH);
-        // Smooth, heavy liquid-dark swells rolling in from below — a soft
-        // breathing wall of shadow with glowing rims (no jagged spikes).
-        const reach = 8 + 46 * glowK * glowK + 20 * surge * glowK;
-        const swell = (amp, freq, spd, phase, yOff, topCol, botCol, rimCol, rimW) => {
-          const pts = [];
-          for (let x = -14; x <= W + 14; x += 12) {
-            const y = H + yOff
-              - reach * amp * (0.5 + 0.5 * Math.sin(x * freq + time * spd + phase))
-              - reach * amp * 0.24 * Math.sin(x * freq * 1.9 - time * spd * 0.72 + phase * 2.3);
-            pts.push([x, y]);
-          }
-          c.beginPath();
-          c.moveTo(-14, H + 14);
-          for (const [x, y] of pts) c.lineTo(x, y);
-          c.lineTo(W + 14, H + 14);
-          c.closePath();
-          const wg = c.createLinearGradient(0, H - reach * amp * 1.25, 0, H + 4);
-          wg.addColorStop(0, topCol); wg.addColorStop(1, botCol);
-          c.fillStyle = wg; c.fill();
-          c.globalCompositeOperation = 'lighter';
-          c.beginPath();
-          pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
-          c.strokeStyle = rimCol; c.lineWidth = rimW; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
-          c.globalCompositeOperation = 'source-over';
-        };
-        const a1 = (0.16 + 0.24 * glowK).toFixed(3);
-        const a2 = (0.22 + 0.3 * glowK).toFixed(3);
-        // Back swell: lighter violet, slower, wider.
-        swell(1.0, 0.006, 0.75 + 1.2 * surge, 0.4, 4,
-          `rgba(136,46,215,${a1})`, `rgba(56,10,110,${(0.18 + 0.22 * glowK).toFixed(3)})`,
-          `rgba(205,120,255,${((0.22 + 0.32 * glowK) * pulse).toFixed(3)})`, 2.2);
-        // Front swell: near-black body with a hot magenta rim.
-        swell(0.72, 0.0095, -(1.05 + 1.6 * surge), 2.1, 0,
-          `rgba(30,5,62,${a2})`, `rgba(8,0,20,${(0.55 + 0.35 * glowK).toFixed(3)})`,
-          `rgba(255,140,240,${((0.3 + 0.45 * glowK) * pulse).toFixed(3)})`, 1.6);
-        c.restore();
-      }
-      return;
-    }
+    // If the wall is fully below the screen edge (edge cases only — the Void
+    // camera holds the real wall in frame otherwise), draw nothing extra: no
+    // second/offscreen void effect.
+    if (topScreen > H) return;
 
     const surge = clamp((doomSurgeMul - 0.65) / 1.5, 0, 1);
     const step = 26;
@@ -7450,7 +7404,13 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     ensureWorld(target + 30);
     const dest = hazards.find(h => h.y > target && h.kind !== 'asteroid' && h.kind !== 'binary') || hazards[hazards.length - 1];
     const x = clamp(dest.x, -B + 1, B - 1), y = dest.y - dest.r - 4;
-    player.x = x; player.y = y; player.vx = 0; player.vy = 9; player.energy = 1;
+    // Keep flying: carry your momentum through the wormhole with an upward
+    // bias instead of resetting velocity to a crawl.
+    const preVx = player.vx, preVy = player.vy, preSp = Math.hypot(preVx, preVy);
+    player.x = x; player.y = y;
+    player.vx = clamp(preVx * 0.4, -18, 18);
+    player.vy = clamp(Math.max(preVy, preSp * 0.8), 16, 70);
+    player.energy = 1;
     prevPlayer.x = x; prevPlayer.y = y; trail.length = 0;
     cam.y = y + (0.5 - ANCHOR_FROM_BOTTOM) * viewHNow();
     invulnTimer = Math.max(invulnTimer, 3.0); latchCooldown = 0.2; // 3s immunity to enemy slowdowns/hits after warp
