@@ -3134,7 +3134,13 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CHARGED_MULT[chargedTier];
       if (forged) { hyperTimer = 1.4; goldTimer = 0.9; }
-      if (chargedTier > 0) { hyperTimer = Math.max(hyperTimer, 0.5 + 0.35 * chargedTier); goldTimer = Math.max(goldTimer, 0.4 + 0.3 * chargedTier); }
+      if (chargedTier > 0) {
+        hyperTimer = Math.max(hyperTimer, 0.5 + 0.35 * chargedTier); goldTimer = Math.max(goldTimer, 0.4 + 0.3 * chargedTier);
+        // Boon: Shockwave Sling — charged launches blast nearby enemies away.
+        if (pk('wave') > 0) shredThreatsNear(player.x, player.y, 4.5 + 1.5 * pk('wave') + chargedTier * 0.8, '#8ff7ff');
+      }
+      // Boon: Slipstream — launches grant a brief invulnerability buffer.
+      if (pk('phase') > 0) invulnTimer = Math.max(invulnTimer, 0.22 * pk('phase'));
       const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.4 * build); // flat kick scales in with hold time
       const k = sp / speed0;
       player.vx *= k; player.vy *= k;
@@ -6814,6 +6820,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     { id: 'sails', icon: '☼', name: 'Solar Sails', desc: 'Energy drains 30% slower.', max: 2 },
     { id: 'sling', icon: '➶', name: 'Rail Sling', desc: 'Upward releases are faster.', max: 2 },
     { id: 'siphon', icon: '≋', name: 'Flux Siphon', desc: 'Skimming charges flux 40% faster.', max: 2 },
+    { id: 'phase', icon: '➤', name: 'Slipstream', desc: 'Every launch phases you past danger for a moment.', max: 2 },
+    { id: 'wave', icon: '◎', name: 'Shockwave Sling', desc: 'Charged launches blast nearby enemies away.', max: 2 },
   ];
   let perks = {};
   // Normal-mode boons never apply in Void Mode: only Void Arts work there.
@@ -7024,6 +7032,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     chrono: { icon: '◷', color: '#b9a1ff', name: 'TIME WARP', time: 5 },
     frenzy: { icon: '◆', color: '#ffe27a', name: 'SHARD FRENZY', time: 9 },
     repel: { icon: '▲', color: '#8dffb0', name: 'VOID PUSHBACK', time: 0 },
+    nova: { icon: '✹', color: '#ff9f43', name: 'NOVA BURST', time: 0 },
   };
   let pickups = [], meteors = [], comets = [], seekers = [], darters = [], snipers = [], bolts = [], buffs = {}, eventTimer = 18, perfectStreak = 0;
   let seekerTimer = 9, showerT = 0, showerSpawnT = 0, darterTimer = 8, sniperTimer = 12;
@@ -7043,6 +7052,22 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const d = PICKUPS[p.type];
     if (p.type === 'shield') { if (!challengeMode()) shieldCharges = Math.min(shieldCharges + 1, 4); }
     else if (p.type === 'repel') doomY -= 12;
+    else if (p.type === 'nova') {
+      // NOVA BURST: huge shockwave that shreds every enemy object on screen
+      // and briefly supercharges you.
+      const rr = Math.max(W, H) * 0.6 + 12;
+      const killed = shredThreatsNear(player.x, player.y, rr, '#ff9f43');
+      supernovaTimer = Math.max(supernovaTimer, 1.1);
+      hyperTimer = Math.max(hyperTimer, 1.1); goldTimer = Math.max(goldTimer, 1.1);
+      invulnTimer = Math.max(invulnTimer, 1.1);
+      dashes = Math.max(dashes, 1); dashChargeT = 0;
+      waves.push({ x: player.x, y: player.y, r0: 0.6, r1: 16, life: 0.65, max: 0.65, color: '#ff9f43', w: 0.34 });
+      waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 11, life: 0.5, max: 0.5, color: '#fff3d0', w: 0.2 });
+      burst(player.x, player.y, 46, ['#ff9f43', '#fff3d0', '#ffffff', '#ffd76a'], 5.5, 19, 1.0, 'comet');
+      flashRGB = '255,200,120'; flash = Math.max(flash, 0.22);
+      shake = Math.min(1, shake + 0.55); chroma = Math.max(chroma, 0.8);
+      if (killed === 0) score += 250 * mult;
+    }
     else buffs[p.type] = d.time;
     track('pickup');
     addPopup(p.x, p.y + 1.4, d.name + '!', d.color, 1.2, true);
@@ -7443,6 +7468,18 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       c.strokeStyle = '#fff6cf'; c.lineWidth = lw(1.6); c.stroke();
       c.restore();
       c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, 0.13 + 0.03 * pulse, 0, TAU); c.fill();
+    } else if (p.type === 'nova') {
+      // Supernova sunburst: spinning rays + bright collapsing core.
+      c.save(); c.rotate(time * 2.2);
+      c.strokeStyle = '#ffd28a'; c.lineWidth = lw(2.6); c.lineCap = 'round';
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * TAU, r0 = 0.22 + 0.05 * pulse, r1 = i % 2 ? 0.36 : 0.54;
+        c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); c.stroke();
+      }
+      c.restore();
+      c.fillStyle = `rgba(255,190,96,${(0.7 + 0.3 * pulse).toFixed(3)})`;
+      c.beginPath(); c.arc(0, 0, 0.19 + 0.03 * pulse, 0, TAU); c.fill();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, 0, 0.09, 0, TAU); c.fill();
     } else if (p.type === 'repel') {
       // Rising double chevron over a shockwave.
       c.lineWidth = lw(3.4);
