@@ -4208,8 +4208,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     el.speedo.classList.toggle('burst', spdNow >= BURST_SPEED); // highlighted = will burst straight through a world
     // Next-boon altitude countdown (or overflow bonus once the pool is maxed).
     const boonRemain = Math.max(0, Math.ceil(nextDraftAlt - maxAlt * METERS_PER_UNIT));
-    const noBoonsLeft = !PERKS.some(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
-    setText(boonNextEl ||= $('boonNext'), noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m');
+    const noBoonsLeft = challengeMode() || !PERKS.some(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
+    setText(boonNextEl ||= $('boonNext'), challengeMode() ? 'VOID SURGE IN ' + boonRemain + ' m' : (noBoonsLeft ? 'POOL MAXED · BONUS IN ' + boonRemain + ' m' : 'NEXT BOON ' + boonRemain + ' m'));
     // Bottom Void-proximity meter: fills and turns amber → red as the wall closes.
     const gapVoid = Math.max(0, player.y - doomY);
     const vm = voidMeterEl ||= $('voidMeter');
@@ -6139,7 +6139,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (c) c.classList.toggle('sel', !!meta.challenge);
     const desc = $('modeDesc');
     if (desc) desc.textContent = meta.challenge
-      ? 'VOID MODE: only the Void kills · dashing resets on tether · every planet breaks · purple shards buy Void Arts'
+      ? 'VOID MODE: only the Void kills · normal boons disabled · purple shards buy Void Arts abilities'
       : 'NORMAL: full hazards · energy, shields & rebounds matter · 2s dash cooldown';
     const mbest = $('modeBest');
     if (mbest) mbest.textContent = 'BEST ' + padScore(modeHighScore()) + ' · ' + Math.floor(modeBestAlt()).toLocaleString('en-US') + ' m';
@@ -6553,7 +6553,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     { id: 'siphon', icon: '≋', name: 'Flux Siphon', desc: 'Skimming charges flux 40% faster.', max: 2 },
   ];
   let perks = {};
-  const pk = id => perks[id] || 0;
+  // Normal-mode boons never apply in Void Mode: only Void Arts work there.
+  const pk = id => challengeMode() ? 0 : (perks[id] || 0);
 
   const MISSIONS = {
     perfect: { text: n => `Land ${n} Perfect releases`, base: 3, step: 3 },
@@ -6666,7 +6667,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const body = $('modalBody');
     $('modalTitle').textContent = modalKind;
     $('modalBank').textContent = '◆ ' + bank + (challengeMode() || (meta.voidBank || 0) > 0 ? ' · ✧ ' + (meta.voidBank || 0) : '');
-    const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — purple shards feed ✧ Void Shards, spent on Void Arts below. Energy, shields and ALL ✦ OP upgrades are disabled here; normal hangar upgrades only take effect in Normal.</div>' : '';
+    const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — purple shards feed ✧ Void Shards, spent on Void Arts below. Normal boons, energy, shields and ALL ✦ OP upgrades are disabled here; normal hangar upgrades only take effect in Normal.</div>' : '';
     if (modalKind === 'hangar') {
       body.innerHTML = modeNote + hangarHtml();
     } else if (modalKind === 'missions') {
@@ -7510,7 +7511,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         cdEl.innerHTML = html;
       }
     }
-    const html = Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; }).join('')
+    const html = (challengeMode() ? [] : Object.keys(perks).map(id => { const p = PERKS.find(x => x.id === id); const fresh = id === lastBoonId && time - lastBoonAt < 2.5; return `<span class="${fresh ? 'fresh' : ''}" title="${p.name} Lv${pk(id)} — ${p.desc} (this run)">${p.icon} ${p.name} · Lv${pk(id)}</span>`; })).join('')
       + Object.keys(buffs).filter(buffOn).map(id => `<span class="timed">${PICKUPS[id].icon} ${Math.ceil(buffs[id])}s</span>`).join('')
       + (shieldCharges > 0 ? `<span>🛡 ${shieldCharges}</span>` : '')
       + (challengeMode() ? VOID_ARTS.filter(a => voidLvl(a.id) > 0).map(a => `<span class="timed" title="${a.name} Lv${voidLvl(a.id)} — ${a.desc}">${a.icon} ${a.name} Lv${voidLvl(a.id)}</span>`).join('') : '');
@@ -7734,8 +7735,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     dashes = 1; dashChargeT = 0;
     supernovaTimer = Math.max(supernovaTimer, 2.5);
     hyperTimer = Math.max(hyperTimer, 0.9); goldTimer = Math.max(goldTimer, 0.9);
-    addPopup(player.x, player.y + 2.4, 'BOONS MAXED +' + pts, '#ffe27a', 1.6, true);
-    toast('', { boon: true, kind: 'gold', icon: '✦', ms: 3200, title: 'ALL BOONS MAXED', sub: `Overflow bonus +${pts.toLocaleString('en-US')} pts · dash refilled · brief Supernova` });
+    const vdOv = challengeMode();
+    addPopup(player.x, player.y + 2.4, (vdOv ? 'VOID SURGE +' : 'BOONS MAXED +') + pts, vdOv ? '#d9a8ff' : '#ffe27a', 1.6, true);
+    toast('', { boon: true, kind: 'gold', icon: '✦', ms: 3200, title: vdOv ? 'VOID SURGE' : 'ALL BOONS MAXED', sub: `Overflow bonus +${pts.toLocaleString('en-US')} pts · dash refilled · brief Supernova` });
     burst(player.x, player.y, 26, ['#ffe27a', '#fff4c4', '#ffb347', '#ffffff'], 3.5, 13, 0.8, 'spark');
     waves.push({ x: player.x, y: player.y, r0: 0.4, r1: 5.2, life: 0.5, max: 0.5, color: '#ffe27a', w: 0.15 });
     flashRGB = '255,220,140'; flash = Math.max(flash, 0.12);
@@ -7745,6 +7747,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   }
 
   function grantBoon() {
+    // Void Mode: normal boons are disabled entirely — boon milestones pay a
+    // Void overflow bonus (score + supernova + dash refresh) instead.
+    if (challengeMode()) { nextDraftAlt += 1500; boonOverflow(); return; }
     const pool = PERKS.filter(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
     nextDraftAlt += 1500;
     if (!pool.length) { boonOverflow(); return; }
