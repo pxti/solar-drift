@@ -5695,6 +5695,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       const a = clamp(p.life / p.max, 0, 1);
       if (p.kind === 'spark' || p.kind === 'comet') {
         const stretch = p.kind === 'comet' ? 0.048 : 0.03;
+        // Soft additive halo underneath each glowing particle.
+        c.globalAlpha = a * a * 0.22; c.fillStyle = p.color;
+        c.beginPath(); c.arc(p.x, p.y, Math.max(0.07, p.size * 2.1 * (0.4 + 0.6 * a)), 0, TAU); c.fill();
         c.strokeStyle = p.color; c.globalAlpha = a * a * 0.9;
         c.lineWidth = Math.max(0.035, p.size * (0.5 + 0.5 * a));
         c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * stretch, p.y - p.vy * stretch); c.stroke();
@@ -6030,6 +6033,59 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     c.restore();
   }
 
+  // Cinematic color grade: soft-light diagonal cool→warm gradient + radial
+  // lift around the action. Cached per viewport size; one cheap fill.
+  let gradeFill = null, gradeKey = '';
+  function drawPostFx(c) {
+    if (gameState === 'title' || gameState === 'dead') return;
+    const vk = W + 'x' + H;
+    if (!gradeFill || gradeKey !== vk) {
+      gradeKey = vk;
+      gradeFill = c.createLinearGradient(0, 0, W, H);
+      gradeFill.addColorStop(0, 'rgba(40,70,180,0.55)');
+      gradeFill.addColorStop(0.48, 'rgba(120,90,180,0.32)');
+      gradeFill.addColorStop(1, 'rgba(255,170,90,0.42)');
+    }
+    c.save();
+    c.globalCompositeOperation = 'soft-light';
+    c.globalAlpha = 0.32;
+    c.fillStyle = gradeFill;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+
+  // High-speed radial speed streaks around the viewport edges.
+  let speedLines = null;
+  function drawSpeedLines(c) {
+    if (gameState !== 'playing' || !meta.speedfx || reduceMotion || meta.quality === 'low') return;
+    const sp = Math.hypot(player.vx, player.vy);
+    const k = clamp((sp - 26) / 40, 0, 1);
+    if (k < 0.04) return;
+    if (!speedLines) {
+      speedLines = [];
+      for (let i = 0; i < 18; i++) speedLines.push({ a: Math.random() * TAU, r: Math.random(), sp: 0.55 + Math.random() * 0.8, len: 0.05 + Math.random() * 0.12, w: 0.8 + Math.random() * 1.5 });
+    }
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.lineCap = 'round';
+    const cx = W / 2, cy = H / 2, maxR = Math.hypot(W, H) * 0.56;
+    const spd = 0.55 + k * 1.15;
+    for (const l of speedLines) {
+      const t = mod(l.r + time * l.sp * spd, 1);
+      const r0 = maxR * (0.34 + t * 0.78);
+      const r1 = r0 + maxR * l.len * (0.5 + k * 0.65);
+      const ca = Math.cos(l.a), sa = Math.sin(l.a);
+      const fade = clamp(1 - Math.abs(t - 0.5) * 1.9, 0, 1);
+      c.strokeStyle = `rgba(175,235,255,${((0.08 + 0.26 * k) * fade).toFixed(3)})`;
+      c.lineWidth = l.w * (0.55 + k * 0.85);
+      c.beginPath();
+      c.moveTo(cx + ca * r0, cy + sa * r0);
+      c.lineTo(cx + ca * r1, cy + sa * r1);
+      c.stroke();
+    }
+    c.restore();
+  }
+
   // The Rising Void: animated, jagged wall of darkness climbing from below.
   function drawDoom(c) {
     if (gameState === 'title') return;
@@ -6127,11 +6183,13 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     c.setLineDash([]);
 
     drawForegroundDust(c);
+    drawSpeedLines(c);
     drawDoom(c);
     drawCalm(c);
     drawDangerFlash(c);
     drawThreatSense(c);
     drawVoidPressure(c);
+    drawPostFx(c);
     drawBloom(c); // samples the pre-bloom main canvas directly (no half-res frame copy)
     drawPopups(c);
 
@@ -7549,7 +7607,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(el.canvas, 0, 0, w, h);
     bloomCtx.globalCompositeOperation = 'multiply'; bloomCtx.drawImage(bloomCv, 0, 0);
     const spdB = Math.hypot(player.vx, player.vy);
-    const bloomA = clamp(0.19 + clamp((spdB - 14) / 24, 0, 1) * 0.16 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.38);
+    const bloomA = clamp(0.23 + clamp((spdB - 14) / 24, 0, 1) * 0.17 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.42);
     c.save(); c.globalCompositeOperation = 'lighter'; c.imageSmoothingEnabled = true; c.globalAlpha = bloomA;
     c.drawImage(bloomCv, 0, 0, W, H);
     c.restore();
