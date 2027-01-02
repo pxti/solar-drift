@@ -706,6 +706,118 @@ body.warping #perkRail{opacity:0}
   #modal .card{width:min(740px,100%)}
 }
 </style>
+
+<style id="solar-drift-liquid-overhaul">
+/* SOLAR DRIFT — liquid-glass visual pass */
+:root{
+  --lg-white:rgba(242,248,255,.92);
+  --lg-line:rgba(207,231,255,.24);
+  --lg-surface:rgba(14,22,48,.48);
+  --lg-cyan:#8ff7ff;
+  --lg-violet:#c6a5ff;
+  --lg-ease:cubic-bezier(.2,.8,.2,1);
+}
+body{background:#030510;color:var(--lg-white)}
+button,.icon-btn,.cta,.nav button,.ghost,.mode-row button,.skin-btn,.upg-btn{
+  transition:transform .28s var(--lg-ease),border-color .28s ease,background-color .28s ease,box-shadow .28s ease,filter .28s ease;
+}
+button:hover,.icon-btn:hover,.nav button:hover,.ghost:hover,.mode-row button:hover,.skin-btn:hover,.upg-btn:hover{
+  transform:translateY(-2px);filter:brightness(1.13);
+}
+button:active,.icon-btn:active,.cta:active,.nav button:active,.ghost:active{
+  transform:translateY(1px) scale(.975);
+}
+.card{
+  position:relative;overflow:hidden;
+  background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(22,29,65,.48) 38%,rgba(9,12,32,.58))!important;
+  border:1px solid rgba(222,239,255,.26)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.05),0 24px 80px rgba(0,0,0,.48),0 0 44px rgba(119,123,255,.08)!important;
+  backdrop-filter:blur(22px) saturate(1.55);-webkit-backdrop-filter:blur(22px) saturate(1.55);
+  animation:lg-card-in .55s var(--lg-ease) both;
+}
+.card:before{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(112deg,transparent 12%,rgba(255,255,255,.075) 30%,transparent 48%);
+  transform:translateX(-110%);animation:lg-sheen 8s ease-in-out infinite;
+}
+.chip,.rank,.icon-btn,.nav button,.ghost,.mode-row button,#voidMeter,#hint,#toast,#perkRail span{
+  border-color:rgba(220,237,255,.2)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.035),0 8px 26px rgba(0,0,0,.2);
+}
+.cta{
+  position:relative;isolation:isolate;overflow:hidden;
+  box-shadow:0 10px 34px rgba(125,115,255,.23),inset 0 1px 0 rgba(255,255,255,.42)!important;
+}
+.cta:after{
+  content:"";position:absolute;inset:-80% -35%;z-index:-1;
+  background:linear-gradient(110deg,transparent 42%,rgba(255,255,255,.34) 50%,transparent 58%);
+  transform:translateX(-65%) rotate(8deg);animation:lg-cta-shine 4.8s ease-in-out infinite;
+}
+#titleScreen h1{filter:drop-shadow(0 8px 26px rgba(132,137,255,.2))}
+#titleScreen .title-kicker{animation:lg-float 5s ease-in-out infinite}
+#titleScreen .rank{animation:lg-rise .65s var(--lg-ease) both}
+#titleScreen .mode-row{animation:lg-rise .7s .08s var(--lg-ease) both}
+#titleScreen .cta{animation:lg-rise .72s .14s var(--lg-ease) both,lg-breathe 3.8s 1s ease-in-out infinite}
+#titleScreen .nav{animation:lg-rise .76s .2s var(--lg-ease) both}
+#hud .chip,#hud .icon-btn{transition:background .25s ease,border-color .25s ease,transform .25s ease}
+#hud .chip{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.18)}
+#toast{animation:lg-toast-in .38s var(--lg-ease) both}
+#banner{filter:drop-shadow(0 0 18px rgba(143,247,255,.16))}
+#voidMeter{transition:border-color .25s ease,background-color .25s ease,transform .25s ease}
+#voidMeter.warn{animation:lg-warning 1.25s ease-in-out infinite}
+#voidMeter.danger{animation:lg-danger .58s ease-in-out infinite}
+.modal,.overlay{animation:lg-fade-in .28s ease both}
+@keyframes lg-card-in{from{opacity:0;transform:translateY(18px) scale(.975)}to{opacity:1;transform:none}}
+@keyframes lg-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes lg-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes lg-sheen{0%,68%,100%{transform:translateX(-110%)}82%{transform:translateX(110%)}}
+@keyframes lg-cta-shine{0%,65%,100%{transform:translateX(-65%) rotate(8deg)}82%{transform:translateX(65%) rotate(8deg)}}
+@keyframes lg-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes lg-breathe{0%,100%{box-shadow:0 10px 34px rgba(125,115,255,.2),inset 0 1px 0 rgba(255,255,255,.42)}50%{box-shadow:0 14px 42px rgba(125,115,255,.34),0 0 26px rgba(143,247,255,.12),inset 0 1px 0 rgba(255,255,255,.5)}}
+@keyframes lg-toast-in{from{opacity:0;transform:translate(-50%,12px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes lg-warning{50%{box-shadow:0 0 20px rgba(255,180,60,.18),inset 0 1px 0 rgba(255,255,255,.16)}}
+@keyframes lg-danger{50%{transform:scale(1.025);box-shadow:0 0 30px rgba(255,70,90,.25)}}
+/* Keep the expensive canvas path adaptive; glass blur is restricted to static panels. */
+@media (pointer:coarse){
+ .card{backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
+ #titleScreen .cta{animation:lg-rise .72s .14s var(--lg-ease) both}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
+</style>
+
+<style id="sd-gpu-opt">
+/* ═══ GPU / rendering optimizations layered over the liquid-glass pass ═══ */
+#game{contain:layout paint style}
+#hud{contain:layout style}
+.card{contain:layout paint style}
+.meter>i{will-change:transform}
+.card::before,.cta,.cta::after,#titleScreen .title-kicker,#toast,#voidMeter,#banner,.rank-badge{will-change:transform,opacity}
+/* Static glow instead of animating a huge drop-shadow filter on the title every frame */
+#titleScreen h1 em{animation:none!important}
+/* Rank pulse: compositor transform instead of repainting box-shadow */
+.rank-badge{animation:sd-rank-pulse 2.6s ease-in-out infinite!important}
+@keyframes sd-rank-pulse{50%{transform:scale(1.045)}}
+/* Restore scrolling on modal/over/pause cards (liquid pass set overflow:hidden for the sheen) */
+#overScreen .card,#pauseScreen .card,#modal .card{overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* Pause CSS animations while the tab/app is hidden */
+body.tab-hidden *{animation-play-state:paused!important}
+@media (pointer:coarse){
+  /* Touch devices: drop paint-heavy infinite effects, keep one-shot entrances */
+  .rank-badge{animation:none!important}
+  #titleScreen .title-kicker{animation:none!important}
+  #titleScreen .cta{animation:lg-rise .72s .14s var(--lg-ease) both!important}
+  .card::before{display:none!important;animation:none!important}
+  .cta::after{animation-duration:7s!important}
+  #banner::before{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #voidMeter.warn,#voidMeter.danger{animation:none!important}
+}
+@media (prefers-reduced-motion:reduce){
+  .card::before,.cta::after{display:none!important;animation:none!important}
+}
+</style>
+
 </head>
 <body data-state="title" data-muted="false">
 <div id="game">
@@ -920,7 +1032,8 @@ body.warping #perkRail{opacity:0}
     comboWrap: $('comboWrap'), comboFill: $('comboFill'), comboLabel: $('comboLabel'),
     speedo: $('speedo'), speedVal: $('speedVal'), speedFill: $('speedFill'),
   };
-  const ctx = el.canvas.getContext('2d', { alpha: false });
+  // desynchronized: low-latency path that can skip an extra compositor copy.
+  const ctx = el.canvas.getContext('2d', { alpha: false, desynchronized: true });
 
   let W = 1, H = 1, dpr = 1, baseScale = 1, B = 10, effMaxZoom = MAX_ZOOM;
   let bgGrad = null;
@@ -1772,10 +1885,12 @@ body.warping #perkRail{opacity:0}
       // App switch / screen lock: freeze the run, release the wake lock and
       // hush audio (rAF stops while hidden, so pause before it goes away).
       dropAllInputs();
+      document.body.classList.add('tab-hidden'); // pause CSS animations while backgrounded
       if (gameState === 'playing' || gameState === 'ready') pauseGame();
       setWakeLock(false);
       Sound.sleep();
     } else {
+      document.body.classList.remove('tab-hidden');
       lastTime = performance.now();
       applyLayout(true); // URL bar / rotation may have changed the viewport
       if (gameState === 'playing') setWakeLock(true);
@@ -5045,6 +5160,9 @@ body.warping #perkRail{opacity:0}
   // canvas warning text sits BELOW this so it never collides with the DOM HUD.
   function hudSafeY(margin) { return (hudSafeBottom || 200) + margin; }
 
+  // Cached full-screen vignette gradients (created once per viewport size;
+  // intensity is applied via globalAlpha — no per-frame gradient allocation).
+  let calmVig = null, calmVigKey = '', dangerVig = null, dangerVigKey = '';
   // Uninterrupted-climb tension: pulsing red vignette + rising counter
   // while the probe free-flies upward without anything breaking the quiet.
   function drawCalm(c) {
@@ -5052,11 +5170,18 @@ body.warping #perkRail{opacity:0}
     const k = clamp((calmT - 2) / 5, 0, 1);
     const pulse = 0.5 + 0.5 * Math.sin(time * (4 + k * 7));
     const a = (0.07 + 0.2 * k) * (0.8 + 0.4 * pulse * k + 0.1);
-    const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.34, W / 2, H / 2, Math.max(W, H) * 0.72);
-    g.addColorStop(0, 'rgba(255,30,50,0)');
-    g.addColorStop(1, `rgba(255,30,50,${a.toFixed(3)})`);
-    c.fillStyle = g;
+    const vk = W + 'x' + H;
+    if (!calmVig || calmVigKey !== vk) {
+      calmVigKey = vk;
+      calmVig = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.34, W / 2, H / 2, Math.max(W, H) * 0.72);
+      calmVig.addColorStop(0, 'rgba(255,30,50,0)');
+      calmVig.addColorStop(1, 'rgba(255,30,50,1)');
+    }
+    c.save();
+    c.globalAlpha = a;
+    c.fillStyle = calmVig;
     c.fillRect(0, 0, W, H);
+    c.restore();
     c.save();
     c.font = `800 ${clamp(W / 52, 11, 17)}px ui-monospace, "Cascadia Code", Consolas, monospace`;
     c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -5090,11 +5215,18 @@ body.warping #perkRail{opacity:0}
     if (danger <= 0) return;
     const pulse = 0.5 + 0.5 * Math.sin(time * (5 + 15 * danger));
     const a = danger * (0.12 + 0.3 * pulse) * (free ? 0.5 : 1);
-    const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.74);
-    g.addColorStop(0, 'rgba(255,20,30,0)');
-    g.addColorStop(1, `rgba(255,20,30,${a.toFixed(3)})`);
-    c.fillStyle = g;
+    const vk = W + 'x' + H;
+    if (!dangerVig || dangerVigKey !== vk) {
+      dangerVigKey = vk;
+      dangerVig = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.74);
+      dangerVig.addColorStop(0, 'rgba(255,20,30,0)');
+      dangerVig.addColorStop(1, 'rgba(255,20,30,1)');
+    }
+    c.save();
+    c.globalAlpha = a;
+    c.fillStyle = dangerVig;
     c.fillRect(0, 0, W, H);
+    c.restore();
     if (danger > 0.55) { // hard edge strobe in the final stretch
       const ea = (danger - 0.55) * 0.55 * (0.5 + 0.5 * Math.sin(time * 18)) * (free ? 0.5 : 1);
       c.strokeStyle = `rgba(255,60,50,${ea.toFixed(3)})`;
@@ -5220,8 +5352,7 @@ body.warping #perkRail{opacity:0}
     drawDoom(c);
     drawCalm(c);
     drawDangerFlash(c);
-    capturePrevFrame(); // snapshot BEFORE bloom: prevCv is pre-bloom, so bloom can safely sample it
-    drawBloom(c);
+    drawBloom(c); // samples the pre-bloom main canvas directly (no half-res frame copy)
     drawPopups(c);
 
     if (flash > 0.001 && meta.flash) {
@@ -5294,7 +5425,10 @@ body.warping #perkRail{opacity:0}
 
     watchPerformance(dt);
     updateVisuals(visualDt, dt);
-    if (gameState !== 'paused' || resized) { render(); resized = false; }
+    // Skip canvas rendering while paused or while a modal covers the scene:
+    // the static canvas makes the modal's backdrop blur cheap (no per-frame
+    // readback of an animating canvas).
+    if ((gameState !== 'paused' || resized) && !modalKind) { render(); resized = false; }
     if (scoreTween) { scoreTween.t += dt / 0.85; const k = clamp(scoreTween.t, 0, 1); el.finalScore.textContent = Math.round(scoreTween.to * easeOutCubic(k)).toLocaleString('en-US'); if (k >= 1) scoreTween = null; }
     updateHudDom();
     updateHint();
@@ -5384,7 +5518,7 @@ body.warping #perkRail{opacity:0}
           multTier, tetherRange: +tetherRangeNow().toFixed(2), gates: gates.map(g => ({ x: +g.x.toFixed(2), y: +g.y.toFixed(2), used: g.used })),
           skinsOwned: [...skinsOwned], selectedSkin, bestAltMeters: Math.floor(bestAltMeters),
           doomY: +doomY.toFixed(2), doomSpeed: +doomSpeedNow().toFixed(2), doomGap: +(player.y - doomY).toFixed(2), doomWarned, giantFuse: +giantFuseNow().toFixed(2),
-          motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length, prevFrameValid,
+          motionBlur: +motionBlurAlpha().toFixed(3), metaMotionblur: !!meta.motionblur, ghostCount: ghostHist.length,
           blur: { dx: +bgBlurDx.toFixed(2), dy: +bgBlurDy.toFixed(2), len: +bgBlurLen.toFixed(2), samples: bgBlurSamples },
           op: { phoenix: opOn('phoenix'), ward: opOn('ward'), voidward: opOn('voidward'), adrenal: opOn('adrenal'), overdrive: opOn('overdrive') }, phoenixUsed,
           warp: warpSeq ? { p: +((warpSeq.t / warpSeq.dur).toFixed(2)), t: +warpSeq.t.toFixed(2), dur: warpSeq.dur } : null,
@@ -5562,20 +5696,26 @@ body.warping #perkRail{opacity:0}
     const f = altM > segEnd - trans ? clamp((altM - (segEnd - trans)) / trans, 0, 1) : 0;
     return [i, f * f * (3 - 2 * f)];
   }
+  const washGradCache = new Map(); // full-opacity per-biome gradients, keyed by biome + height
   function drawBiomeWash(c) {
     const altM = cam.y * METERS_PER_UNIT;
     const [i, f] = biomeWeights(altM);
     if (i === 0 && f === 0) return; // spawn zone: tile alone is the look (saves a full-screen pass)
-    const drawPal = (p, alpha) => {
+    const drawPal = (idx, alpha) => {
       if (alpha <= 0.01) return;
-      const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, `rgba(${p.top[0]},${p.top[1]},${p.top[2]},${p.a * alpha})`);
-      g.addColorStop(0.55, `rgba(${p.mid[0]},${p.mid[1]},${p.mid[2]},${p.a * alpha})`);
-      g.addColorStop(1, `rgba(${p.bot[0]},${p.bot[1]},${p.bot[2]},${p.a * alpha})`);
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
+      const p = BIOME_BG[idx], key = idx + ':' + H;
+      let g = washGradCache.get(key);
+      if (!g) {
+        g = c.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, `rgba(${p.top[0]},${p.top[1]},${p.top[2]},${p.a})`);
+        g.addColorStop(0.55, `rgba(${p.mid[0]},${p.mid[1]},${p.mid[2]},${p.a})`);
+        g.addColorStop(1, `rgba(${p.bot[0]},${p.bot[1]},${p.bot[2]},${p.a})`);
+        washGradCache.set(key, g);
+      }
+      c.save(); c.globalAlpha = alpha; c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
     };
-    drawPal(BIOME_BG[i], 1 - f);
-    if (f > 0) drawPal(BIOME_BG[i + 1], f);
+    drawPal(i, 1 - f);
+    if (f > 0) drawPal(i + 1, f);
   }
   function drawBiomeFx(c) {
     if (meta.quality === 'low') return;
@@ -6319,8 +6459,6 @@ body.warping #perkRail{opacity:0}
   let blurStepX = 0, blurStepY = 0; // actual scroll displacement over the last frame (px)
   let speedTier = 0;
   let doomPulseT = 0;
-  const prevCv = mkCanvas(2, 2), prevCtx = prevCv.getContext('2d');
-  let prevFrameValid = false;
   // Directional background blur, built to keep the backdrop razor-sharp:
   // 1. draw the backdrop directly on the main canvas at FULL resolution
   //    (the old pipeline rendered it into a 0.5x buffer and upscaled it,
@@ -6391,20 +6529,6 @@ body.warping #perkRail{opacity:0}
     return a < 0.08 ? 0 : clamp(a, 0, 0.5); // skip the blur pipeline when it'd be invisible
   }
 
-  function capturePrevFrame() {
-    if (!bloomOn()) return; // only bloom needs this snapshot (motion blur reads the backdrop directly)
-    // Half-resolution feedback buffer for the additive bloom pass.
-    const pw = Math.max(2, el.canvas.width >> 1), ph = Math.max(2, el.canvas.height >> 1);
-    if (prevCv.width !== pw || prevCv.height !== ph) {
-      prevCv.width = pw; prevCv.height = ph;
-    }
-    prevCtx.setTransform(1, 0, 0, 1, 0, 0);
-    prevCtx.globalCompositeOperation = 'source-over';
-    prevCtx.globalAlpha = 1;
-    prevCtx.drawImage(el.canvas, 0, 0, pw, ph);
-    prevFrameValid = true;
-  }
-
   // Fading hull silhouettes trailing the probe at speed (afterimage ghosts).
   function drawGhosts(c, rp, lw) {
     if (reduceMotion || gameState === 'dead') return;
@@ -6432,10 +6556,10 @@ body.warping #perkRail{opacity:0}
     if (!bloomOn()) return;
     const w = Math.max(2, Math.round(W / 11)), h = Math.max(2, Math.round(H / 11));
     if (bloomCv.width !== w || bloomCv.height !== h) { bloomCv.width = w; bloomCv.height = h; }
-    // Bloom samples prevCv, captured this same frame BEFORE bloom ran, so
-    // there is no cross-frame compounding (the old blowout bug) — but the
-    // source is already half-resolution, saving a full-frame downscale.
-    bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(prevFrameValid ? prevCv : el.canvas, 0, 0, w, h);
+    // Downscale the CURRENT pre-bloom canvas straight into the tiny bloom
+    // buffer. Bloom hasn't been drawn yet, and popups come after, so this is
+    // the same image the old prevCv snapshot held — minus the full-frame copy.
+    bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(el.canvas, 0, 0, w, h);
     bloomCtx.globalCompositeOperation = 'multiply'; bloomCtx.drawImage(bloomCv, 0, 0);
     const spdB = Math.hypot(player.vx, player.vy);
     const bloomA = clamp(0.19 + clamp((spdB - 14) / 24, 0, 1) * 0.16 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.38);
