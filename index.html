@@ -1817,6 +1817,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   let chroma = 0;
   let latchSnap = 0;
   let zoomKick = 0; // transient camera punch (latch in, launch out, impacts)
+  let exhaustBurnT = 0; // big roaring afterburner after a tier-2+ charged launch
   let squashT = 0;  // signed hull squash: + latch/bounce squash, - dash stretch (decays to 0)
   let camRoll = 0;
   let scoreTween = null;
@@ -2919,6 +2920,8 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       chargedTier = clamp(Math.floor((releasedFrom.wound || 0) / WOUND_PER_TIER), 0, 3);
       if (chargedTier > 0) {
         releasedFrom.spent = true;
+        // Tier 2+ launch ignites the big vicious afterburner (for the burst window).
+        if (chargedTier >= 2) exhaustBurnT = Math.max(exhaustBurnT, chargedTier >= 3 ? FULL_BURST_TIME : 1.2);
         score += 120 * chargedTier * mult; track('charged');
         addPopup(player.x, player.y + 3, chargedTier >= 3 ? 'SUPERCHARGED LAUNCH!!' : chargedTier === 2 ? 'OVERCHARGED LAUNCH!' : 'CHARGED LAUNCH', chargedTier >= 3 ? (challengeMode() ? '#eddcff' : '#ffe27a') : (challengeMode() ? '#d9f4ff' : '#8dffb0'), 1.15, true);
         if (chargedTier === 2) {
@@ -4019,7 +4022,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
 
     hitstop = 0; acc = 0; deadTime = 0; cause = ''; newBest = false;
     shake = 0; flash = 0; flashRGB = '160,240,255'; ringPulse = 0;
-    simTime = 0;
+    simTime = 0; exhaustBurnT = 0;
 
     cam.zoom = 1; cam.ox = 0; camLeadY = 0;
     cam.y = player.y + (0.5 - ANCHOR_FROM_BOTTOM) * viewHNow();
@@ -4223,6 +4226,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     chroma = chroma > 0.001 ? Math.max(0, chroma - rawDt * 2.2) : 0;
     latchSnap = latchSnap > 0.001 ? Math.max(0, latchSnap - rawDt * 4.5) : 0;
     zoomKick *= Math.exp(-rawDt * 7); if (Math.abs(zoomKick) < 0.001) zoomKick = 0;
+    if (exhaustBurnT > 0) exhaustBurnT = Math.max(0, exhaustBurnT - rawDt);
     squashT *= Math.exp(-rawDt * 6); if (Math.abs(squashT) < 0.01) squashT = 0;
 
     // Camera scroll velocity feeds directional motion blur (map smears
@@ -5265,12 +5269,13 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       if (tethered) c.rotate(-orbitDir * 0.16 * clamp(orbitSpeed / 30, 0, 1)); }
     c.globalCompositeOperation = 'lighter';
     const woundTierP = tethered ? clamp(Math.floor((tethered.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
-    const shielded = !challengeMode() && shieldCharges > 0 && gameState === 'playing';
+    // Big vicious afterburner only after launching from charge tier 2 or 3.
+    const shielded = exhaustBurnT > 0 && gameState === 'playing';
     const flame = shielded
-      ? (1.55 + 0.3 * Math.sin(time * 41) + 0.14 * Math.sin(time * 67) + 0.1 * Math.sin(time * 97)) // roaring afterburner while shielded
+      ? (1.55 + 0.3 * Math.sin(time * 41) + 0.14 * Math.sin(time * 67) + 0.1 * Math.sin(time * 97)) // tier 2+ launch roar
       : (0.62 + 0.34 * Math.sin(time * 42)) * (1 + 0.16 * woundTierP); // anticipation: exhaust swells as charge builds
     if (shielded) {
-      // Charged hull shield: a HUGE, violent, jagged plasma afterburner —
+      // Tier 2+ charged launch: a HUGE, violent, jagged plasma afterburner —
       // layered roaring flame cones, forked side tongues and flying embers.
       const fl = 1.0 + 0.17 * Math.sin(time * 43) + 0.1 * Math.sin(time * 71) + 0.06 * Math.sin(time * 101);
       const pl = 0.9 + 0.1 * Math.sin(time * 37);
