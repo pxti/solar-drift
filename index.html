@@ -2097,6 +2097,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   let runBonus = 0;       // altitude bonus component of runBanked
   let voidShardCount = 0; // Shard Pulse counter (Void Art)
   let shardStreak = 0, shardStreakT = 0; // rapid shard-pickup streak counter
+  let nearStreak = 0, nearStreakT = 0;   // rapid near-miss streak counter
   let echoCharge = 0;     // banked Echo Resonance tiers for the next tether
   let aegisT = 0;         // Umbral Aegis enemy-slowdown immunity timer
 
@@ -3982,6 +3983,16 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
               calmT = 0;
               vibrate(10);
               addComboEvent(0.16);
+              // Near-miss streak: every 3rd close call within the window pays out.
+              nearStreak++; nearStreakT = 5;
+              if (nearStreak % 3 === 0) {
+                const nb = 80 * nearStreak * mult;
+                score += nb;
+                addPopup(player.x, player.y + 2.35, 'CLOSE CALL ×' + nearStreak + ' +' + nb, '#8ff7ff', 1.25, true);
+                waves.push({ x: player.x, y: player.y, r0: 0.35, r1: 4.4, life: 0.4, max: 0.4, color: '#8ff7ff', w: 0.13 });
+                addComboEvent(0.12);
+                Sound.chime('mult', Math.min(10, 5 + nearStreak));
+              }
             }
           }
         }
@@ -4127,6 +4138,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   // Altitude score is paid only for NEW altitude, never for the upward half of
   // repeated orbits. This closes the "hover on one planet forever" score loop.
   function updateScore() {
+    if (nearStreakT > 0) { nearStreakT -= FIXED; if (nearStreakT <= 0) nearStreak = 0; }
     if (player.y > maxAlt) {
       const climbed = player.y - maxAlt;
       maxAlt = player.y;
@@ -4406,7 +4418,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     phoenixUsed = 0; pdTimer = 0;
     nearCooldown.clear();
     shieldCharges = (!challengeMode() && upgrades.shield > 0) ? 1 : 0;
-    bankCarry = 0; runBanked = 0; runBonus = 0; voidShardCount = 0; echoCharge = 0; aegisT = 0; shardStreak = 0; shardStreakT = 0;
+    bankCarry = 0; runBanked = 0; runBonus = 0; voidShardCount = 0; echoCharge = 0; aegisT = 0; shardStreak = 0; shardStreakT = 0; nearStreak = 0; nearStreakT = 0;
     doomY = DOOM_START_Y; doomWarned = false; voidStallT = 0; doomSurgeMul = 1;
     genLast = null; genCount = 0;
     runFirstX = (Math.random() * 2 - 1) * 2.6;
