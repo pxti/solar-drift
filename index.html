@@ -4380,6 +4380,14 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     el.hint.classList.remove('hide');
     lastHintHide = null;
     refreshHudSafe(); // boonNext/dash text now visible -> HUD cluster grew
+    // Launch flourish: camera punch-in, expanding ring, flash and cue.
+    zoomKick = Math.min(zoomKick, -0.15);
+    flashRGB = challengeMode() ? '190,150,255' : '160,230,255';
+    flash = Math.max(flash, 0.1);
+    waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 7.5, life: 0.55, max: 0.55, color: challengeMode() ? '#c58bff' : '#8ff7ff', w: 0.16 });
+    waves.push({ x: player.x, y: player.y, r0: 0.3, r1: 4.2, life: 0.42, max: 0.42, color: '#ffffff', w: 0.1 });
+    addPopup(player.x, player.y + 2.6, challengeMode() ? 'INTO THE VOID' : 'LAUNCH!', challengeMode() ? '#eddcff' : '#ffe27a', 1.25, true);
+    Sound.riser();
   }
 
   const setText = (n, t) => { if (n.textContent !== t) n.textContent = t; };
