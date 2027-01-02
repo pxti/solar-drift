@@ -6601,7 +6601,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {} };
   const challengeMode = () => !!meta.challenge;
   const voidLvl = id => (meta.voidUpg && meta.voidUpg[id]) || 0;
-  const CHALLENGE_BREAK_TIME = 2.2; // seconds of orbiting before ANY planet breaks in challenge mode
+  const CHALLENGE_BREAK_TIME = 3.5; // seconds of orbiting before ANY planet breaks in challenge mode (longer, so 4 charge tiers are reachable)
   const LS_META = 'solarDrift.meta.v2';
 
   function newMission() {
