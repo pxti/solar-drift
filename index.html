@@ -4243,11 +4243,11 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const gapVoid = Math.max(0, player.y - doomY);
     const vm = voidMeterEl ||= $('voidMeter');
     if (vm) {
-      const closeness = clamp(1 - gapVoid / 36, 0, 1);
+      const closeness = clamp(1 - gapVoid / 72, 0, 1);
       (voidFillEl ||= $('voidFill')).style.transform = 'scaleX(' + closeness.toFixed(3) + ')';
       setText(voidDistEl ||= $('voidDist'), Math.round(gapVoid * METERS_PER_UNIT).toLocaleString('en-US') + ' m');
-      vm.classList.toggle('warn', gapVoid < 15 && gapVoid >= 7.5);
-      vm.classList.toggle('danger', gapVoid < 7.5);
+      vm.classList.toggle('warn', gapVoid < 28 && gapVoid >= 13);
+      vm.classList.toggle('danger', gapVoid < 13);
       // Purple halo intensity ramps with proximity (plus a faster pulse up close).
       const glow = Math.pow(closeness, 1.5) * (0.82 + 0.18 * Math.sin(time * (4 + 8 * closeness)));
       if (Math.abs(glow - voidGlowShown) > 0.004) { voidGlowShown = glow; vm.style.setProperty('--vg', glow.toFixed(3)); }
