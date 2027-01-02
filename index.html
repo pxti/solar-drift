@@ -2309,7 +2309,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     // Superburst window (or a fully charged tether about to auto-release):
     // every world, black holes included, becomes smashable.
     if (fullBurstT > 0) return false;
-    if (tethered && !tethered.spent && (tethered.wound || 0) >= WOUND_PER_TIER * 3) return false;
+    if (tethered && !tethered.spent && tethered.fullCharged) return false;
     if (h.kind === 'blackhole') return true;
     const burstReady = breachCharges > 0 || predictedReleaseSpeed() >= BURST_SPEED;
     return !burstReady;
@@ -2659,6 +2659,9 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     tethered = h;
     if (mult >= MAX_MULT) flux = 0; // at max chain the gauge shows this planet's local reserve
 
+    // Each new tether starts its charge chain clean: partial charge from an
+    // earlier bail-out must never carry over and trigger an early auto-launch.
+    if (!h.spent) { h.wound = 0; h.charged = false; h.tier2Shown = false; h.tier3Shown = false; h.fullCharged = false; }
     const isNew = !h.latched;
     h.latched = true;
     if (isNew) {
@@ -2734,7 +2737,8 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     h.wound = (h.wound || 0) + Math.abs(omega) * dt * (challengeMode() ? 3.2 : 1); // Void Mode charges up WAY faster (beats the 2.2s break fuse); Normal stays 1×
     if (!h.charged && h.wound >= WOUND_PER_TIER) { h.charged = true; addPopup(player.x, player.y + 1.9, 'LAUNCH CHARGED', '#8dffb0', 1, true); Sound.beep(5); }
     else if (h.charged && !h.tier2Shown && h.wound >= WOUND_PER_TIER * 2) { h.tier2Shown = true; addPopup(player.x, player.y + 2.1, 'OVERCHARGED!', '#b6ff8d', 1.1, true); Sound.beep(6); }
-    else if (h.charged && !h.tier3Shown && h.wound >= WOUND_PER_TIER * 3) { h.tier3Shown = true; addPopup(player.x, player.y + 2.2, 'FULLY CHARGED!!', challengeMode() ? '#eddcff' : '#ffe27a', 1.4, true); Sound.beep(7); Sound.riser(); }
+    else if (h.charged && !h.tier3Shown && h.wound >= WOUND_PER_TIER * 3) { h.tier3Shown = true; h.fullCharged = true; addPopup(player.x, player.y + 2.2, 'FULLY CHARGED!!', challengeMode() ? '#eddcff' : '#ffe27a', 1.4, true); Sound.beep(7); Sound.riser(); }
+    if (h.wound >= WOUND_PER_TIER * 3) h.fullCharged = true;
     // Fully charged: the hold strains — rumble and hot flashes build with over-wind.
     if (h.wound >= WOUND_PER_TIER * 3) {
       const overFrac = clamp((h.wound - WOUND_PER_TIER * 3) / (WOUND_PER_TIER * 2), 0, 1);
@@ -2751,9 +2755,10 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     player.vx = -sn * orbitSpeed * orbitDir;
     player.vy = cs * orbitSpeed * orbitDir;
 
-    // Void Mode: full charge auto-releases the instant the orbit stops looking
-    // down (vy >= 0) — you are never flung downward into the Void.
-    if (challengeMode() && !h.spent && h.wound >= WOUND_PER_TIER * 3) {
+    // Void Mode: ONLY a true tier-3 full charge (h.fullCharged, set when this
+    // tether's third charge tier completes) auto-releases — the instant the
+    // orbit stops looking down (vy >= 0) — never flung downward into the Void.
+    if (challengeMode() && !h.spent && h.fullCharged) {
       const spA = Math.hypot(player.vx, player.vy) || 1e-6;
       if (player.vy / spA >= 0) {
         latchLocked = true; // still holding? don't instantly re-latch after the auto launch
@@ -2762,7 +2767,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       }
     }
     // Supercharged sparks swirling off a fully-charged world.
-    if (challengeMode() && h.wound >= WOUND_PER_TIER * 3 && meta.particles && autoScale > 0.55 && Math.random() < dt * 50) {
+    if (challengeMode() && h.fullCharged && meta.particles && autoScale > 0.55 && Math.random() < dt * 50) {
       const pc = latchPoint(h);
       const a2 = Math.random() * TAU, rr = orbitR * (0.85 + Math.random() * 0.55);
       particles.push({
@@ -6930,7 +6935,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     const cdEl = dashCdEl ||= $('dashCd');
     if (cdEl) {
       const ready = dashes >= 1;
-      const charged = tethered && !tethered.spent && (tethered.wound || 0) >= WOUND_PER_TIER * 3;
+      const charged = tethered && !tethered.spent && tethered.fullCharged;
       let cdKey, cls, html;
       if (charged) {
         cdKey = 'fullcharged'; cls = 'full';
