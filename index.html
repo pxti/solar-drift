@@ -1063,24 +1063,24 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   const CORE_CLEARANCE = 3.5;            // minimum core-to-core gap beyond both radii between any two bodies
   const ORBIT_CLEARANCE = 1.2;           // belt-ring clearance from another body's full tethered orbit zone
   const BELT_CLEARANCE = 2.4;            // ring-to-ring clearance when two belt worlds are adjacent
-  const SPIRAL_IN = 1.75;                // tether reels the probe inward, wu/s
-  const ORBIT_BOOST = 1.8;               // tangential acceleration while orbiting, wu/s²
+  const SPIRAL_IN = 2.05;                // tether reels the probe inward, wu/s (snappier lock-in)
+  const ORBIT_BOOST = 1.95;              // tangential acceleration while orbiting, wu/s²
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
   const MAX_ORBIT_SPEED = 48;
   const MAX_SPEED = 5000 / 72;           // Free-mode soft speed cap = 5,000 km/h (wu/s × 72)
   const NORMAL_SOFT_CAP = 4000 / 72;     // Normal-mode soft cap = 4,000 km/h (below Void mode's 5,000)
   const TETHER_BUILD_TIME = 0.42;        // seconds of orbit needed to build the full sling boost (stops tap-spam speed)
-  const SLING_BOOST = 1.42;              // upward release speed multiplier
+  const SLING_BOOST = 1.46;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
-  const GRAVITY_G = 11.5;                // open-space gravitational acceleration constant
+  const GRAVITY_G = 12.6;                // open-space gravitational acceleration constant (stronger slingshot pull)
   const ENERGY_DRAIN = 0.08;             // fraction of energy lost per second in open space
   const FLUX_RATE = 0.44;                // flux gained per second while skimming
   const FLUX_DECAY = 0.055;              // flux lost per second while not skimming
   const MULT_TIERS = [1, 2, 5, 10, 25];
   const MAX_MULT = 25;
   const PERFECT_UP_RATIO = 0.93;         // released tangent this close to vertical = Perfect window
-  const PERFECT_BOOST = 1.16;            // extra multiplier on top of the slingshot boost
+  const PERFECT_BOOST = 1.2;             // extra multiplier on top of the slingshot boost
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
   const HYPER_CAP = 96;                  // Void Mode turbo ceiling at run start (after Perfect / Boost Gate / charged launch); Normal uses NORMAL_SOFT_CAP * 1.45
@@ -2378,7 +2378,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
       boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CM[chargedTier];
-      return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6 * build);
+      return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build);
     }
     if (chargedTier > 0) return Math.min(hyperCapNow(), speed0 * [1, 1.3, 1.45, 1.55, 1.85][chargedTier] + 2);
     return cur;
@@ -3064,7 +3064,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       if (chargedTier > 0) boost *= CHARGED_MULT[chargedTier];
       if (forged) { hyperTimer = 1.4; goldTimer = 0.9; }
       if (chargedTier > 0) { hyperTimer = Math.max(hyperTimer, 0.5 + 0.35 * chargedTier); goldTimer = Math.max(goldTimer, 0.4 + 0.3 * chargedTier); }
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6 * build); // flat kick scales in with hold time
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build); // flat kick scales in with hold time
       const k = sp / speed0;
       player.vx *= k; player.vy *= k;
       const pts = (perfect ? 150 * Math.min(5, perfectStreak) : wasSkim ? SKIM_SLING_SCORE : SLING_SCORE) * mult;
@@ -3661,6 +3661,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const spNow = Math.hypot(player.vx, player.vy);
     if (spNow > 0) { player.vx *= keepSp / spNow; player.vy *= keepSp / spNow; }
     impactFx(side * B, player.y, '#b45cff', clamp(entrySp / 34, 0.45, 1.15));
+    waves.push({ x: side * B, y: player.y, r0: 0.4, r1: 3.6, life: 0.34, max: 0.34, color: '#b45cff', w: 0.13 });
+    zoomKick = Math.min(zoomKick, -0.045);
+    chroma = Math.max(chroma, 0.4);
     Sound.thump(clamp(entrySp / 40, 0.35, 1));
     squashT = Math.max(squashT, 0.55);
     vibrate(Math.round(clamp(entrySp * 0.9, 14, 42)));
@@ -3677,10 +3680,15 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     player.vx -= 2 * vn * nx; player.vy -= 2 * vn * ny;
     const out = player.vx * nx + player.vy * ny;
     if (out < 7) { player.vx += nx * (7 - out); player.vy += ny * (7 - out); }
+    // Lively elastic restitution: bounces keep (and slightly add to) momentum.
+    player.vx *= 1.035; player.vy *= 1.035;
     const spNow = Math.hypot(player.vx, player.vy);
     if (spNow > hyperCapNow()) { player.vx *= hyperCapNow() / spNow; player.vy *= hyperCapNow() / spNow; }
     invulnTimer = Math.max(invulnTimer, 0.35);
     impactFx(cx + nx * effR, cy + ny * effR, '#ffffff', clamp(entrySp / 26, 0.35, 1.2));
+    waves.push({ x: cx + nx * effR, y: cy + ny * effR, r0: 0.4, r1: 3.2, life: 0.32, max: 0.32, color: h.pal.light, w: 0.12 });
+    zoomKick = Math.min(zoomKick, -0.035);
+    chroma = Math.max(chroma, 0.35);
     Sound.thump(clamp(entrySp / 38, 0.3, 1.1));
     vibrate(Math.round(clamp(entrySp * 1.4, 12, 45)));
     squashT = Math.max(squashT, 0.85);
@@ -5103,7 +5111,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
       boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CM[chargedTier];
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.6 * build);
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build);
       const k = sp / speed0; vx *= k; vy *= k;
     } else if (chargedTier > 0) {
       const csp = Math.min(hyperCapNow(), speed0 * CM[chargedTier] + 2);
