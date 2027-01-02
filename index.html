@@ -1075,6 +1075,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
   const HYPER_CAP = 96;                  // Void Mode turbo ceiling at run start (after Perfect / Boost Gate / charged launch); Normal uses NORMAL_SOFT_CAP * 1.45
+  const BURST_SPEED = 50;                // raw/predicted speed (wu/s = 3,600 km/h) needed to burst straight through a world
   const CRACKED_FUSE = 0.62;             // seconds of orbiting before a Cracked planet shatters into shards
   const WOUND_PER_TIER = TAU;            // orbit angle (1 revolution) per charge tier — full charge at 3 revolutions
   const DOOM_START_Y = -12;              // the rising Void begins this far below the start
@@ -2303,7 +2304,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
   function voidBounceOnly(h) {
     if (!challengeMode()) return false;
     if (h.kind === 'blackhole') return true;
-    const burstReady = breachCharges > 0 || predictedReleaseSpeed() >= 65;
+    const burstReady = breachCharges > 0 || predictedReleaseSpeed() >= BURST_SPEED;
     return supernovaTimer > 0 || !burstReady;
   }
 
@@ -3429,7 +3430,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
             }
             if (breachCharges > 0 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y); return; }
             // Raw speed bursts straight through planets (no bounce, no charge spent).
-            if (speedNow >= 65 && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y, true); return; }
+            if (speedNow >= BURST_SPEED && h.kind !== 'blackhole') { burstThrough(h, p.x, p.y, true); return; }
             if (h.kind === 'blackhole') { // event horizons still kill (shield may save you) — except Void mode, where only the Void does
               if (challengeMode()) { bounceOffPlanet(h, p.x, p.y, d, effR); continue; }
               if (tryShieldSave(p.x, p.y)) return;
@@ -3926,7 +3927,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     el.speedFill.style.transform = 'scaleX(' + clamp(spdNow / capSp, 0, 1).toFixed(3) + ')';
     el.speedo.classList.toggle('hi', kmh >= capKmh * 0.9);
     el.speedo.classList.toggle('max', kmh >= capKmh - 0.5);
-    el.speedo.classList.toggle('burst', challengeMode() && spdNow >= 65); // gold = will burst through planets
+    el.speedo.classList.toggle('burst', spdNow >= BURST_SPEED); // highlighted = will burst straight through a world
     // Next-boon altitude countdown (or overflow bonus once the pool is maxed).
     const boonRemain = Math.max(0, Math.ceil(nextDraftAlt - maxAlt * METERS_PER_UNIT));
     const noBoonsLeft = !PERKS.some(p => pk(p.id) < p.max && !(challengeMode() && boonDeadInFree(p.id)));
@@ -4759,7 +4760,7 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
         for (const p of bodyPoints(o)) {
           const dd = Math.hypot(p.x - px, p.y - py);
           if (dd < effR + PLAYER_R) {
-            endKind = ((breachCharges > 0 || sp >= 65) && o.kind !== 'blackhole') ? 'breach' : 'crash';
+            endKind = ((breachCharges > 0 || sp >= BURST_SPEED) && o.kind !== 'blackhole') ? 'breach' : 'crash';
             endX = px; endY = py; done = true; break;
           }
           if (o !== h && dd - effR <= tr) { endKind = 'catch'; endX = px; endY = py; done = true; break; }
