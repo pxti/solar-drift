@@ -1139,24 +1139,24 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   const CORE_CLEARANCE = 3.5;            // minimum core-to-core gap beyond both radii between any two bodies
   const ORBIT_CLEARANCE = 1.2;           // belt-ring clearance from another body's full tethered orbit zone
   const BELT_CLEARANCE = 2.4;            // ring-to-ring clearance when two belt worlds are adjacent
-  const SPIRAL_IN = 2.05;                // tether reels the probe inward, wu/s (snappier lock-in)
-  const ORBIT_BOOST = 1.95;              // tangential acceleration while orbiting, wu/s²
+  const SPIRAL_IN = 1.8;                 // tether reels the probe inward, wu/s
+  const ORBIT_BOOST = 1.65;              // tangential acceleration while orbiting, wu/s²
   const ORBIT_BOOST_SKIM = 1.5;          // extra multiplier while skimming
-  const MAX_ORBIT_SPEED = 48;
+  const MAX_ORBIT_SPEED = 44;
   const MAX_SPEED = 5000 / 72;           // Free-mode soft speed cap = 5,000 km/h (wu/s × 72)
   const NORMAL_SOFT_CAP = 4000 / 72;     // Normal-mode soft cap = 4,000 km/h (below Void mode's 5,000)
   const TETHER_BUILD_TIME = 0.42;        // seconds of orbit needed to build the full sling boost (stops tap-spam speed)
-  const SLING_BOOST = 1.46;              // upward release speed multiplier
+  const SLING_BOOST = 1.38;              // upward release speed multiplier
   const SKIM_SLING_EXTRA = 1.08;         // extra multiplier for releasing while skimming
   const SLING_UP_THRESHOLD = 0.2;        // minimum vy / |v| for the slingshot boost
-  const GRAVITY_G = 12.6;                // open-space gravitational acceleration constant (stronger slingshot pull)
+  const GRAVITY_G = 11.4;                // open-space gravitational acceleration constant
   const ENERGY_DRAIN = 0.08;             // fraction of energy lost per second in open space
   const FLUX_RATE = 0.44;                // flux gained per second while skimming
   const FLUX_DECAY = 0.055;              // flux lost per second while not skimming
   const MULT_TIERS = [1, 2, 5, 10, 25];
   const MAX_MULT = 25;
   const PERFECT_UP_RATIO = 0.965;        // released tangent this close to vertical = Perfect window (~15° cone, tighter)
-  const PERFECT_BOOST = 1.2;             // extra multiplier on top of the slingshot boost
+  const PERFECT_BOOST = 1.14;            // extra multiplier on top of the slingshot boost
   const COMBO_WINDOW = 4.2;              // seconds before the chain drops a tier
   const SUPERNOVA_TIME = 6;              // invincible fever duration at ×10+
   const HYPER_CAP = 96;                  // Void Mode turbo ceiling at run start (after Perfect / Boost Gate / charged launch); Normal uses NORMAL_SOFT_CAP * 1.45
@@ -2454,7 +2454,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
       boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CM[chargedTier];
-      return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build);
+      return Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.4 * build);
     }
     if (chargedTier > 0) return Math.min(hyperCapNow(), speed0 * [1, 1.3, 1.45, 1.55, 1.85][chargedTier] + 2);
     return cur;
@@ -2897,7 +2897,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // instead of slamming into it.
     const spdFrac = clamp(orbitSpeed / MAX_ORBIT_SPEED, 0, 1);
     const pumpCurve = (0.5 + 1.1 * spdFrac) * (1 - 0.5 * spdFrac * spdFrac);
-    orbitSpeed = Math.min(MAX_ORBIT_SPEED, orbitSpeed + typeBoost * 1.15 * pumpCurve * (skimming ? ORBIT_BOOST_SKIM : 1) * dt); // +15% spin rate
+    orbitSpeed = Math.min(MAX_ORBIT_SPEED, orbitSpeed + typeBoost * 1.05 * pumpCurve * (skimming ? ORBIT_BOOST_SKIM : 1) * dt);
 
     // ω = v_t / R  (rad/s); sign is orbit direction. θ += ω·dt.
     const omega = orbitDir * orbitSpeed / orbitR;
@@ -3135,7 +3135,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       if (chargedTier > 0) boost *= CHARGED_MULT[chargedTier];
       if (forged) { hyperTimer = 1.4; goldTimer = 0.9; }
       if (chargedTier > 0) { hyperTimer = Math.max(hyperTimer, 0.5 + 0.35 * chargedTier); goldTimer = Math.max(goldTimer, 0.4 + 0.3 * chargedTier); }
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build); // flat kick scales in with hold time
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.4 * build); // flat kick scales in with hold time
       const k = sp / speed0;
       player.vx *= k; player.vy *= k;
       // Max charge (T4) aimbot: letting go always sends you upward, never down.
@@ -4255,8 +4255,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     seekerTimer = 6; showerT = 0; showerSpawnT = 0;
     bumpers = []; mines = []; warps = []; lastWarpGen = 0; dashes = 1; dashChargeT = 0; lastReleaseAt = -9999; breachCharges = 0; fullBurstT = 0; fullBurstMax = FULL_BURST_TIME; latchLocked = false; perfGrace = 0; slowTime = 0;
     if (warpSeq) { warpSeq = null; document.body.classList.remove('warping'); }
-    eventTimer = 8; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = modeBestAlt();
-    seekerTimer = 6; darterTimer = 5; sniperTimer = 9; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
+    eventTimer = 12; perfectStreak = 0; curBiome = 0; nextDraftAlt = 900; runStartBest = modeBestAlt();
+    seekerTimer = 9; darterTimer = 8; sniperTimer = 12; showerT = 0; calmT = 0; calmTier = 0; calmBeepT = 0;
     $('banner').classList.remove('show');
 
     player.x = 0; player.y = 0; player.vx = 0; player.vy = START_SPEED; player.energy = 1;
@@ -4855,7 +4855,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const haloR = R * (h.kind === 'blackhole' ? 2.9 : 2.2) * (1 + 0.025 * Math.sin(time * 2 + h.phase));
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = autoScale < 0.85 ? 0.5 : 0.76; // halo overdraw is a top fill cost on weak GPUs
+    c.globalAlpha = autoScale < 0.85 ? 0.32 : 0.46; // halo overdraw is a top fill cost on weak GPUs
     if (!(autoScale < 0.6 && tethered !== h)) c.drawImage(sprites.halo, x - haloR, y - haloR, haloR * 2, haloR * 2);
     if (h.kind === 'booster' || h.kind === 'repulsor') {
       // Corona spikes (booster) or outward pulses (mirror star).
@@ -5152,7 +5152,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     c.save();
     c.translate(s.x, s.y + Math.sin(time * 2.1 + s.phase) * 0.22);
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = 0.78; c.drawImage(voidSh ? GLOW.voidShard : GLOW.shard, -1.6, -1.6, 3.2, 3.2); c.globalAlpha = 1;
+    c.globalAlpha = 0.48; c.drawImage(voidSh ? GLOW.voidShard : GLOW.shard, -1.6, -1.6, 3.2, 3.2); c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     c.save();
     c.rotate(time * 1.35 + s.phase);
@@ -5199,7 +5199,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       boost *= (1 + 0.08 * pk('sling')) * (forged ? 1.35 : 1);
       boost = 1 + (boost - 1) * build;
       if (chargedTier > 0) boost *= CM[chargedTier];
-      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 3.3 * build);
+      const sp = Math.min(perfect || forged || chargedTier > 0 ? hyperCapNow() : maxSpeedNow(), speed0 * boost + 2.4 * build);
       const k = sp / speed0; vx *= k; vy *= k;
       if (chargedTier >= 4) {
         const s2 = Math.hypot(vx, vy) || 1e-6;
@@ -5447,7 +5447,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
 
     // Soft cyan aura.
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = 0.34; c.drawImage(GLOW.probe, -2.4, -2.4, 4.8, 4.8); c.globalAlpha = 1;
+    c.globalAlpha = 0.2; c.drawImage(GLOW.probe, -2.4, -2.4, 4.8, 4.8); c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
 
     // Supernova aura. (Hull shield charge is shown through the afterburner
@@ -5817,7 +5817,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       if (p.kind === 'spark' || p.kind === 'comet') {
         const stretch = p.kind === 'comet' ? 0.048 : 0.03;
         // Soft additive halo underneath each glowing particle.
-        c.globalAlpha = a * a * 0.22; c.fillStyle = p.color;
+        c.globalAlpha = a * a * 0.12; c.fillStyle = p.color;
         c.beginPath(); c.arc(p.x, p.y, Math.max(0.07, p.size * 2.1 * (0.4 + 0.6 * a)), 0, TAU); c.fill();
         c.strokeStyle = p.color; c.globalAlpha = a * a * 0.9;
         c.lineWidth = Math.max(0.035, p.size * (0.5 + 0.5 * a));
@@ -6169,7 +6169,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     }
     c.save();
     c.globalCompositeOperation = 'soft-light';
-    c.globalAlpha = 0.32;
+    c.globalAlpha = 0.2;
     c.fillStyle = gradeFill;
     c.fillRect(0, 0, W, H);
     c.restore();
@@ -6317,7 +6317,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     if (flash > 0.001 && meta.flash) {
       c.save();
       c.globalCompositeOperation = 'lighter';
-      c.fillStyle = `rgba(${flashRGB},${clamp(flash, 0, 0.3).toFixed(3)})`;
+      c.fillStyle = `rgba(${flashRGB},${clamp(flash * 0.72, 0, 0.2).toFixed(3)})`;
       c.fillRect(0, 0, W, H);
       c.restore();
     }
@@ -7026,7 +7026,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     repel: { icon: '▲', color: '#8dffb0', name: 'VOID PUSHBACK', time: 0 },
   };
   let pickups = [], meteors = [], comets = [], seekers = [], darters = [], snipers = [], bolts = [], buffs = {}, eventTimer = 18, perfectStreak = 0;
-  let seekerTimer = 6, showerT = 0, showerSpawnT = 0, darterTimer = 5, sniperTimer = 9;
+  let seekerTimer = 9, showerT = 0, showerSpawnT = 0, darterTimer = 8, sniperTimer = 12;
   const buffOn = id => (buffs[id] || 0) > 0;
 
   function placePickup(prev, h) {
@@ -7176,7 +7176,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     const freq = (1 - pressure * 0.45) * (challengeMode() ? 0.55 : 1);
     eventTimer -= dt;
     if (eventTimer <= 0) {
-      eventTimer = (6.5 + Math.random() * 6) * freq;
+      eventTimer = (9.5 + Math.random() * 7) * freq;
       const vh = viewHNow();
       if (altM > 1800 && Math.random() < 0.3) {
         // Meteor shower: rapid staggered falls for ~6 seconds.
@@ -7372,8 +7372,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // Soft colored halo.
     c.save(); c.globalCompositeOperation = 'lighter';
     const halo = c.createRadialGradient(0, 0, 0.2, 0, 0, 2.35);
-    halo.addColorStop(0, R + (0.32 + 0.16 * pulse).toFixed(3) + ')');
-    halo.addColorStop(0.45, R + '0.12)');
+    halo.addColorStop(0, R + (0.2 + 0.1 * pulse).toFixed(3) + ')');
+    halo.addColorStop(0.45, R + '0.07)');
     halo.addColorStop(1, R + '0)');
     c.fillStyle = halo; c.beginPath(); c.arc(0, 0, 2.35, 0, TAU); c.fill();
     c.restore();
@@ -7728,7 +7728,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     bloomCtx.globalCompositeOperation = 'source-over'; bloomCtx.drawImage(el.canvas, 0, 0, w, h);
     bloomCtx.globalCompositeOperation = 'multiply'; bloomCtx.drawImage(bloomCv, 0, 0);
     const spdB = Math.hypot(player.vx, player.vy);
-    const bloomA = clamp(0.23 + clamp((spdB - 14) / 24, 0, 1) * 0.17 + (supernovaTimer > 0 ? 0.16 : 0) + (goldTimer > 0 ? 0.1 : 0), 0, 0.42);
+    const bloomA = clamp(0.12 + clamp((spdB - 14) / 24, 0, 1) * 0.09 + (supernovaTimer > 0 ? 0.1 : 0) + (goldTimer > 0 ? 0.05 : 0), 0, 0.24);
     c.save(); c.globalCompositeOperation = 'lighter'; c.imageSmoothingEnabled = true; c.globalAlpha = bloomA;
     c.drawImage(bloomCv, 0, 0, W, H);
     c.restore();
@@ -7955,7 +7955,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // Afterburner (boon) and Overdrive Thrusters (OP, Normal only) scale it.
     const curSp = Math.hypot(player.vx, player.vy);
     const dashPow = (1 + 0.15 * pk('burn')) * (1 + 0.12 * (opOn('overdrive') ? (upgrades.overdrive || 0) : 0));
-    const dashSp = clamp(Math.max(curSp + 14, 36) * dashPow, 0, hyperCapNow());
+    const dashSp = clamp(Math.max(curSp + 11, 31) * dashPow, 0, hyperCapNow());
     const tx = dir * 0.62 * dashSp, ty = 0.78 * dashSp;
     player.vx = lerp(player.vx, tx, 0.78);
     player.vy = lerp(player.vy, ty, 0.82);
