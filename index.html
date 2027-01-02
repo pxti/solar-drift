@@ -140,7 +140,7 @@ body[data-state="title"] #voidMeter,body[data-state="over"] #voidMeter{opacity:0
 #voidMeter.danger .void-cap,#voidMeter.danger .void-ico{color:#ff8d84}
 @keyframes voidDanger{50%{box-shadow:0 0 18px rgba(255,86,92,.5)}}
 
-#banner{z-index:5;position:absolute;left:0;right:0;top:24%;text-align:center;pointer-events:none;opacity:0}
+#banner{z-index:5;position:absolute;left:0;right:0;top:max(220px,34%);text-align:center;pointer-events:none;opacity:0}
 #banner::before{content:"";position:absolute;left:50%;top:50%;width:min(760px,94vw);height:clamp(74px,13vh,120px);transform:translate(-50%,-50%) skewY(-2deg);background:linear-gradient(90deg,transparent,rgba(7,10,21,.88) 16%,rgba(7,10,21,.88) 84%,transparent);border-top:1px solid rgba(255,180,58,.4);border-bottom:1px solid rgba(255,180,58,.4);z-index:-1}
 #banner .label{color:var(--solar);letter-spacing:.44em;font-size:9px}
 #banner b{display:block;font:900 clamp(34px,6.4vw,68px)/.95 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--cream);text-shadow:0 0 26px rgba(255,180,58,.35),0 2px 12px #000}
@@ -558,7 +558,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
   #dashCd{margin-top:2px}
   .boon-next{margin-top:2px}
   #perkRail{top:calc(max(10px,env(safe-area-inset-top,0px)) + 84px)}
-  #banner{top:18%}
+  #banner{top:max(170px,46%)}
 }
 /* very narrow phones (320–360 px): shrink HUD so nothing collides */
 @media (max-width:360px){
@@ -611,6 +611,43 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
   .nav button::before{display:none}
   .title-side{display:none}
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   CLEARER GLASS — lighter tints, whisper-thin rims behind text
+   ═══════════════════════════════════════════════════════════════════ */
+:root{
+  --glass-tint:rgba(16,18,46,.19);
+  --glass-img:linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,.025) 34%,rgba(150,175,255,.06) 68%,rgba(255,255,255,.05));
+  --glass-rim:inset 1px 1px 0 rgba(255,255,255,.3),inset -1px -1px 0 rgba(255,255,255,.08),inset 0 14px 28px rgba(255,255,255,.045),0 10px 28px rgba(0,0,8,.26);
+  --line:rgba(255,255,255,.17);
+}
+.chip{background-color:var(--glass-tint);border-color:rgba(255,255,255,.17);box-shadow:var(--glass-rim)}
+.hud-mult{border-left-color:rgba(255,180,58,.62)}
+.hud-right .chip{border-right-color:rgba(255,180,58,.62)}
+.icon-btn{border-color:rgba(255,255,255,.17);background-color:var(--glass-tint);box-shadow:var(--glass-rim)}
+.icon-btn:hover{border-color:rgba(255,205,130,.62)}
+.hud-score{background:radial-gradient(ellipse 68% 100% at 50% 0,rgba(4,6,16,.44),rgba(4,6,16,.2) 54%,transparent 78%)}
+.score-cap{text-shadow:0 1px 4px rgba(0,0,0,.85)}
+.rank{background-color:var(--glass-tint);border-color:rgba(255,255,255,.16);box-shadow:var(--glass-rim)}
+.nav button,.ghost{background-color:var(--glass-tint);border-color:rgba(255,255,255,.17);box-shadow:var(--glass-rim)}
+.nav button:hover,.ghost:hover{border-color:rgba(255,205,130,.62)}
+.mode-row button{background-color:rgba(16,18,46,.2);border-color:rgba(255,255,255,.16);box-shadow:var(--glass-rim)}
+.mode-row button:hover{border-color:rgba(255,255,255,.4)}
+.card{background-color:rgba(18,20,50,.2);background-image:var(--glass-img),linear-gradient(180deg,rgba(8,10,26,.36),rgba(8,10,26,.22));border-color:rgba(255,255,255,.2);box-shadow:inset 1px 1px 0 rgba(255,255,255,.34),inset -1px -1px 0 rgba(255,255,255,.08),inset 0 20px 38px rgba(255,255,255,.05),0 24px 74px rgba(0,0,8,.45)}
+.upg-btn{background-color:rgba(255,255,255,.03);border-color:rgba(255,255,255,.13)}
+.mission,.codex-item{background-color:rgba(255,255,255,.03);border-color:rgba(255,255,255,.12)}
+.stats-row div{background-color:rgba(255,255,255,.03);border-color:rgba(255,255,255,.12)}
+.skin-btn{background-color:rgba(255,255,255,.035);border-color:rgba(255,255,255,.15)}
+.ghost.toggle,.toggle{background-color:rgba(255,255,255,.03);border-color:rgba(255,255,255,.12)}
+.bank-pill{background-color:rgba(255,180,58,.1);border-color:rgba(255,180,58,.32)}
+.mode-panel-note{background-color:rgba(120,80,255,.1);border-color:rgba(255,255,255,.16);border-left-color:rgba(181,140,255,.68)}
+#voidMeter{background-color:rgba(16,14,44,.2);border-color:rgba(181,140,255,.32);box-shadow:var(--glass-rim)}
+#voidMeter.warn{border-color:rgba(255,180,58,.55)}
+#voidMeter.danger{border-color:rgba(255,92,88,.72);background-color:rgba(54,12,18,.32)}
+#perkRail span{background-color:rgba(16,18,46,.2);border-color:rgba(255,255,255,.13);border-left-color:rgba(255,180,58,.68);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 5px 14px rgba(0,0,0,.2)}
+#hint{background-color:rgba(12,14,36,.2);border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 16px rgba(0,0,0,.2)}
+#toast{background-color:rgba(20,22,52,.22);background-image:var(--glass-img),linear-gradient(180deg,rgba(10,12,30,.34),rgba(8,10,24,.24));border-color:rgba(255,190,90,.34);box-shadow:inset 1px 1px 0 rgba(255,255,255,.3),inset -1px -1px 0 rgba(255,255,255,.08),0 16px 42px rgba(0,0,0,.4)}
+#toast.gold{background-color:rgba(46,28,24,.24);background-image:linear-gradient(150deg,rgba(255,255,255,.18),rgba(255,255,255,.02) 38%,rgba(255,170,70,.06)),linear-gradient(135deg,rgba(76,46,12,.5),rgba(28,18,14,.4) 55%,rgba(40,18,48,.46));border-color:rgba(255,195,100,.55)}
 </style>
 </head>
 <body data-state="title" data-muted="false">
@@ -4887,6 +4924,14 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     c.restore();
   }
 
+  // Bottom edge of the top-centre HUD cluster in screen pixels — canvas
+  // warning text is placed BELOW this so it never collides with the DOM HUD.
+  function hudSafeY(margin) {
+    const hs = document.querySelector('.hud-score');
+    const r = hs && hs.getBoundingClientRect ? hs.getBoundingClientRect() : null;
+    return (r && r.height ? r.bottom : 0) + margin;
+  }
+
   // Uninterrupted-climb tension: pulsing red vignette + rising counter
   // while the probe free-flies upward without anything breaking the quiet.
   function drawCalm(c) {
@@ -4903,10 +4948,11 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     c.font = `800 ${clamp(W / 52, 11, 17)}px ui-monospace, "Cascadia Code", Consolas, monospace`;
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.globalAlpha = 0.4 + 0.5 * k * pulse + 0.15;
+    const cy = clamp(Math.max(H * 0.17, hudSafeY(26)), 92, H * 0.58);
     c.lineWidth = 4; c.strokeStyle = 'rgba(10,1,4,.7)';
-    c.strokeText(`UNBROKEN CLIMB ${calmT.toFixed(1)}s`, W / 2, clamp(H * 0.17, 92, 148));
+    c.strokeText(`UNBROKEN CLIMB ${calmT.toFixed(1)}s`, W / 2, cy);
     c.fillStyle = '#ff8a7a';
-    c.fillText(`UNBROKEN CLIMB ${calmT.toFixed(1)}s`, W / 2, clamp(H * 0.17, 92, 148));
+    c.fillText(`UNBROKEN CLIMB ${calmT.toFixed(1)}s`, W / 2, cy);
     c.restore();
   }
 
@@ -4946,7 +4992,7 @@ button,input{touch-action:manipulation;-webkit-touch-callout:none}
     c.font = `900 ${clamp(W / 40, 14, 24)}px ui-monospace, "Cascadia Code", Consolas, monospace`;
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.globalAlpha = 0.55 + 0.45 * pulse;
-    const ty = clamp(H * 0.24, 120, 190);
+    const ty = clamp(Math.max(H * 0.24, hudSafeY(34)), 120, H * 0.62);
     c.lineWidth = 5; c.strokeStyle = 'rgba(16,1,4,.8)';
     c.strokeText(label, W / 2, ty);
     c.fillStyle = danger > 0.65 ? '#ff5a4a' : '#ffb03a';
