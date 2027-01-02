@@ -2108,6 +2108,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
   let voidShardCount = 0; // Shard Pulse counter (Void Art)
   let shardStreak = 0, shardStreakT = 0; // rapid shard-pickup streak counter
   let nearStreak = 0, nearStreakT = 0;   // rapid near-miss streak counter
+  let gravitySurgeT = 0;                 // Gravity Storm event: worlds pull 1.75x harder
+  const gravityMulNow = () => gravitySurgeT > 0 ? 1.75 : 1;
   let echoCharge = 0;     // banked Echo Resonance tiers for the next tether
   let aegisT = 0;         // Umbral Aegis enemy-slowdown immunity timer
 
@@ -3426,7 +3428,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
       if (d < 1e-5) continue;
       // a = G·M / d² toward the body; soften inside 1.25r to keep the field finite.
       const soft = Math.max(d2, Math.pow(h.r * 1.25, 2));
-      const a = GRAVITY_G * (h.kind === 'binary' ? 1.5 : h.kind === 'repulsor' ? -1.7 : h.mass) / soft;
+      const a = GRAVITY_G * gravityMulNow() * (h.kind === 'binary' ? 1.5 : h.kind === 'repulsor' ? -1.7 : h.mass) / soft;
       ax += dx / d * a; ay += dy / d * a;
     }
     const am = Math.hypot(ax, ay);
@@ -4473,7 +4475,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     phoenixUsed = 0; pdTimer = 0;
     nearCooldown.clear();
     shieldCharges = (!challengeMode() && upgrades.shield > 0) ? 1 : 0;
-    bankCarry = 0; runBanked = 0; runBonus = 0; voidShardCount = 0; echoCharge = 0; aegisT = 0; shardStreak = 0; shardStreakT = 0; nearStreak = 0; nearStreakT = 0;
+    bankCarry = 0; runBanked = 0; runBonus = 0; voidShardCount = 0; echoCharge = 0; aegisT = 0; shardStreak = 0; shardStreakT = 0; nearStreak = 0; nearStreakT = 0; gravitySurgeT = 0;
     doomY = DOOM_START_Y; doomWarned = false; voidStallT = 0; doomSurgeMul = 1;
     genLast = null; genCount = 0;
     runFirstX = (Math.random() * 2 - 1) * 2.6;
@@ -5578,7 +5580,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         const d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
         if (d < 1e-5) continue;
         const soft = Math.max(d2, Math.pow(o.r * 1.25, 2));
-        const a = GRAVITY_G * (o.kind === 'binary' ? 1.5 : o.kind === 'repulsor' ? -1.7 : o.mass) / soft;
+        const a = GRAVITY_G * gravityMulNow() * (o.kind === 'binary' ? 1.5 : o.kind === 'repulsor' ? -1.7 : o.mass) / soft;
         ax += dx / d * a; ay += dy / d * a;
       }
       const am = Math.hypot(ax, ay);
@@ -6555,6 +6557,15 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     c.fillStyle = gradeFill;
     c.fillRect(0, 0, W, H);
     c.restore();
+    // Gravity Storm tint: pulsing violet energy wash while gravity is amplified.
+    if (gravitySurgeT > 0) {
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = (0.035 + 0.02 * Math.sin(time * 7)) * Math.min(1, gravitySurgeT);
+      c.fillStyle = '#8c7bff';
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    }
   }
 
   // High-speed radial speed streaks around the viewport edges.
@@ -7618,6 +7629,7 @@ document.addEventListener('pointerdown', e => {
       if (p.y < doomY) pickups.splice(i, 1);
       else if (Math.hypot(p.x - player.x, p.y - player.y) < 1.7) { pickups.splice(i, 1); grabPickup(p); }
     }
+    if (gravitySurgeT > 0) gravitySurgeT = Math.max(0, gravitySurgeT - dt);
     const altM = maxAlt * METERS_PER_UNIT;
     const pressure = clamp(altM / (challengeMode() ? 14000 : 24000), 0, 1); // enemy pressure ramps with altitude
     const freq = (1 - pressure * 0.45) * (challengeMode() ? 0.55 : 1);
@@ -7639,6 +7651,12 @@ document.addEventListener('pointerdown', e => {
         burst(cx, cy, 18, [colB, '#ffffff'], 3, 9, 0.6, 'spark');
         addPopup(cx, cy + 2.2, 'SHARD BLOOM!', colB, 1.25, true);
         Sound.chime('shard', 5);
+      } else if (altM > 2200 && Math.random() < 0.22) {
+        // GRAVITY STORM: 6 s of 1.75x gravity pull — slingshots bend wilder.
+        gravitySurgeT = 6;
+        addPopup(player.x, player.y + 2.6, 'GRAVITY STORM — WORLDS PULL HARDER', '#a99bff', 1.5, true);
+        waves.push({ x: player.x, y: player.y, r0: 0.5, r1: 9, life: 0.6, max: 0.6, color: '#a99bff', w: 2 });
+        Sound.riser(); Sound.warn();
       } else if (altM > 1800 && Math.random() < 0.3) {
         // Meteor shower: rapid staggered falls for ~6 seconds.
         showerT = 6; showerSpawnT = 0;
