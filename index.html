@@ -4352,7 +4352,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
         // condition flip) so the wall glides in/out instead of popping:
         //   targetY = min(desired, max(wallCapY, playerKeepY))
         const wallCapY = doomY + 0.5 * vh - vh * 0.07;
-        const playerKeepY = player.y - 0.26 * vh; // probe never above ~76% screen height
+        const playerKeepY = player.y - 0.12 * vh; // probe never above ~62% screen height
         const capY = Math.max(wallCapY, playerKeepY);
         if (targetY > capY) targetY = capY;
       }
