@@ -4429,6 +4429,8 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     // End-of-run altitude bonus (the main income fix): 1 shard per 200 m.
     // creditBank applies the Void Mode 50% practice rate.
     runBonus = creditBank(Math.floor(altM / 200));
+    meta.stats.runs++; meta.stats.shards += shardsRun; meta.stats.dist += altM;
+    saveMeta();
     persistMeta();
     renderHangars();
     Sound.setMusic(0, false);
@@ -7231,7 +7233,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     charged: { text: n => `Make ${n} charged launches`, base: 3, step: 2 },
     warp: { text: n => `Fly through ${n} warp portals`, base: 1, step: 1 },
   };
-  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {}, joy: true };
+  const meta = { xp: 0, missions: [], seen: ['normal'], done: 0, music: true, shake: true, bloom: true, motionblur: true, haptics: true, quality: 'auto', particles: true, trails: true, flash: true, speedfx: true, musicVol: 80, masterVol: 80, challenge: false, opOff: {}, voidBank: 0, voidUpg: {}, joy: true, stats: { runs: 0, shards: 0, dist: 0 } };
   const challengeMode = () => !!meta.challenge;
   const voidLvl = id => (meta.voidUpg && meta.voidUpg[id]) || 0;
   const CHALLENGE_BREAK_TIME = 3.5; // seconds of orbiting before ANY planet breaks in challenge mode (longer, so 4 charge tiers are reachable)
@@ -7251,6 +7253,7 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     meta.voidBank = Math.max(0, Math.floor(+meta.voidBank || 0));
     meta.voidUpg = (meta.voidUpg && typeof meta.voidUpg === 'object') ? meta.voidUpg : {};
     for (const a of VOID_ARTS) meta.voidUpg[a.id] = clamp(parseInt(meta.voidUpg[a.id], 10) || 0, 0, 3);
+    meta.stats = Object.assign({ runs: 0, shards: 0, dist: 0 }, meta.stats || {});
     meta.missions = (meta.missions || []).filter(m => MISSIONS[m.type]);
     while (meta.missions.length < 3) meta.missions.push(newMission());
     saveMeta();
@@ -7328,7 +7331,9 @@ body[data-mode="challenge"] #bankHud{color:#d4acff}
     $('modalBank').textContent = '◆ ' + bank + (challengeMode() || (meta.voidBank || 0) > 0 ? ' · ✧ ' + (meta.voidBank || 0) : '');
     const modeNote = challengeMode() ? '<div class="mode-panel-note">Void Mode is active — purple shards feed ✧ Void Shards, spent on Void Arts below. Normal boons, energy, shields and ALL ✦ OP upgrades are disabled here; normal hangar upgrades only take effect in Normal.</div>' : '';
     if (modalKind === 'hangar') {
-      body.innerHTML = modeNote + hangarHtml();
+      const st = meta.stats || { runs: 0, shards: 0, dist: 0 };
+      const career = `<div class="label" style="text-align:center;letter-spacing:.16em;opacity:.8">CAREER · ${st.runs.toLocaleString('en-US')} FLIGHTS · ${st.shards.toLocaleString('en-US')} SHARDS · ${st.dist.toLocaleString('en-US')} m CLIMBED</div>`;
+      body.innerHTML = modeNote + career + hangarHtml();
     } else if (modalKind === 'pvp') {
       body.innerHTML = `<div class="pvp-grid guide-grid">
         <div class="guide-card"><b>◈ Void Duel</b><span>Both players run from the Rising Void, taking turns in each round. Whoever dies first (shorter survival, lower altitude) loses a life. First to lose all 3 lives loses the match. Best of 5 rounds.</span><button type="button" class="cta" data-pvpmode="lives">START VOID DUEL</button></div>
