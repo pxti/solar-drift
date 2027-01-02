@@ -5120,18 +5120,8 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
     c.globalAlpha = 0.34; c.drawImage(GLOW.probe, -2.4, -2.4, 4.8, 4.8); c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
 
-    // Hull shield bubble (one per charge) + supernova aura.
-    if ((invulnTimer > 0 || (shieldCharges > 0 && !challengeMode())) && gameState === 'playing') {
-      const shPulse = 0.75 + 0.25 * Math.sin(time * 6);
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      c.strokeStyle = `rgba(120,240,255,${0.55 * shPulse})`;
-      c.lineWidth = lw(1.8);
-      c.setLineDash([lw(5), lw(4)]);
-      c.lineDashOffset = -time * lw(20);
-      c.beginPath(); c.arc(0, 0, 1.15, 0, TAU); c.stroke();
-      c.restore();
-    }
+    // Supernova aura. (Hull shield charge is shown through the afterburner
+    // plume below — no shield bubble around the ship.)
     if (supernovaTimer > 0) {
       c.save();
       c.globalCompositeOperation = 'lighter';
@@ -5222,7 +5212,49 @@ body[data-mode="challenge"] .touch-joy.active{border-color:rgba(214,190,255,.6);
       if (tethered) c.rotate(-orbitDir * 0.16 * clamp(orbitSpeed / 30, 0, 1)); }
     c.globalCompositeOperation = 'lighter';
     const woundTierP = tethered ? clamp(Math.floor((tethered.wound || 0) / WOUND_PER_TIER), 0, 3) : 0;
-    const flame = (0.62 + 0.34 * Math.sin(time * 42)) * (1 + 0.16 * woundTierP); // anticipation: exhaust swells as charge builds
+    const shielded = !challengeMode() && shieldCharges > 0 && gameState === 'playing';
+    const flame = shielded
+      ? (1.55 + 0.3 * Math.sin(time * 41) + 0.14 * Math.sin(time * 67) + 0.1 * Math.sin(time * 97)) // roaring afterburner while shielded
+      : (0.62 + 0.34 * Math.sin(time * 42)) * (1 + 0.16 * woundTierP); // anticipation: exhaust swells as charge builds
+    if (shielded) {
+      // Charged hull shield: massive layered plasma plume with side tongues
+      // and an engine bloom, replacing the old bubble entirely.
+      const pl = 0.9 + 0.1 * Math.sin(time * 37);
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = 0.34 + 0.14 * Math.sin(time * 29);
+      c.drawImage(GLOW.probe, -4.4 * pl, -2.1, 5.6 * pl, 4.2);
+      c.globalAlpha = 0.26 + 0.1 * Math.sin(time * 44 + 1);
+      c.drawImage(GLOW.fever, -3.4 * pl, -1.6, 4.2 * pl, 3.2);
+      c.globalAlpha = 1;
+      // Wide outer afterburner cone.
+      const og = c.createLinearGradient(-0.1, 0, -2.55 * flame, 0);
+      og.addColorStop(0, 'rgba(255,255,255,0.95)');
+      og.addColorStop(0.22, 'rgba(143,247,255,0.82)');
+      og.addColorStop(0.58, 'rgba(126,146,255,0.42)');
+      og.addColorStop(1, 'rgba(255,90,220,0)');
+      c.fillStyle = og;
+      c.beginPath();
+      c.moveTo(0.05, 0.36);
+      c.quadraticCurveTo(-1.2 * flame, 0.6, -2.65 * flame, 0.06 * Math.sin(time * 51));
+      c.quadraticCurveTo(-1.2 * flame, -0.6, 0.05, -0.36);
+      c.closePath(); c.fill();
+      // Forked side tongues.
+      for (const sd of [-1, 1]) {
+        const tl = flame * (0.72 + 0.16 * Math.sin(time * 55 + sd * 1.3));
+        const tg = c.createLinearGradient(-0.25, sd * 0.22, -1.85 * tl, sd * 0.62);
+        tg.addColorStop(0, 'rgba(255,255,255,0.85)');
+        tg.addColorStop(0.35, 'rgba(143,247,255,0.62)');
+        tg.addColorStop(1, 'rgba(255,90,220,0)');
+        c.fillStyle = tg;
+        c.beginPath();
+        c.moveTo(-0.12, sd * 0.14);
+        c.quadraticCurveTo(-1.05 * tl, sd * 0.52, -1.9 * tl, sd * 0.42);
+        c.quadraticCurveTo(-1.0 * tl, sd * 0.2, -0.12, sd * 0.34);
+        c.closePath(); c.fill();
+      }
+      c.restore();
+    }
     const fg = c.createLinearGradient(-0.2, 0, -1.5 * flame, 0);
     if (selectedSkin === 'wraith') { fg.addColorStop(0, 'rgba(190,150,255,0.8)'); fg.addColorStop(0.5, 'rgba(120,60,220,0.4)'); fg.addColorStop(1, 'rgba(60,10,120,0)'); }
     else if (selectedSkin === 'mech') { fg.addColorStop(0, 'rgba(255,190,110,0.9)'); fg.addColorStop(0.5, 'rgba(255,110,50,0.45)'); fg.addColorStop(1, 'rgba(255,60,20,0)'); }
